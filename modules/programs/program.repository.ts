@@ -238,6 +238,30 @@ export const programRepository = {
       };
 
       if (existing) {
+        // Jalur PUT existing tidak menyinkronkan assignment. Tolak pergantian
+        // owner; gunakan PATCH yang sudah memiliki sinkronisasi tersebut.
+        if (input.operatorPengelolaId !== undefined &&
+            input.operatorPengelolaId !== existing.operatorPengelolaId) {
+          throw new ApiError("USE_PROGRAM_UPDATE",
+            "Perubahan operator kegiatan harus melalui pembaruan kegiatan agar penugasan tetap sinkron.", 409);
+        }
+        // Samakan guard PATCH; aturan target nol tetap tidak diubah (A16 ditunda).
+        const currentRealisasi = Number(existing.realisasi ?? existing.realisasiVolume ?? 0);
+        if (input.target > 0 && currentRealisasi > input.target) {
+          throw new ApiError("TARGET_BELOW_REALISASI",
+            `Target (${input.target}) tidak boleh lebih kecil dari realisasi (${currentRealisasi}).`, 400);
+        }
+        if (input.targetVolume !== undefined && input.targetVolume !== null &&
+            input.targetVolume > 0 && currentRealisasi > input.targetVolume) {
+          throw new ApiError("TARGET_BELOW_REALISASI",
+            `Target volume (${input.targetVolume}) tidak boleh lebih kecil dari realisasi (${currentRealisasi}).`, 400);
+        }
+        const nextPagu = input.pagu !== undefined ? Number(input.pagu) : Number(existing.pagu ?? 0);
+        const currentPenggunaan = Number(existing.penggunaan ?? existing.penggunaanBiaya ?? 0);
+        if (nextPagu < currentPenggunaan) {
+          throw new ApiError("PAGU_BELOW_USAGE",
+            `Pagu (${nextPagu}) tidak boleh lebih kecil dari penggunaan biaya (${currentPenggunaan}).`, 400);
+        }
         // Saat update existing program, jangan overwrite field yang tidak
         // secara eksplisit dikirim (realisasi, penggunaan, status, dll).
         const updateData: Record<string, unknown> = {};
@@ -260,8 +284,8 @@ export const programRepository = {
         explicitlySet("detailLokasi", data.detailLokasi);
         explicitlySet("operatorPengelola", data.operatorPengelola);
         explicitlySet("operatorPengelolaId", data.operatorPengelolaId);
-        explicitlySet("targetAwal", data.targetAwal);
-        explicitlySet("targetVolume", data.targetVolume);
+        if (input.targetAwal !== undefined) explicitlySet("targetAwal", input.targetAwal);
+        if (input.targetVolume !== undefined) explicitlySet("targetVolume", input.targetVolume);
         // Hanya overwrite realisasi/penggunaan/status jika secara eksplisit dikirim
         if (input.realisasi !== undefined) explicitlySet("realisasi", input.realisasi);
         if (input.realisasiVolume !== undefined) explicitlySet("realisasiVolume", input.realisasiVolume);
@@ -339,7 +363,7 @@ export const programRepository = {
           }
           return tx.program.findUnique({
             where: { id },
-            include: { operator: true, histories: true, progressEntries: true, costs: true, assignments: true },
+            include: { operator: { select: publicUserSelect }, histories: true, progressEntries: true, costs: true, assignments: true },
           });
         }
         // Assigned to someone else
@@ -359,7 +383,7 @@ export const programRepository = {
 
       return tx.program.findUnique({
         where: { id },
-        include: { operator: true, histories: true, progressEntries: true, costs: true, assignments: true },
+        include: { operator: { select: publicUserSelect }, histories: true, progressEntries: true, costs: true, assignments: true },
       });
     });
   },

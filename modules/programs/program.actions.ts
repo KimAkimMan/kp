@@ -3,6 +3,8 @@ import { prisma } from "@/lib/prisma";
 import { ProgramStatus, ProgressStatus } from "@/generated/prisma/client";
 import { sanitizeInputObject } from "./input-sanitizer";
 import { fromDbLabel, PROGRAM_STATUS_FROM_DB } from "@/lib/db-status";
+import { programActionSelect } from "./program-action.dto";
+import { resolveProgressUploads } from "./progress-upload.guard";
 
 export type CreateProgressInput = {
   tanggal: string;
@@ -72,6 +74,10 @@ export const programActions = {
           409,
         );
       }
+      // Semua key harus sah sebelum ada penulisan history/progres.
+      const uploads = await resolveProgressUploads(tx, programId, userId, input.storageKey);
+      const storageKey = uploads.length > 0 ? uploads.map((upload) => upload.storageKey).join(",") : null;
+      const originalName = uploads.length > 0 ? uploads.map((upload) => upload.originalName).join(",") : null;
       const history = await tx.programHistory.create({
         data: {
           programId,
@@ -81,8 +87,8 @@ export const programActions = {
           satuan: input.satuan,
           keterangan: input.keterangan,
           foto: input.foto ?? false,
-          storageKey: input.storageKey ?? null,
-          originalName: input.originalName ?? null,
+          storageKey,
+          originalName,
           penginput: userName,
           inputById: userId,
           status: progressStatus,
@@ -92,94 +98,35 @@ export const programActions = {
       // oleh completeDirect (upload foto terlebih dahulu). Update record tersebut
       // agar tidak ada duplikasi progress record untuk 1 foto yang sama.
       let progress;
-      if (input.storageKey) {
-        const existingDraft = await tx.programProgress.findFirst({
-          where: {
-            programId,
-            storageKey: input.storageKey,
-            status: ProgressStatus.DRAFT,
+      if (uploads.length > 0) {
+        progress = await tx.programProgress.update({
+          where: { id: uploads[0].id },
+          data: {
+            tanggal: date,
+            tahap: input.tahap,
+            volume: input.nilai,
+            satuan: input.satuan,
+            persentase: Number(program.target) > 0
+              ? Math.min(100, (input.nilai / Number(program.target)) * 100)
+              : null,
+            keterangan: input.keterangan,
+            reportedById: userId,
+            status: ProgressStatus.DIVERIFIKASI,
+            verifiedAt: new Date(),
+            storageKey,
+            originalName,
           },
         });
-        if (existingDraft) {
-          progress = await tx.programProgress.update({
-            where: { id: existingDraft.id },
-            data: {
-              tanggal: date,
-              tahap: input.tahap,
-              volume: input.nilai,
-              satuan: input.satuan,
-              persentase:
-                Number(program.target) > 0
-                  ? Math.min(100, (input.nilai / Number(program.target)) * 100)
-                  : null,
-              keterangan: input.keterangan,
+        // Pertahankan penggabungan draft multi-foto yang sudah ada.
+        if (uploads.length > 1) {
+          await tx.programProgress.deleteMany({
+            where: {
+              id: { in: uploads.slice(1).map((upload) => upload.id) },
+              programId,
               reportedById: userId,
-              status: ProgressStatus.DIVERIFIKASI,
-              verifiedAt: new Date(),
-              originalName:
-                input.originalName ?? existingDraft.originalName ?? null,
+              status: ProgressStatus.DRAFT,
             },
           });
-        } else {
-          const storageKeys = input.storageKey.split(",").map((key) => key.trim()).filter(Boolean);
-          // Cocokkan draft untuk satu maupun banyak foto; draft dibuat oleh completeDirect.
-          const draftProgress = storageKeys.length > 0
-            ? await tx.programProgress.findMany({
-                where: {
-                  programId,
-                  storageKey: { in: storageKeys },
-                  status: ProgressStatus.DRAFT,
-                },
-                orderBy: { createdAt: "asc" },
-              })
-            : [];
-          if (draftProgress.length > 0) {
-            progress = await tx.programProgress.update({
-              where: { id: draftProgress[0].id },
-              data: {
-                tanggal: date,
-                tahap: input.tahap,
-                volume: input.nilai,
-                satuan: input.satuan,
-                persentase:
-                  Number(program.target) > 0
-                    ? Math.min(100, (input.nilai / Number(program.target)) * 100)
-                    : null,
-                keterangan: input.keterangan,
-                reportedById: userId,
-                status: ProgressStatus.DIVERIFIKASI,
-                verifiedAt: new Date(),
-                storageKey: input.storageKey,
-                originalName: input.originalName ?? draftProgress[0].originalName ?? null,
-              },
-            });
-            await tx.programProgress.deleteMany({
-              where: {
-                id: { in: draftProgress.slice(1).map((draft) => draft.id) },
-                status: ProgressStatus.DRAFT,
-              },
-            });
-          } else {
-            progress = await tx.programProgress.create({
-              data: {
-                programId,
-                tanggal: date,
-                tahap: input.tahap,
-                volume: input.nilai,
-                satuan: input.satuan,
-                persentase:
-                  Number(program.target) > 0
-                    ? Math.min(100, (input.nilai / Number(program.target)) * 100)
-                    : null,
-                keterangan: input.keterangan,
-                reportedById: userId,
-                status: ProgressStatus.DIVERIFIKASI,
-                verifiedAt: new Date(),
-                storageKey: input.storageKey,
-                originalName: input.originalName ?? null,
-              },
-            });
-          }
         }
       } else {
         progress = await tx.programProgress.create({
@@ -197,8 +144,8 @@ export const programActions = {
             reportedById: userId,
             status: ProgressStatus.DIVERIFIKASI,
             verifiedAt: new Date(),
-            storageKey: input.storageKey ?? null,
-            originalName: input.originalName ?? null,
+            storageKey,
+            originalName,
           },
         });
       }
@@ -217,7 +164,7 @@ export const programActions = {
             ? { status: ProgramStatus.SEDANG_DIKERJAKAN }
             : {}),
         },
-        include: { operator: true, histories: true, costs: true },
+        select: programActionSelect,
       });
       return { program: updated, history, progress };
     });
@@ -320,7 +267,7 @@ export const programActions = {
           penggunaan: program.pagu,
           penggunaanBiaya: program.pagu,
         },
-        include: { operator: true, histories: true, costs: true },
+        select: programActionSelect,
       });
       return { program: updated };
     });

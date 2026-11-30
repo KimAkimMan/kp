@@ -64,7 +64,13 @@ export function parseCreateProgramInput(body: unknown): CreateProgramInput {
  * tetap valid.
  */
 export function parseUpsertProgramInput(body: unknown): CreateProgramInput {
-  return parseCreateProgramInput(body);
+  const raw = parseJsonObject(body);
+  const input = parseCreateProgramInput(raw);
+  // PUT existing tidak boleh menganggap field absen sebagai perintah reset.
+  for (const field of ["operatorPengelolaId", "targetVolume"] as const) {
+    if (raw[field] === undefined) delete input[field];
+  }
+  return input;
 }
 
 export function parseUpdateProgramInput(body: unknown): UpdateProgramInput {
