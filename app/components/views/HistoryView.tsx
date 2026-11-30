@@ -138,7 +138,7 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
                             h.fotoUrls && h.fotoUrls.length > 0
                               ? h.fotoUrls[0]
                               : h.fotoUrl ||
-                                "https://images.unsplash.com/photo-1541888946425-d0fbb18086f6?auto=format&fit=crop&w=320&q=80";
+                                "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='320' height='240' viewBox='0 0 320 240'%3E%3Crect width='320' height='240' fill='%23e2e8f0'/%3E%3Ctext x='50%25' y='50%25' dominant-baseline='middle' text-anchor='middle' fill='%2394a3b8' font-size='14' font-family='sans-serif'%3ETidak ada foto%3C/text%3E%3C/svg%3E";
                           return (
                             <button
                           type="button"
@@ -149,7 +149,7 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
                                 : h.fotoUrl
                                 ? [h.fotoUrl]
                                 : [
-                                    "https://images.unsplash.com/photo-1541888946425-d0fbb18086f6?auto=format&fit=crop&w=1200&q=80",
+                                    "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1200' height='900' viewBox='0 0 1200 900'%3E%3Crect width='1200' height='900' fill='%23f1f5f9'/%3E%3Ctext x='50%25' y='50%25' dominant-baseline='middle' text-anchor='middle' fill='%2364748b' font-size='24' font-family='sans-serif'%3ETidak ada foto%3C/text%3E%3C/svg%3E",
                                   ];
                             setPhotoViewer({
                               title: program.nama,
