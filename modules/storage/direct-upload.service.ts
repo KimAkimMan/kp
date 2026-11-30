@@ -118,6 +118,7 @@ export async function presignDownload(
   storageKey: string,
   originalName: string,
   mimeType: string,
+  disposition: "inline" | "attachment" = "inline",
 ) {
   const storage = getStorage();
   if (!storage.getPresignedDownloadUrl) {
@@ -128,7 +129,7 @@ export async function presignDownload(
   const result = await storage.getPresignedDownloadUrl({
     key: storageKey,
     contentType: mimeType,
-    contentDisposition: `inline; filename="${safeName}"; filename*=UTF-8''${encodeURIComponent(safeName)}`,
+    contentDisposition: `${disposition}; filename="${safeName}"; filename*=UTF-8''${encodeURIComponent(safeName)}`,
     expiresInSeconds,
   });
   return {

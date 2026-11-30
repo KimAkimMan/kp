@@ -18,6 +18,8 @@ export interface PhotoLightboxData {
   penginput?: string;
   status?: string;
   photos: string[];
+  /** URL presigned dengan Content-Disposition attachment untuk tombol unduh. */
+  downloadUrls?: string[];
 }
 
 interface PhotoLightboxProps {
@@ -53,7 +55,7 @@ export const PhotoLightbox: React.FC<PhotoLightboxProps> = ({ data, onClose }) =
 
   const downloadPhoto = () => {
     const link = document.createElement("a");
-    link.href = currentPhoto;
+    link.href = data.downloadUrls?.[activeIndex] || currentPhoto;
     link.download = `dokumentasi-${data.tahap.toLowerCase().replace(/\s+/g, "-")}-${activeIndex + 1}`;
     link.target = "_blank";
     link.rel = "noopener noreferrer";

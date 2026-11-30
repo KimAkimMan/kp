@@ -102,10 +102,13 @@ export const programProgressService = {
     // storageKey dan originalName disimpan sebagai daftar koma-separated (bisa banyak foto)
     const keys = (photo.storageKey ?? "").split(",").filter(Boolean);
     const names = (photo.originalName ?? "").split(",").filter(Boolean);
-    const downloads = keys.map((key, idx) => ({
-      storageKey: key,
-      originalName: names[idx] ?? `foto-progres-${idx + 1}.jpg`,
-      ...(presignDownload(key, names[idx] ?? `foto-progres-${idx + 1}.jpg`, "image/jpeg")),
+    const downloads = await Promise.all(keys.map(async (key, idx) => {
+      const originalName = names[idx] ?? `foto-progres-${idx + 1}.jpg`;
+      return {
+        storageKey: key,
+        originalName,
+        ...(await presignDownload(key, originalName, "image/jpeg")),
+      };
     }));
     return { photo, downloads };
   },

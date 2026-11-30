@@ -134,6 +134,23 @@ export const programApi = {
   history(id: number) { return apiClient.get<ApiResponse<unknown[]>>(`/programs/${id}/history`); },
   /** Mengambil daftar progres program. */
   progress(id: number) { return apiClient.get<ApiResponse<unknown[]>>(`/programs/${id}/progress`); },
+  /** Ambil URL presigned foto dokumentasi pada satu baris riwayat progres. */
+  historyPhoto(historyId: number) {
+    return apiClient.get<ApiResponse<{
+      history: { id: number; programId: number; storageKey: string | null; originalName: string | null };
+      downloads: Array<{
+        storageKey: string;
+        originalName: string;
+        mimeType: string;
+        downloadUrl: string;
+        attachmentUrl: string;
+        expiresAt: string;
+        expiresInSeconds: number;
+      }>;
+    }>>(
+      `/programs/history/photos/${encodeURIComponent(String(historyId))}/download`,
+    );
+  },
   /** Ambil URL unduhan foto progres (presigned download URL). */
   progressPhoto(progressId: number) {
     return apiClient.get<ApiResponse<{ photo: { id: number; storageKey: string; originalName: string | null; tahap: string; tanggal: string }; downloadUrl: string; expiresAt: string; expiresInSeconds: number }>>(

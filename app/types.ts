@@ -23,6 +23,7 @@ export interface User {
 }
 
 export interface HistoryItem {
+  id?: number;
   tanggal: string;
   tahap: string;
   nilai: number;
@@ -31,6 +32,8 @@ export interface HistoryItem {
   foto: boolean;
   fotoUrls?: string[];
   fotoUrl?: string;
+  storageKey?: string | null;
+  originalName?: string | null;
   penginput: string;
   status?: string;
 }

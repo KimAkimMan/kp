@@ -17,6 +17,7 @@ import {
 } from "../../utils/helpers";
 import { SimpleBarChart } from "../Charts";
 import { PhotoLightbox, PhotoLightboxData } from "../PhotoLightbox";
+import { useHistoryPhotoUrls } from "../../hooks/useHistoryPhotoUrls";
 
 interface DetailViewProps {
   program: Program;
@@ -35,6 +36,7 @@ export const DetailView: React.FC<DetailViewProps> = ({
 }) => {
   const [photoViewer, setPhotoViewer] = React.useState<PhotoLightboxData | null>(null);
   const [isExportingPdf, setIsExportingPdf] = React.useState(false);
+  const { linksByHistoryId, loading: photosLoading } = useHistoryPhotoUrls(program.histories);
   const percent =
     program.target > 0
       ? Math.min(100, Math.round((program.realisasi / program.target) * 100))
@@ -226,49 +228,46 @@ export const DetailView: React.FC<DetailViewProps> = ({
                     </td>
                     <td className="p-3 text-[#496178] max-w-sm">{h.keterangan}</td>
                     <td className="p-3 whitespace-nowrap">
-                      {h.foto ? (
+                      {h.foto || h.storageKey ? (
                         (() => {
-                          const previewPhoto =
-                            h.fotoUrls && h.fotoUrls.length > 0
-                              ? h.fotoUrls[0]
-                              : h.fotoUrl ||
-                                "https://images.unsplash.com/photo-1541888946425-d0fbb18086f6?auto=format&fit=crop&w=320&q=80";
+                          const photoLinks =
+                            h.id !== undefined ? linksByHistoryId[h.id] : undefined;
+                          if (!photoLinks || photoLinks.length === 0) {
+                            return (
+                              <span className="text-[#65778B]">
+                                {photosLoading ? "Memuat foto..." : "Foto tidak tersedia"}
+                              </span>
+                            );
+                          }
                           return (
                             <button
-                          type="button"
-                          onClick={() => {
-                            const photos =
-                              h.fotoUrls && h.fotoUrls.length > 0
-                                ? h.fotoUrls
-                                : h.fotoUrl
-                                ? [h.fotoUrl]
-                                : [
-                                    "https://images.unsplash.com/photo-1541888946425-d0fbb18086f6?auto=format&fit=crop&w=1200&q=80",
-                                  ];
-                            setPhotoViewer({
-                              title: program.nama,
-                              tahap: h.tahap,
-                              tanggal: h.tanggal,
-                              nilai: quantity(h.nilai, h.satuan),
-                              keterangan: h.keterangan,
-                              penginput: h.penginput,
-                              status: h.status || program.status,
-                              photos,
-                            });
-                          }}
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-[#E8F2F8] text-[#1E4E8C] hover:bg-[#1E4E8C] hover:text-white transition shadow-xs group"
-                          title="Klik untuk melihat dokumentasi foto"
-                        >
-                          <img
-                            src={previewPhoto}
-                            alt=""
-                            className="h-7 w-9 rounded object-cover"
-                          />
-                          <ImageIcon className="w-3.5 h-3.5 text-[#1E4E8C] group-hover:text-white transition" />
-                          <span>
-                            Lihat Foto {h.fotoUrls && h.fotoUrls.length > 1 ? `(${h.fotoUrls.length})` : ""}
-                          </span>
-                        </button>
+                              type="button"
+                              onClick={() => {
+                                setPhotoViewer({
+                                  title: program.nama,
+                                  tahap: h.tahap,
+                                  tanggal: h.tanggal,
+                                  nilai: quantity(h.nilai, h.satuan),
+                                  keterangan: h.keterangan,
+                                  penginput: h.penginput,
+                                  status: h.status || program.status,
+                                  photos: photoLinks.map((photo) => photo.previewUrl),
+                                  downloadUrls: photoLinks.map((photo) => photo.downloadUrl),
+                                });
+                              }}
+                              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-[#E8F2F8] text-[#1E4E8C] hover:bg-[#1E4E8C] hover:text-white transition shadow-xs group"
+                              title="Klik untuk melihat dokumentasi foto"
+                            >
+                              <img
+                                src={photoLinks[0].previewUrl}
+                                alt=""
+                                className="h-7 w-9 rounded object-cover"
+                              />
+                              <ImageIcon className="w-3.5 h-3.5 text-[#1E4E8C] group-hover:text-white transition" />
+                              <span>
+                                Lihat Foto {photoLinks.length > 1 ? `(${photoLinks.length})` : ""}
+                              </span>
+                            </button>
                           );
                         })()
                       ) : (

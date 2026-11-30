@@ -39,6 +39,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/public/documentation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Dokumentasi foto kegiatan untuk halaman publik */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Daftar dokumentasi foto kegiatan */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/surveys/{id}/photos/presign": {
         parameters: {
             query?: never;
@@ -923,7 +957,36 @@ export interface paths {
                 };
             };
         };
-        put?: never;
+        /** Buat atau perbarui program berdasarkan kode */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ProgramInput"];
+                };
+            };
+            responses: {
+                /** @description Program diperbarui */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Program dibuat */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
         /** Tambah program */
         post: {
             parameters: {
@@ -1221,13 +1284,7 @@ export interface paths {
                     page?: components["parameters"]["Page"];
                     pageSize?: components["parameters"]["PageSize"];
                     search?: string;
-                    status?:
-                      | "DRAFT"
-                      | "SELESAI_SURVEY"
-                      | "MENUNGGU_VERIFIKASI"
-                      | "PERLU_REVISI"
-                      | "DIVERIFIKASI"
-                      | "DIKONVERSI";
+                    status?: "DRAFT" | "SELESAI_SURVEY" | "MENUNGGU_VERIFIKASI" | "PERLU_REVISI" | "DIVERIFIKASI" | "DIKONVERSI";
                     kecamatan?: string;
                 };
                 header?: never;
@@ -1742,6 +1799,44 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/programs/history/photos/{historyId}/download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                historyId: number;
+            };
+            cookie?: never;
+        };
+        /** Buat URL preview/download foto riwayat progres */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    historyId: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Presigned download URL foto riwayat progres */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/progress/{progressId}/verify": {
         parameters: {
             query?: never;
@@ -1796,7 +1891,7 @@ export interface paths {
             };
             cookie?: never;
         };
-        /** Unduh foto progres dengan presigned URL */
+        /** Buat URL unduhan foto progres */
         get: {
             parameters: {
                 query?: never;
@@ -1808,7 +1903,7 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description Foto progres dan URL unduhan */
+                /** @description Presigned download URL foto progres */
                 200: {
                     headers: {
                         [name: string]: unknown;
@@ -1825,7 +1920,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/costs/{costId}/verify": {
+    "/costs/{costId}": {
         parameters: {
             query?: never;
             header?: never;
@@ -1834,51 +1929,7 @@ export interface paths {
             };
             cookie?: never;
         };
-        get?: never;
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    costId: number;
-                };
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": {
-                        /** @enum {string} */
-                        decision: "APPROVED" | "REJECTED";
-                        rejectionReason?: string;
-                    };
-                };
-            };
-            responses: {
-                /** @description Biaya diverifikasi */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-            };
-        };
-        trace?: never;
-    };
-    "/costs/{costId}/documents": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                costId: number;
-            };
-            cookie?: never;
-        };
+        /** Daftar dokumen biaya */
         get: {
             parameters: {
                 query?: never;
@@ -1900,6 +1951,7 @@ export interface paths {
             };
         };
         put?: never;
+        /** Upload dokumen biaya */
         post: {
             parameters: {
                 query?: never;
@@ -1930,7 +1982,35 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        patch?: never;
+        /** Verifikasi biaya (APPROVED/REJECTED) */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    costId: number;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        decision: "APPROVED" | "REJECTED";
+                        rejectionReason?: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Biaya diverifikasi/ditolak */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
         trace?: never;
     };
     "/costs/{costId}/documents/{documentId}": {
@@ -2038,12 +2118,11 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/surveys/{id}/photos/{photoId}": {
+    "/surveys/photos/{photoId}": {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                id: components["parameters"]["StringId"];
                 photoId: string;
             };
             cookie?: never;
@@ -2056,7 +2135,6 @@ export interface paths {
                 query?: never;
                 header?: never;
                 path: {
-                    id: components["parameters"]["StringId"];
                     photoId: string;
                 };
                 cookie?: never;
@@ -2107,7 +2185,34 @@ export interface paths {
             };
         };
         put?: never;
-        post?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["StringId"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        decision: "DISETUJUI" | "DITOLAK" | "PERLU_REVISI";
+                        notes?: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Review survey dicatat */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
         delete?: never;
         options?: never;
         head?: never;
@@ -2490,13 +2595,7 @@ export interface components {
             uraianTemuan: string;
             rekomendasi: string;
             /** @enum {string} */
-            status:
-                | "DRAFT"
-                | "SELESAI_SURVEY"
-                | "MENUNGGU_VERIFIKASI"
-                | "PERLU_REVISI"
-                | "DIVERIFIKASI"
-                | "DIKONVERSI";
+            status: "DRAFT" | "SELESAI_SURVEY" | "MENUNGGU_VERIFIKASI" | "PERLU_REVISI" | "DIVERIFIKASI" | "DIKONVERSI";
         };
         SurveyUpdateInput: {
             kodeSurvey?: string;
@@ -2504,13 +2603,7 @@ export interface components {
             tanggal?: string;
             surveyor?: string;
             /** @enum {string} */
-            status?:
-                | "DRAFT"
-                | "SELESAI_SURVEY"
-                | "MENUNGGU_VERIFIKASI"
-                | "PERLU_REVISI"
-                | "DIVERIFIKASI"
-                | "DIKONVERSI";
+            status?: "DRAFT" | "SELESAI_SURVEY" | "MENUNGGU_VERIFIKASI" | "PERLU_REVISI" | "DIVERIFIKASI" | "DIKONVERSI";
         };
         AdviceInput: {
             idKegiatan: number;

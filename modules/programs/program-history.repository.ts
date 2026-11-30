@@ -23,4 +23,17 @@ export const programHistoryRepository = {
       orderBy: { tanggal: "desc" },
     });
   },
+
+  findPhotoById(id: number) {
+    return prisma.programHistory.findUnique({
+      where: { id },
+      select: {
+        id: true,
+        programId: true,
+        storageKey: true,
+        originalName: true,
+        program: { select: { id: true, operatorPengelolaId: true } },
+      },
+    });
+  },
 };
