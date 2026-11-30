@@ -44,6 +44,10 @@ export const ProgramsView: React.FC<ProgramsViewProps> = ({
 }) => {
   const isOperator = currentUser.role === "Operator";
 
+  // Kegiatan yang sudah selesai tidak ditampilkan di Data Kegiatan.
+  // Data tetap tersedia di Riwayat Progres (Operator) dan Laporan (semua role).
+  const activePrograms = programs.filter((p) => p.status !== "Selesai Dikerjakan");
+
   const [searchTerm, setSearchTerm] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
   const [kecamatanFilter, setKecamatanFilter] = useState("");
@@ -53,25 +57,25 @@ export const ProgramsView: React.FC<ProgramsViewProps> = ({
 
   // Dynamic available years based on programs
   const availableYears = Array.from(
-    new Set(["2026", "2025", "2024", ...programs.map((p) => getProgramYear(p))])
+    new Set(["2026", "2025", "2024", ...activePrograms.map((p) => getProgramYear(p))])
   ).sort((a, b) => b.localeCompare(a));
 
   // Dynamic available categories
   const availableCategories = Array.from(
-    new Set([...standardCategories, ...programs.map((p) => p.kategori).filter(Boolean)])
+    new Set([...standardCategories, ...activePrograms.map((p) => p.kategori).filter(Boolean)])
   );
 
   // Dynamic available kecamatans
   const availableKecamatans = Array.from(
     new Set([
       ...defaultKecamatanList,
-      ...programs.map((p) => getProgramKecamatan(p)).filter((k) => k && k !== "—"),
+      ...activePrograms.map((p) => getProgramKecamatan(p)).filter((k) => k && k !== "—"),
     ])
   ).sort((a, b) => a.localeCompare("id"));
 
   // Filter accessible programs
   const accessiblePrograms = isOperator
-    ? programs.filter((p) => {
+    ? activePrograms.filter((p) => {
         const owner = operatorAssignment(p);
         return (
           !owner ||
@@ -80,7 +84,7 @@ export const ProgramsView: React.FC<ProgramsViewProps> = ({
             : owner.name === currentUser.nama)
         );
       })
-    : programs;
+    : activePrograms;
 
   const filtered = accessiblePrograms.filter(
     (p) =>
@@ -122,6 +126,9 @@ export const ProgramsView: React.FC<ProgramsViewProps> = ({
         <p className="text-xs sm:text-sm text-[#65778B] mt-0.5">
           Pilah data kegiatan per kategori tahun anggaran dan kategori bidang, pantau realisasi fisik serta penyerapan anggaran.
         </p>
+        <p className="text-[11px] sm:text-xs text-[#8A9AAB] mt-1.5">
+          Kegiatan yang sudah selesai tidak ditampilkan di sini. Data tetap tersedia pada menu Laporan (semua role) dan Riwayat Progres (Operator).
+        </p>
       </div>
 
       {/* Main Panel */}
@@ -158,7 +165,6 @@ export const ProgramsView: React.FC<ProgramsViewProps> = ({
             <option value="">Semua Status</option>
             <option value="Belum Dikerjakan">Belum Dikerjakan</option>
             <option value="Sedang Dikerjakan">Sedang Dikerjakan</option>
-            <option value="Selesai Dikerjakan">Selesai Dikerjakan</option>
           </Select>
 
           <Select
