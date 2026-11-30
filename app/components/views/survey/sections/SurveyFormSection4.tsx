@@ -11,23 +11,11 @@ interface SurveyFormSection4Props {
   setRekomendasi: Dispatch<SetStateAction<string>>;
   estimasiBiaya: number | "";
   setEstimasiBiaya: Dispatch<SetStateAction<number | "">>;
-  status:
-    | "Draft"
-    | "Selesai Survey"
-    | "Menunggu Verifikasi"
-    | "Perlu Revisi"
-    | "Diverifikasi"
-    | "Dikonversi";
+  status: "Data Lengkap" | "Data Belum Lengkap";
   setStatus: Dispatch<SetStateAction<Status>>;
 }
 
-type Status =
-  | "Draft"
-  | "Selesai Survey"
-  | "Menunggu Verifikasi"
-  | "Perlu Revisi"
-  | "Diverifikasi"
-  | "Dikonversi";
+type Status = "Data Lengkap" | "Data Belum Lengkap";
 
 export function SurveyFormSection4({
   uraianTemuan,
@@ -95,12 +83,8 @@ export function SurveyFormSection4({
               value={status}
               onChange={(e) => setStatus(e.target.value as Status)}
             >
-              <option value="Selesai Survey">Selesai Survey (Data Lengkap)</option>
-              <option value="Draft">Draft (Belum Lengkap / Perlu Lanjutan)</option>
-              <option value="Menunggu Verifikasi">Menunggu Verifikasi (Siap Diperiksa Admin)</option>
-              <option value="Perlu Revisi">Perlu Revisi (Perlu Perbaikan)</option>
-              <option value="Diverifikasi">Diverifikasi (Disetujui Admin)</option>
-              <option value="Dikonversi">Dikonversi (Sudah Jadi Program)</option>
+              <option value="Data Lengkap">Data Lengkap (Siap Diverifikasi Admin)</option>
+              <option value="Data Belum Lengkap">Data Belum Lengkap (Masih Perlu Dilengkapi)</option>
             </Select>
           </div>
         </div>

@@ -62,7 +62,7 @@ export function AdminSurveyListSection({
   onAddSurvey,
 }: AdminSurveyListSectionProps) {
   const filteredSurveys = surveys.filter((s) => {
-    const isConverted = s.status === "Dikonversi";
+    const isConverted = !!s.programId;
 
     if (filterStatusKonversi === "unconverted" && isConverted) return false;
     if (filterStatusKonversi === "converted" && !isConverted) return false;
@@ -87,10 +87,10 @@ export function AdminSurveyListSection({
   });
 
   const unconvertedCountCalc = filteredSurveys.filter(
-    (s) => s.status !== "Dikonversi"
+    (s) => !s.programId
   ).length;
   const convertedCountCalc = filteredSurveys.filter(
-    (s) => s.status === "Dikonversi"
+    (s) => !!s.programId
   ).length;
 
   // Dynamic filter options based on actual survey data
@@ -233,8 +233,8 @@ export function AdminSurveyListSection({
               <tbody className="divide-y divide-[#EAF0F4]">
                 {filteredSurveys.map((srv) => {
                   const connectedProgram = undefined; // resolved by parent
-                  const isConverted = srv.status === "Dikonversi";
-                  const isVerified = srv.status === "Diverifikasi";
+                  const isConverted = !!srv.programId;
+                  const isVerified = srv.status === "Data Lengkap";
 
                   return (
                     <tr key={srv.id} className="hover:bg-[#F9FBFC] transition">

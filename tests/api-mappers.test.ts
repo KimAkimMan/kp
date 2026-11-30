@@ -100,7 +100,7 @@ describe("API boundary mappers", () => {
 
     expect(survey.kondisi).toBe("Rusak Berat");
     expect(survey.tingkatUrgensi).toBe("Tinggi / Mendesak");
-    expect(survey.status).toBe("Diverifikasi");
+    expect(survey.status).toBe("Data Lengkap");
     expect(survey.estimasiBiaya).toBe(75000000);
   });
 

@@ -46,7 +46,7 @@ export const SurveyView: React.FC<SurveyViewProps> = ({
     (s) => s.kondisi === "Rusak Berat" || s.kondisi === "Rusak Sedang"
   ).length;
   const selesaiCount = surveys.filter(
-    (s) => s.status === "Selesai Survey" || s.status === "Diverifikasi"
+    (s) => s.status === "Data Lengkap"
   ).length;
   const totalEstimasi = surveys.reduce(
     (acc, curr) => acc + (curr.estimasiBiaya || 0),

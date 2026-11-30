@@ -148,17 +148,14 @@ export function mapApiSurveyToSurvey(s: Record<string, unknown>): FieldSurvey {
 
   const statusKey = String(s.status || "").toUpperCase();
   const status: FieldSurvey["status"] =
-    statusKey === "DIKONVERSI" || s.status === "Dikonversi"
-      ? "Dikonversi"
-      : statusKey === "DIVERIFIKASI" || s.status === "Diverifikasi"
-      ? "Diverifikasi"
-      : statusKey === "PERLU_REVISI" || s.status === "Perlu Revisi"
-      ? "Perlu Revisi"
-      : statusKey === "SELESAI_SURVEY" || s.status === "Selesai Survey"
-      ? "Selesai Survey"
-      : statusKey === "MENUNGGU_VERIFIKASI" || s.status === "Menunggu Verifikasi"
-      ? "Menunggu Verifikasi"
-      : "Draft";
+    statusKey === "SELESAI_SURVEY" ||
+    statusKey === "DIVERIFIKASI" ||
+    statusKey === "DIKONVERSI" ||
+    s.status === "Selesai Survey" ||
+    s.status === "Diverifikasi" ||
+    s.status === "Dikonversi"
+      ? "Data Lengkap"
+      : "Data Belum Lengkap";
 
   let formattedDate = "";
   if (s.tanggal) {

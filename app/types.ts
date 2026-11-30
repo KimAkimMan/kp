@@ -153,6 +153,6 @@ export interface FieldSurvey {
   kontakPendamping?: string;
   foto?: boolean;
   fotoUrl?: string;
-  status: "Draft" | "Selesai Survey" | "Menunggu Verifikasi" | "Perlu Revisi" | "Diverifikasi" | "Dikonversi";
+  status: "Data Lengkap" | "Data Belum Lengkap";
   createdAt: string;
 }
