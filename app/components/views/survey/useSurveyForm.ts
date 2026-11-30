@@ -42,9 +42,9 @@ export function useSurveyForm({
   const [tingkatUrgensi, setTingkatUrgensi] = useState<"Rendah" | "Sedang" | "Tinggi / Mendesak">("Tinggi / Mendesak");
   const [uraianTemuan, setUraianTemuan] = useState("");
   const [rekomendasi, setRekomendasi] = useState("");
-  const [status, setStatus] = useState<
-    "Draft" | "Selesai Survey" | "Menunggu Verifikasi" | "Perlu Revisi" | "Diverifikasi" | "Dikonversi"
-  >("Selesai Survey");
+  const [status, setStatus] = useState<"Data Lengkap" | "Data Belum Lengkap">(
+    "Data Lengkap"
+  );
   const [photoFile, setPhotoFile] = useState<File | null>(null);
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
@@ -152,7 +152,7 @@ export function useSurveyForm({
     setTingkatUrgensi("Tinggi / Mendesak");
     setUraianTemuan("");
     setRekomendasi("");
-    setStatus("Selesai Survey");
+    setStatus("Data Lengkap");
     setPhotoFile(null);
     setUploadingPhoto(false);
     setErrorMessage("");
@@ -181,7 +181,7 @@ export function useSurveyForm({
     setTingkatUrgensi(srv.tingkatUrgensi);
     setUraianTemuan(srv.uraianTemuan);
     setRekomendasi(srv.rekomendasi);
-    setStatus(srv.status);
+    setStatus(srv.status === "Data Lengkap" ? "Data Lengkap" : "Data Belum Lengkap");
     setErrorMessage("");
     setActiveTab("form");
   }, [setActiveTab]);
@@ -204,12 +204,8 @@ export function useSurveyForm({
     const surveyId = editingId || `SRV-${new Date().getFullYear()}-${String(Date.now()).slice(-4)}`;
     const originalSurvey = editingId ? surveys.find((s) => s.id === editingId) : undefined;
     const statusStringToSurveyStatus: Record<string, SurveyStatus> = {
-      Draft: SurveyStatus.DRAFT,
-      "Selesai Survey": SurveyStatus.SELESAI_SURVEY,
-      "Menunggu Verifikasi": SurveyStatus.MENUNGGU_VERIFIKASI,
-      "Perlu Revisi": SurveyStatus.PERLU_REVISI,
-      Diverifikasi: SurveyStatus.DIVERIFIKASI,
-      Dikonversi: SurveyStatus.DIKONVERSI,
+      "Data Lengkap": SurveyStatus.SELESAI_SURVEY,
+      "Data Belum Lengkap": SurveyStatus.DRAFT,
     };
 
     const survey: FieldSurvey = {

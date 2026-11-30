@@ -215,12 +215,8 @@ export function useAppState(): UseAppStateReturn {
       "Tinggi / Mendesak": "TINGGI_MENDESAK",
     };
     const statusStringToSurveyStatus: Record<string, SurveyStatus> = {
-      Draft: SurveyStatus.DRAFT,
-      "Selesai Survey": SurveyStatus.SELESAI_SURVEY,
-      "Menunggu Verifikasi": SurveyStatus.MENUNGGU_VERIFIKASI,
-      "Perlu Revisi": SurveyStatus.PERLU_REVISI,
-      Diverifikasi: SurveyStatus.DIVERIFIKASI,
-      Dikonversi: SurveyStatus.DIKONVERSI,
+      "Data Lengkap": SurveyStatus.SELESAI_SURVEY,
+      "Data Belum Lengkap": SurveyStatus.DRAFT,
     };
     const parsedDate = survey.tanggal ? new Date(survey.tanggal) : new Date();
     const tanggal = Number.isNaN(parsedDate.getTime())
@@ -539,8 +535,8 @@ export function useAppState(): UseAppStateReturn {
   };
 
   const handleCreateProgramFromSurvey = async (survey: FieldSurvey, customData?: Partial<Program>) => {
-    if (survey.status !== "Diverifikasi") {
-      showToast("Survey harus diverifikasi sebelum dikonversi menjadi kegiatan.", "error");
+    if (survey.status !== "Data Lengkap") {
+      showToast("Survey harus berstatus Data Lengkap sebelum dikonversi menjadi kegiatan.", "error");
       return;
     }
     const newKode = `PKP-2026-${String(Date.now()).slice(-6)}`;

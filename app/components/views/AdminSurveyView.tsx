@@ -115,9 +115,9 @@ export const AdminSurveyView: React.FC<AdminSurveyViewProps> = ({
           }
           isConverted={
             !!form.detailSurvey?.programId ||
-            form.detailSurvey?.status === "Dikonversi"
+            form.detailSurvey?.status === "Data Lengkap"
           }
-          isVerified={form.detailSurvey?.status === "Diverifikasi"}
+          isVerified={form.detailSurvey?.status === "Data Lengkap"}
           onClose={() => setSelectedSurveyId(null)}
           onVerifySurvey={onVerifySurvey}
           onRejectSurvey={onRejectSurvey}

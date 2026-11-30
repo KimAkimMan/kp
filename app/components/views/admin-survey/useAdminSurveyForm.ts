@@ -107,7 +107,7 @@ export function useAdminSurveyForm({
 
   const filteredSurveys = surveys.filter((s) => {
     const connected = getConnectedProgram(s);
-    const isConverted = !!connected || s.status === "Dikonversi";
+    const isConverted = !!connected;
 
     if (filterStatusKonversi === "unconverted" && isConverted) return false;
     if (filterStatusKonversi === "converted" && !isConverted) return false;
@@ -133,13 +133,13 @@ export function useAdminSurveyForm({
 
   const totalSurveys = surveys.length;
   const unconvertedCount = surveys.filter(
-    (s) => !getConnectedProgram(s) && s.status !== "Dikonversi"
+    (s) => !getConnectedProgram(s)
   ).length;
   const convertedCount = surveys.filter(
-    (s) => !!getConnectedProgram(s) || s.status === "Dikonversi"
+    (s) => !!getConnectedProgram(s)
   ).length;
   const totalEstimasiUnconverted = surveys
-    .filter((s) => !getConnectedProgram(s) && s.status !== "Dikonversi")
+    .filter((s) => !getConnectedProgram(s))
     .reduce((acc, curr) => acc + (curr.estimasiBiaya || 0), 0);
 
   const handleOpenConversionModal = useCallback(

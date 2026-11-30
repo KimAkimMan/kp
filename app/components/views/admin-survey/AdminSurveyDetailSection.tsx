@@ -3,6 +3,7 @@
 import React from "react";
 import {
   ArrowLeft,
+  AlertTriangle,
   CheckCircle2,
   ExternalLink,
   FileCheck2,
@@ -115,12 +116,16 @@ export function AdminSurveyDetailSection({
                 <h4 className="text-sm font-bold text-[#BD6C1E]">
                   {isVerified
                     ? "Hasil Survey Siap Dikonversi"
-                    : "Hasil Survey Menunggu Verifikasi"}
+                    : detailSurvey.status === "Data Lengkap"
+                    ? "Survey Siap Diverifikasi"
+                    : "Survey Belum Lengkap (Perlu Dilengkapi)"}
                 </h4>
                 <p className="text-xs text-[#7A4B1A] mt-0.5">
                   {isVerified
                     ? "Survey telah diverifikasi dan dapat dijadikan kegiatan resmi."
-                    : "Survey harus diverifikasi Admin sebelum dapat dikonversi menjadi kegiatan."}
+                    : detailSurvey.status === "Data Lengkap"
+                    ? "Survey lengkap dan siap diverifikasi Admin sebelum dapat dikonversi menjadi kegiatan."
+                    : "Survey masih belum lengkap. Silakan lengkapi data terlebih dahulu sebelum diverifikasi."}
                 </p>
               </div>
             </div>
@@ -133,66 +138,26 @@ export function AdminSurveyDetailSection({
                 <FolderPlus className="w-4 h-4" />
                 Buat Kegiatan Baru
               </button>
-            ) : detailSurvey.status === "Menunggu Verifikasi" ? (
-              <>
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    const reason = window.prompt(
-                      "Masukkan alasan verifikasi (opsional):"
-                    );
-                    void onVerifySurvey(detailSurvey, reason ?? undefined);
-                  }}
-                  className="px-4 py-2 rounded-xl text-xs font-bold bg-[#258050] text-white hover:bg-[#1D6840] shadow-xs flex items-center gap-1.5 shrink-0"
-                >
-                  <FileCheck2 className="w-4 h-4" />
-                  Verifikasi
-                </button>
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    const reason = window.prompt("Alasan penolakan (wajib diisi):");
-                    if (reason && reason.trim()) {
-                      void onRejectSurvey(detailSurvey, reason.trim());
-                    } else {
-                      window.alert("Alasan penolakan wajib diisi.");
-                    }
-                  }}
-                  className="px-4 py-2 rounded-xl text-xs font-bold bg-[#BD493B] text-white hover:bg-[#9B2C2C] shadow-xs flex items-center gap-1.5 shrink-0"
-                >
-                  <X className="w-4 h-4" />
-                  Tolak
-                </button>
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    const reason = window.prompt(
-                      "Alasan permintaan revisi (wajib diisi):"
-                    );
-                    if (reason && reason.trim()) {
-                      void onRequestRevision(detailSurvey, reason.trim());
-                    } else {
-                      window.alert("Alasan revisi wajib diisi.");
-                    }
-                  }}
-                  className="px-4 py-2 rounded-xl text-xs font-bold bg-[#D97706] text-white hover:bg-[#B45309] shadow-xs flex items-center gap-1.5 shrink-0"
-                >
-                  <RotateCcw className="w-4 h-4" />
-                  Minta Revisi
-                </button>
-              </>
-            ) : (
+            ) : detailSurvey.status === "Data Lengkap" ? (
               <button
                 type="button"
-                onClick={() => void onVerifySurvey(detailSurvey)}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  const reason = window.prompt(
+                    "Masukkan alasan verifikasi (opsional):"
+                  );
+                  void onVerifySurvey(detailSurvey, reason ?? undefined);
+                }}
                 className="px-4 py-2 rounded-xl text-xs font-bold bg-[#258050] text-white hover:bg-[#1D6840] shadow-xs flex items-center gap-1.5 shrink-0"
               >
                 <FileCheck2 className="w-4 h-4" />
                 Verifikasi Survey
               </button>
+            ) : (
+              <div className="px-4 py-2 rounded-xl text-xs font-bold text-[#65778B] bg-[#F1F5F9] flex items-center gap-1.5 shrink-0">
+                <AlertTriangle className="w-4 h-4" />
+                Belum Dapat Diverifikasi (Data Belum Lengkap)
+              </div>
             )}
           </div>
         </div>
