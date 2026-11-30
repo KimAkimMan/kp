@@ -50,15 +50,8 @@ export const programActions = {
       if (String(locked[0].status) === ProgramStatus.SELESAI_DIKERJAKAN) {
         throw new ApiError("PROGRAM_COMPLETED", "Program yang sudah selesai tidak dapat diubah.", 409);
       }
-      // Validasi kumulatif: sum progress DIVERIFIKASI + nilai baru <= target
-      const alreadyApproved = await tx.programProgress.aggregate({
-        where: {
-          programId,
-          status: ProgressStatus.DIVERIFIKASI,
-        },
-        _sum: { volume: true },
-      });
-      const totalCurrent = Number(alreadyApproved._sum.volume ?? 0);
+      // Validasi kumulatif: realisasi saat ini + nilai baru <= target
+      const totalCurrent = Number(program.realisasi ?? 0);
       const requested = Number(input.nilai);
       const target = Number(program.target ?? 0);
       if (target > 0 && totalCurrent + requested > target) {
@@ -206,11 +199,17 @@ export const programActions = {
       const updated = await tx.program.update({
         where: { id: programId },
         data: {
-          // Realisasi dan status Program HANYA diupdate saat progres DIVERIFIKASI
-          // (lihat program-progress.repository.ts verify), bukan saat DIAJUKAN.
           update: date.toISOString(),
           catatan: input.keterangan,
           sumber: "Input progres Operator",
+          // Realisasi diperbarui segera saat progres diajukan (DIAJUKAN)
+          // agar operator melihat capaian secara real-time. Verifikasi admin
+          // hanya menyetujui atau menolak, realisasi sudah tercatat.
+          realisasi: Number(program.realisasi ?? 0) + Number(input.nilai),
+          realisasiVolume: Number(program.realisasiVolume ?? 0) + Number(input.nilai),
+          ...(program.status === ProgramStatus.BELUM_DIKERJAKAN
+            ? { status: ProgramStatus.SEDANG_DIKERJAKAN }
+            : {}),
         },
         include: { operator: true, histories: true, costs: true },
       });

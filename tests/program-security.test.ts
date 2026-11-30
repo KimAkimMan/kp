@@ -182,11 +182,12 @@ describe("program security invariants", () => {
     expect(mocks.updateProgram).not.toHaveBeenCalled();
   });
 
-  it("mengunci baris Program sebelum menghitung realisasi hasil verifikasi progres", async () => {
+  it("mengunci baris Program sebelum menyetujui verifikasi progres", async () => {
     mocks.prisma.progressFindUnique.mockResolvedValue({
       id: 5,
       programId: 1,
       status: "DIAJUKAN",
+      volume: 5,
       program: { operatorPengelolaId: 7 },
     });
 
@@ -196,6 +197,7 @@ describe("program security invariants", () => {
         target: 10,
         status: "SEDANG_DIKERJAKAN",
         pagu: 100,
+        realisasi: 5,
       }]),
       programProgress: {
         updateMany: vi.fn().mockResolvedValue({ count: 1 }),
@@ -206,7 +208,6 @@ describe("program security invariants", () => {
           reportedBy: null,
           verifiedBy: null,
         }),
-        aggregate: vi.fn().mockResolvedValue({ _sum: { volume: 12 } }),
       },
       auditLog: { create: vi.fn().mockResolvedValue({ id: "audit-1" }) },
       program: { update: vi.fn() },
@@ -219,15 +220,14 @@ describe("program security invariants", () => {
       5,
       "APPROVED",
       1,
-    )).rejects.toMatchObject({
-      code: "REALISASI_EXCEEDS_TARGET",
-      status: 400,
-    });
+    )).resolves.toBeDefined();
 
     expect(tx.$queryRawUnsafe).toHaveBeenCalledWith(
       expect.stringContaining("FOR UPDATE"),
       1,
     );
+    // APPROVED tidak mengupdate record Program (realisasi sudah di-update saat diajukan),
+    // hanya mengupdate status progres lewat updateMany.
     expect(tx.program.update).not.toHaveBeenCalled();
   });
 });

@@ -256,8 +256,8 @@ export const ScheduleView: React.FC<ScheduleViewProps> = ({
       setProgressError("Realisasi harus berupa angka valid.");
       return;
     }
-    if (val > program.target) {
-      setProgressError("Realisasi tidak boleh melebihi target kegiatan.");
+    if (Number(program.realisasi ?? 0) + val > program.target) {
+      setProgressError("Realisasi total tidak boleh melebihi target kegiatan.");
       return;
     }
 

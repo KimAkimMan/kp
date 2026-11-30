@@ -48,8 +48,9 @@ export const programProgressRepository = {
         target: unknown;
         status: string;
         pagu: unknown;
+        realisasi: unknown;
       }>>(
-        `SELECT id, target, status, pagu FROM Program WHERE id = ? FOR UPDATE`,
+        `SELECT id, target, status, pagu, realisasi FROM Program WHERE id = ? FOR UPDATE`,
         progress.programId,
       );
       if (!locked || locked.length === 0) {
@@ -103,58 +104,31 @@ export const programProgressRepository = {
         },
       });
 
-      // Realisasi Program hanya dihitung dari progres yang DIVERIFIKASI.
-      // Saat DITOLAK, realisasi Program tidak berubah (belum pernah ditambah).
+      // Realisasi Program sudah diperbarui secara inkremental saat progres
+      // diajukan (DIAJUKAN) di program.actions.ts addProgress. Verifikasi admin
+      // hanya mengubah status progres, tidak menghitung ulang realisasi.
       if (decision === "APPROVED") {
-        const approved = await tx.programProgress.aggregate({
-          where: {
-            programId: progress.programId,
-            status: ProgressStatus.DIVERIFIKASI,
-          },
-          _sum: { volume: true },
-        });
-        const totalRealisasi = Number(approved._sum.volume ?? 0);
-        const target = Number(prog.target ?? 0);
-
-        // Tolak realisasi kumulatif yang melebihi target (invariant §9).
-        if (target > 0 && totalRealisasi > target) {
-          throw new ApiError(
-            "REALISASI_EXCEEDS_TARGET",
-            `Realisasi kumulatif (${totalRealisasi}) melebihi target program (${target}).`,
-            400,
-          );
-        }
-
-        const selesai = target > 0 && totalRealisasi >= target;
-        const sedang = !selesai && totalRealisasi > 0 && prog.status === ProgramStatus.BELUM_DIKERJAKAN;
-
-        // Jika program akan selesai, operator wajib telah menetapkan pagu.
-        if (selesai && Number(prog.pagu ?? 0) <= 0) {
-          throw new ApiError(
-            "PAGU_BELUM_DITETAPKAN",
-            "Pagu anggaran belum ditetapkan oleh operator bersama CV. Program tidak dapat diselesaikan sebelum pagu ditetapkan.",
-            409,
-          );
-        }
+        // Hanya konfirmasi status progres menjadi DIVERIFIKASI.
+        // Realisasi sudah dihitung saat diajukan, tidak perlu diubah lagi.
+      } else if (decision === "REJECTED") {
+        // Kurangi realisasi program dengan volume progres yang ditolak.
+        const rejectedVolume = Number(updated?.volume ?? 0);
+        const currentRealisasi = Number(prog.realisasi ?? 0);
+        const newRealisasi = Math.max(0, currentRealisasi - rejectedVolume);
+        const currentStatus = prog.status as ProgramStatus;
+        const newStatus =
+          newRealisasi === 0
+            ? ProgramStatus.BELUM_DIKERJAKAN
+            : currentStatus === ProgramStatus.SELESAI_DIKERJAKAN
+              ? ProgramStatus.SEDANG_DIKERJAKAN
+              : currentStatus;
 
         await tx.program.update({
           where: { id: progress.programId },
           data: {
-            realisasi: totalRealisasi,
-            realisasiVolume: totalRealisasi,
-            ...(selesai
-              ? {
-                  status: ProgramStatus.SELESAI_DIKERJAKAN,
-                  tanggalSelesai: new Date().toISOString(),
-                  // Saat program selesai, pagu anggaran otomatis terpakai penuh.
-                  penggunaan: Number(prog.pagu ?? 0),
-                  penggunaanBiaya: Number(prog.pagu ?? 0),
-                }
-              : sedang
-              ? {
-                  status: ProgramStatus.SEDANG_DIKERJAKAN,
-                }
-              : {}),
+            realisasi: newRealisasi,
+            realisasiVolume: newRealisasi,
+            ...(newStatus !== currentStatus ? { status: newStatus } : {}),
           },
         });
       }
