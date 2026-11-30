@@ -1,18 +1,16 @@
 "use client";
 
-import React from "react";
+import React, { useMemo } from "react";
 import {
   Search,
   ClipboardCheck,
   Plus,
   Eye,
-  Edit3,
-  Trash2,
   RotateCcw,
 } from "lucide-react";
 import { FieldSurvey } from "../../../types";
 import { currency } from "../../../utils/helpers";
-import { defaultKecamatanList } from "../../../data/initialData";
+import { defaultKecamatanList, standardCategories } from "../../../data/initialData";
 import { Select, Input } from "@/app/components/ui/Input";
 
 interface AdminSurveyListSectionProps {
@@ -32,8 +30,6 @@ interface AdminSurveyListSectionProps {
   convertedCount: number;
   totalEstimasiUnconverted: number;
   onViewSurvey: (srv: FieldSurvey) => void;
-  onEditSurvey: (srv: FieldSurvey) => void;
-  onDeleteSurvey: (id: string) => void;
   onAddSurvey: () => void;
 }
 
@@ -63,8 +59,6 @@ export function AdminSurveyListSection({
   convertedCount,
   totalEstimasiUnconverted,
   onViewSurvey,
-  onEditSurvey,
-  onDeleteSurvey,
   onAddSurvey,
 }: AdminSurveyListSectionProps) {
   const filteredSurveys = surveys.filter((s) => {
@@ -98,6 +92,26 @@ export function AdminSurveyListSection({
   const convertedCountCalc = filteredSurveys.filter(
     (s) => s.status === "Dikonversi"
   ).length;
+
+  // Dynamic filter options based on actual survey data
+  const kategoriOptions = useMemo(() => {
+    const fromSurveys = Array.from(new Set(surveys.map((s) => s.kategori).filter(Boolean)));
+    const all = [...new Set([...standardCategories, ...fromSurveys])];
+    return all.sort();
+  }, [surveys]);
+
+  const urgensiOptions = useMemo(() => {
+    const fromSurveys = Array.from(new Set(surveys.map((s) => s.tingkatUrgensi).filter(Boolean)));
+    const standard = ["Tinggi / Mendesak", "Sedang", "Rendah"];
+    const all = [...new Set([...standard, ...fromSurveys])];
+    return all;
+  }, [surveys]);
+
+  const kecamatanOptions = useMemo(() => {
+    const fromSurveys = Array.from(new Set(surveys.map((s) => s.kecamatan).filter(Boolean)));
+    const all = [...new Set([...defaultKecamatanList, ...fromSurveys])];
+    return all.sort();
+  }, [surveys]);
 
   return (
     <section className="bg-white rounded-2xl border border-[#E1E9F0] shadow-xs overflow-hidden">
@@ -165,9 +179,11 @@ export function AdminSurveyListSection({
             className="w-full border border-[#CCD9E4] rounded-xl px-3 py-2 text-xs bg-white text-[#35536F] font-semibold"
           >
             <option value="">Semua Kategori Kegiatan</option>
-            <option value="Jalan Lingkungan">Jalan Lingkungan</option>
-            <option value="Drainase/TPT">Drainase/TPT</option>
-            <option value="Konstruksi Lainnya">Konstruksi Lainnya</option>
+            {kategoriOptions.map((k) => (
+              <option key={k} value={k}>
+                {k}
+              </option>
+            ))}
           </Select>
 
           <Select
@@ -176,9 +192,11 @@ export function AdminSurveyListSection({
             className="w-full border border-[#CCD9E4] rounded-xl px-3 py-2 text-xs bg-white text-[#35536F]"
           >
             <option value="">Semua Tingkat Urgensi</option>
-            <option value="Tinggi / Mendesak">Tinggi / Mendesak</option>
-            <option value="Sedang">Sedang</option>
-            <option value="Rendah">Rendah</option>
+            {urgensiOptions.map((u) => (
+              <option key={u} value={u}>
+                {u}
+              </option>
+            ))}
           </Select>
 
           <Select
@@ -187,7 +205,7 @@ export function AdminSurveyListSection({
             className="w-full border border-[#CCD9E4] rounded-xl px-3 py-2 text-xs bg-white text-[#35536F]"
           >
             <option value="">Semua Kecamatan</option>
-            {defaultKecamatanList.map((k) => (
+            {kecamatanOptions.map((k) => (
               <option key={k} value={k}>
                 Kecamatan {k}
               </option>
@@ -288,20 +306,6 @@ export function AdminSurveyListSection({
                             className="p-1.5 rounded-lg text-[#1E4E8C] hover:bg-[#E8F2F8] transition"
                           >
                             <Eye className="w-4 h-4" />
-                          </button>
-                          <button
-                            onClick={() => onEditSurvey(srv)}
-                            title="Edit Data Survey"
-                            className="p-1.5 rounded-lg text-[#148B87] hover:bg-[#EAF6F5] transition"
-                          >
-                            <Edit3 className="w-4 h-4" />
-                          </button>
-                          <button
-                            onClick={() => onDeleteSurvey(srv.id)}
-                            title="Hapus Data Survey"
-                            className="p-1.5 rounded-lg text-[#BD493B] hover:bg-[#FDEEED] transition"
-                          >
-                            <Trash2 className="w-4 h-4" />
                           </button>
                         </div>
                       </td>

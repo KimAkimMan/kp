@@ -49,6 +49,11 @@ export const ScheduleModal: React.FC<ScheduleModalProps> = ({
       ? String(program.nilaiKontrak)
       : ""
   );
+  const [pagu, setPagu] = useState<string>(
+    program.pagu !== undefined && program.pagu !== null
+      ? String(program.pagu)
+      : ""
+  );
   const [noKontrak, setNoKontrak] = useState(program.noKontrak || "");
 
   const [tanggalMulai, setTanggalMulai] = useState(
@@ -74,6 +79,15 @@ export const ScheduleModal: React.FC<ScheduleModalProps> = ({
     program.kondisiJalan || "Sedang"
   );
   const [error, setError] = useState("");
+
+  const formatUnitLabel = (u: string) => {
+    if (u === "m2") return "m² (meter persegi)";
+    if (u === "m3") return "m³ (meter kubik)";
+    if (u === "m'") return "m (meter)";
+    if (u === "ha") return "ha (hektare)";
+    if (u === "Unit") return "Unit";
+    return u;
+  };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -146,6 +160,7 @@ export const ScheduleModal: React.FC<ScheduleModalProps> = ({
       penyedia: penyedia.trim(),
       direktur: direktur.trim(),
       nilaiKontrak: nilaiKontrak.trim() ? Number(nilaiKontrak) : null,
+      pagu: pagu.trim() ? Number(pagu) : undefined,
       noKontrak: noKontrak.trim() || null,
       tanggalMulai,
       tanggalSelesai,
@@ -207,7 +222,7 @@ export const ScheduleModal: React.FC<ScheduleModalProps> = ({
             >
               {unitOptions.map((u) => (
                 <option key={u} value={u}>
-                  {u}
+                  {formatUnitLabel(u)}
                 </option>
               ))}
             </select>
@@ -215,7 +230,7 @@ export const ScheduleModal: React.FC<ScheduleModalProps> = ({
 
           <div>
             <label className="block text-xs font-bold text-[#35536F] uppercase tracking-wider mb-1">
-              Target Awal ({satuan})
+              Target Awal ({formatUnitLabel(satuan)})
             </label>
             <input
               type="number"
@@ -293,6 +308,19 @@ export const ScheduleModal: React.FC<ScheduleModalProps> = ({
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
             <label className="block text-xs font-bold text-[#35536F] uppercase tracking-wider mb-1">
+              Pagu Anggaran (Rp)
+            </label>
+            <input
+              type="number"
+              min="0"
+              value={pagu}
+              onChange={(e) => setPagu(e.target.value)}
+              className="w-full border border-[#CCD9E4] rounded-xl px-3 py-2 text-sm bg-white"
+              placeholder="Estimasi biaya kegiatan"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-bold text-[#35536F] uppercase tracking-wider mb-1">
               Nilai Kontrak Final (Rp)
             </label>
             <input
@@ -304,6 +332,9 @@ export const ScheduleModal: React.FC<ScheduleModalProps> = ({
               placeholder="Sesuai SPK"
             />
           </div>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
             <label className="block text-xs font-bold text-[#35536F] uppercase tracking-wider mb-1">
               Nomor Kontrak / SPK
@@ -372,7 +403,7 @@ export const ScheduleModal: React.FC<ScheduleModalProps> = ({
           </div>
           <div>
             <label className="block text-xs font-bold text-[#35536F] uppercase tracking-wider mb-1">
-              Target Volume Berjalan ({satuan}) *
+              Target Volume Berjalan ({formatUnitLabel(satuan)}) *
             </label>
             <input
               type="number"

@@ -6,6 +6,7 @@ import { Program, User } from "../../types";
 import {
   defaultKecamatanList,
   standardCategories,
+  unitOptions,
 } from "../../data/initialData";
 import { ModalFrame } from "./ModalFrame";
 
@@ -24,6 +25,7 @@ export const ActivityModal: React.FC<ActivityModalProps> = ({
 }) => {
   const [kategori, setKategori] = useState(activity?.kategori || "");
   const [nama, setNama] = useState(activity?.nama || "");
+  const [satuan, setSatuan] = useState(activity?.satuan || "Unit");
   const [pagu, setPagu] = useState<string>(
     activity?.pagu !== undefined ? String(activity.pagu) : "0"
   );
@@ -70,6 +72,7 @@ export const ActivityModal: React.FC<ActivityModalProps> = ({
         kategori,
         nama: nama.trim(),
         namaKegiatan: nama.trim(),
+        satuan: satuan.trim() || "Unit",
         ...(pagu.trim() !== "" ? { pagu: paguNum } : {}),
         kecamatan: kecamatan.trim(),
         desaKelurahan: desa.trim(),
@@ -120,6 +123,28 @@ export const ActivityModal: React.FC<ActivityModalProps> = ({
             placeholder="Contoh: Pembangunan Jalan Usaha Tani"
             required
           />
+        </div>
+
+        <div>
+          <label className="block text-xs font-bold text-[#35536F] uppercase tracking-wider mb-1">
+            Satuan Pengukuran
+          </label>
+          <select
+            value={satuan}
+            onChange={(e) => setSatuan(e.target.value)}
+            className="w-full border border-[#CCD9E4] rounded-xl px-3 py-2 text-sm bg-white"
+            required
+          >
+            <option value="">Pilih satuan...</option>
+            {unitOptions.map((u) => (
+              <option key={u} value={u}>
+                {u === "m2" ? "m² (meter persegi)" : u === "m3" ? "m³ (meter kubik)" : u === "m'" ? "m (meter)" : u === "ha" ? "ha (hektare)" : u}
+              </option>
+            ))}
+          </select>
+          <span className="text-[11px] text-[#65778B] block mt-1">
+            Satuan yang digunakan untuk mengukur target dan realisasi kegiatan.
+          </span>
         </div>
 
         <div>

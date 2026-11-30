@@ -190,22 +190,6 @@ export function useAppState(): UseAppStateReturn {
     return () => { cancelled = true; };
   }, [currentUser, fetchAllPages, showToast]);
 
-  useEffect(() => {
-    let cancelled = false;
-    const restoreSession = async () => {
-      try {
-        const { data } = await authApi.me();
-        if (cancelled) return;
-        setCurrentUser((previous) => previous ?? mapApiUserToUser(data));
-        setScreen((previous) => (previous === "landing" ? "app" : previous));
-      } catch {
-        // 401/UNAUTHENTICATED: tetap di landing.
-      }
-    };
-    void restoreSession();
-    return () => { cancelled = true; };
-  }, []);
-
   // Modals state
   const [userModalOpen, setUserModalOpen] = useState(false);
   const [editingUser, setEditingUser] = useState<User | null>(null);
@@ -603,20 +587,66 @@ export function useAppState(): UseAppStateReturn {
         kondisiJalan: data.kondisiJalan,
         tanggalMulai: data.tanggalMulai,
         tanggalSelesai: data.tanggalSelesai,
-        status:
-          targetProgramForSchedule.status === "Belum Dikerjakan" &&
-          ((data.target || 0) > 0 || (data.targetVolume || 0) > 0)
-            ? "SEDANG_DIKERJAKAN"
-            : targetProgramForSchedule.status === "Sedang Dikerjakan"
-              ? "SEDANG_DIKERJAKAN"
-              : "BELUM_DIKERJAKAN",
       });
       await refreshPrograms();
       showToast("Data kegiatan dan target berhasil disimpan.");
       setScheduleModalOpen(false);
       setTargetProgramForSchedule(null);
     } catch (error) {
-      showToast(error instanceof ApiClientError ? error.message : "Data kegiatan gagal disimpan.", "error");
+      const apiErr = error as ApiClientError;
+      // Jika 403/409 karena program belum di-claim oleh operator, klaim dulu lalu coba ulang simpan.
+      if (
+        currentUser?.role === "Operator" &&
+        (apiErr.status === 403 || apiErr.status === 409) &&
+        targetProgramForSchedule
+      ) {
+        try {
+          await programApi.claim(targetProgramForSchedule.id);
+          await refreshPrograms();
+          showToast("Kegiatan berhasil diambil. Data kegiatan dan target berhasil disimpan.");
+          // Coba ulang update setelah klaim
+          await programApi.update(targetProgramForSchedule.id, {
+            nama: data.nama,
+            namaKegiatan: data.namaKegiatan,
+            kategori: data.kategori,
+            lokasi: data.lokasi,
+            kecamatan: data.kecamatan,
+            desaKelurahan: data.desaKelurahan,
+            detailLokasi: data.detailLokasi,
+            satuan: data.satuan,
+            target: data.target,
+            targetAwal: data.targetAwal,
+            targetVolume: data.targetVolume,
+            pagu: data.pagu,
+            penyedia: data.penyedia,
+            direktur: data.direktur,
+            nilaiKontrak: data.nilaiKontrak,
+            noKontrak: data.noKontrak,
+            jadwal: data.jadwal,
+            lebarJalan: data.lebarJalan,
+            kondisiJalan: data.kondisiJalan,
+            tanggalMulai: data.tanggalMulai,
+            tanggalSelesai: data.tanggalSelesai,
+          });
+          await refreshPrograms();
+          showToast("Data kegiatan dan target berhasil disimpan.");
+          setScheduleModalOpen(false);
+          setTargetProgramForSchedule(null);
+          return;
+        } catch (claimErr) {
+          showToast(
+            claimErr instanceof ApiClientError
+              ? claimErr.message
+              : "Kegiatan gagal diambil dan data gagal disimpan.",
+            "error",
+          );
+          return;
+        }
+      }
+      showToast(
+        error instanceof ApiClientError ? error.message : "Data kegiatan gagal disimpan.",
+        "error",
+      );
     }
   };
 

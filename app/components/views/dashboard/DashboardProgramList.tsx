@@ -14,6 +14,8 @@ interface DashboardProgramListProps {
   yearFilter: string;
   categoryFilter: string;
   totalCount: number;
+  availableYears: string[];
+  availableCategories: string[];
   onYearChange: (v: string) => void;
   onCategoryChange: (v: string) => void;
   onSelectProgram: (id: number) => void;
@@ -27,6 +29,8 @@ export function DashboardProgramList({
   yearFilter,
   categoryFilter,
   totalCount,
+  availableYears,
+  availableCategories,
   onYearChange,
   onCategoryChange,
   onSelectProgram,
@@ -52,8 +56,8 @@ export function DashboardProgramList({
       </div>
 
       <ActivityFiltersInline
-        years={[]}
-        categories={[]}
+        years={availableYears}
+        categories={availableCategories}
         yearFilter={yearFilter}
         categoryFilter={categoryFilter}
         totalCount={totalCount}

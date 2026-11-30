@@ -328,8 +328,59 @@ export const ProgramsView: React.FC<ProgramsViewProps> = ({
                             <Eye className="w-3.5 h-3.5" /> Lihat
                           </button>
 
-                          {/* Assignment management */}
-                          {(() => {
+                          {/* Operator: Lengkapi Data Kegiatan */}
+                          {isOperator && (
+                            <>
+                              {editable ? (
+                                <button
+                                  onClick={() => onOpenScheduleModal(p)}
+                                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-bold bg-[#1E4E8C] text-white hover:bg-[#143965] transition shadow-xs"
+                                  title="Lengkapi data kegiatan (pagu, kontrak, penyedia, jadwal)"
+                                >
+                                  <Edit3 className="w-3.5 h-3.5" /> Lengkapi Data
+                                </button>
+                              ) : (
+                                <button
+                                  onClick={() => onClaimProgram(p.id)}
+                                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-bold bg-[#148B87] text-white hover:bg-[#10706D] transition shadow-xs"
+                                  title="Ambil kegiatan ini dan lengkapi data dengan form Operator"
+                                >
+                                  <Edit3 className="w-3.5 h-3.5" /> Lengkapi &amp; Edit
+                                </button>
+                              )}
+                              <button
+                                onClick={() => onNavigateSchedulePage(p.id)}
+                                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-[#EDF4F8] text-[#1E4E8C] hover:bg-[#D8EAF5] transition"
+                                title="Pembaruan progres fisik"
+                              >
+                                Update Progres
+                              </button>
+                            </>
+                          )}
+
+                          {/* Admin-only: assignment management */}
+                          {currentUser.role === "Admin" && (() => {
+                            const activeAssignment = p.assignments?.find(
+                              (a) =>
+                                a.status === "DITUGASKAN" ||
+                                a.status === "DITERIMA"
+                            );
+                            if (!activeAssignment) return null;
+                            return (
+                              <button
+                                onClick={() =>
+                                  onDeleteAssignment(p.id, activeAssignment.id)
+                                }
+                                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-bold bg-[#FDEEED] text-[#BD493B] hover:bg-[#F8C8C4] transition shadow-xs"
+                                title="Hapus penugasan operator"
+                              >
+                                <X className="w-3.5 h-3.5" /> Hapus
+                              </button>
+                            );
+                          })()}
+
+                          {/* Operator: terima / lepas assignment */}
+                          {isOperator && currentUser.role === "Operator" && (() => {
                             const activeAssignment = p.assignments?.find(
                               (a) =>
                                 a.status === "DITUGASKAN" ||
@@ -340,113 +391,54 @@ export const ProgramsView: React.FC<ProgramsViewProps> = ({
                             const isAssignedToMe =
                               activeAssignment.operatorId === currentUser.id;
 
-                            // Admin: hapus assignment
-                            if (currentUser.role === "Admin") {
+                            if (activeAssignment.status === "DITUGASKAN") {
+                              if (isAssignedToMe) {
+                                return (
+                                  <button
+                                    onClick={() =>
+                                      onAcceptAssignment(
+                                        p.id,
+                                        activeAssignment.id
+                                      )
+                                    }
+                                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-bold bg-[#E7F6ED] text-[#258050] hover:bg-[#D4EFE0] transition shadow-xs"
+                                    title="Terima penugasan kegiatan ini"
+                                  >
+                                    <CheckCircle2 className="w-3.5 h-3.5" /> Terima
+                                  </button>
+                                );
+                              }
+                              return (
+                                <span
+                                  className="inline-flex items-center gap-1 text-[11px] font-bold text-[#65778B] bg-[#F1F5F9] px-2 py-1 rounded-md"
+                                >
+                                  <Plus className="w-3 h-3" /> Menunggu diterima
+                                </span>
+                              );
+                            }
+
+                            if (
+                              activeAssignment.status === "DITERIMA" &&
+                              isAssignedToMe
+                            ) {
                               return (
                                 <button
                                   onClick={() =>
-                                    onDeleteAssignment(
+                                    onReleaseAssignment(
                                       p.id,
                                       activeAssignment.id
                                     )
                                   }
-                                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-bold bg-[#FDEEED] text-[#BD493B] hover:bg-[#F8C8C4] transition shadow-xs"
-                                  title="Hapus penugasan operator"
+                                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-bold bg-[#FFF3E8] text-[#BD6C1E] hover:bg-[#FCDDC0] transition shadow-xs"
+                                  title="Lepas penugasan kegiatan ini"
                                 >
-                                  <X className="w-3.5 h-3.5" /> Hapus
+                                  <X className="w-3.5 h-3.5" /> Lepas
                                 </button>
                               );
                             }
 
-                            // Operator: terima atau lepas assignment
-                            if (currentUser.role === "Operator") {
-                              if (activeAssignment.status === "DITUGASKAN") {
-                                if (isAssignedToMe) {
-                                  return (
-                                    <button
-                                      onClick={() =>
-                                        onAcceptAssignment(
-                                          p.id,
-                                          activeAssignment.id
-                                        )
-                                      }
-                                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-bold bg-[#E7F6ED] text-[#258050] hover:bg-[#D4EFE0] transition shadow-xs"
-                                      title="Terima penugasan kegiatan ini"
-                                    >
-                                      <CheckCircle2 className="w-3.5 h-3.5" /> Terima
-                                    </button>
-                                  );
-                                }
-                                // Ditugaskan kepada operator lain
-                                return (
-                                  <span
-                                    className="inline-flex items-center gap-1 text-[11px] font-bold text-[#65778B] bg-[#F1F5F9] px-2 py-1 rounded-md"
-                                  >
-                                    <Plus className="w-3 h-3" /> Menunggu diterima
-                                  </span>
-                                );
-                              }
-
-                              if (
-                                activeAssignment.status === "DITERIMA" &&
-                                isAssignedToMe
-                              ) {
-                                return (
-                                  <button
-                                    onClick={() =>
-                                      onReleaseAssignment(
-                                        p.id,
-                                        activeAssignment.id
-                                    )
-                                    }
-                                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-bold bg-[#FFF3E8] text-[#BD6C1E] hover:bg-[#FCDDC0] transition shadow-xs"
-                                    title="Lepas penugasan kegiatan ini"
-                                  >
-                                    <X className="w-3.5 h-3.5" /> Lepas
-                                  </button>
-                                );
-                              }
-                            }
-
                             return null;
                           })()}
-
-                          {isOperator && !p.assignments?.some(
-                            (a) => a.status === "DITUGASKAN" || a.status === "DITERIMA"
-                          ) && (
-                            <>
-                              {isLocked ? (
-                                <span className="inline-flex items-center gap-1 text-[11px] font-bold text-[#258050] bg-[#E7F6ED] px-2 py-1 rounded-md">
-                                  <Lock className="w-3 h-3" /> Terkunci
-                                </span>
-                              ) : editable ? (
-                                <div className="flex items-center gap-1">
-                                  <button
-                                    onClick={() => onOpenScheduleModal(p)}
-                                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-bold bg-[#1E4E8C] text-white hover:bg-[#143965] transition shadow-xs"
-                                    title="Edit data kegiatan dengan formulir Operator"
-                                  >
-                                    <Edit3 className="w-3.5 h-3.5" /> Edit Data
-                                  </button>
-                                  <button
-                                    onClick={() => onNavigateSchedulePage(p.id)}
-                                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-[#EDF4F8] text-[#1E4E8C] hover:bg-[#D8EAF5] transition"
-                                    title="Pembaruan progres fisik"
-                                  >
-                                    Update Progres
-                                  </button>
-                                </div>
-                              ) : (
-                                <button
-                                  onClick={() => onClaimProgram(p.id)}
-                                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-bold bg-[#148B87] text-white hover:bg-[#10706D] transition shadow-xs"
-                                  title="Ambil kegiatan ini dan edit dengan form Operator"
-                                >
-                                  <Edit3 className="w-3.5 h-3.5" /> Lengkapi &amp; Edit
-                                </button>
-                              )}
-                            </>
-                          )}
                         </div>
                       </td>
                     </tr>

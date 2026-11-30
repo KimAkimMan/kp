@@ -211,8 +211,6 @@ export const AdminSurveyView: React.FC<AdminSurveyViewProps> = ({
             convertedCount={convertedCount}
             totalEstimasiUnconverted={totalEstimasiUnconverted}
             onViewSurvey={(srv) => setSelectedSurveyId(srv.id)}
-            onEditSurvey={() => {}}
-            onDeleteSurvey={() => {}}
             onAddSurvey={() => resetFilters()}
           />
         </>
