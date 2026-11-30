@@ -121,7 +121,8 @@ export const programActions = {
           });
         } else {
           const storageKeys = input.storageKey.split(",").map((key) => key.trim()).filter(Boolean);
-          const draftProgress = storageKeys.length > 1
+          // Cocokkan draft untuk satu maupun banyak foto; draft dibuat oleh completeDirect.
+          const draftProgress = storageKeys.length > 0
             ? await tx.programProgress.findMany({
                 where: {
                   programId,

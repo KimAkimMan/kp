@@ -38,6 +38,15 @@ export const programProgressService = {
     return presignDirectUpload(`progress/${progressId}/photos`, input, "image");
   },
 
+  /** Hapus draft foto (status DRAFT) milik program ini, mis. saat submit gagal setelah upload. */
+  async discardDrafts(programId: number, storageKeys: string[]) {
+    if (storageKeys.length === 0) return { deleted: 0 };
+    const result = await prisma.programProgress.deleteMany({
+      where: { programId, status: "DRAFT", storageKey: { in: storageKeys } },
+    });
+    return { deleted: result.count };
+  },
+
   async completeDirect(
     programId: number,
     input: DirectUploadInput & { storageKey: string; caption?: string | null },

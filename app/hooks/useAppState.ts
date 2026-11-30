@@ -655,14 +655,21 @@ export function useAppState(): UseAppStateReturn {
     fotoUrls?: string[];
     photoFiles?: File[];
   }) => {
+    // Kunci foto yang sudah masuk object storage; dibuang jika pengajuan gagal.
+    const allStorageKeys: string[] = [];
+    const allOriginalNames: string[] = [];
+    const discardUploadedDrafts = async () => {
+      if (allStorageKeys.length === 0) return;
+      await apiClient
+        .post<ApiResponse<unknown>>(`/programs/${selectedProgramId}/progress`, { action: "discard", storageKeys: allStorageKeys })
+        .catch(() => undefined);
+    };
     try {
       const program = programs.find((p) => p.id === selectedProgramId);
       if (!program) {
         showToast("Program tidak ditemukan.", "error");
         return;
       }
-      const allStorageKeys: string[] = [];
-      const allOriginalNames: string[] = [];
       if (progressData.photoFiles && progressData.photoFiles.length > 0) {
         for (const photoFile of progressData.photoFiles) {
           const presigned = await apiClient.post<ApiResponse<{
@@ -689,6 +696,7 @@ export function useAppState(): UseAppStateReturn {
               throw new Error(`Object storage PUT gagal (${putResponse.status}): ${text}`);
             }
           } catch (err) {
+            await discardUploadedDrafts();
             showToast(`Gagal mengupload foto progres: ${err instanceof Error ? err.message : String(err)}`, "error");
             return;
           }
@@ -713,6 +721,7 @@ export function useAppState(): UseAppStateReturn {
       await refreshPrograms();
       showToast("Realisasi berhasil disimpan dan ringkasan diperbarui.");
     } catch (error) {
+      await discardUploadedDrafts();
       showToast(error instanceof ApiClientError ? error.message : "Realisasi gagal disimpan.", "error");
     }
   };

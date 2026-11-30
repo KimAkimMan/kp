@@ -62,6 +62,15 @@ export async function POST(request: NextRequest, context: Context) {
         );
       }
 
+      // Buang draft foto yang gagal diajukan (dibuat oleh complete)
+      if (action === "discard") {
+        await programService.assertCanEdit(programId, user);
+        const storageKeys = Array.isArray(body.storageKeys)
+          ? body.storageKeys.filter((key): key is string => typeof key === "string" && key.length > 0)
+          : [];
+        return successResponse(await programProgressService.discardDrafts(programId, storageKeys));
+      }
+
       // 3. Default: buat laporan progres baru
       await programService.assertCanEdit(programId, user);
       const result = await programActions.addProgress(
