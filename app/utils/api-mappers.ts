@@ -54,7 +54,6 @@ export function mapPublicProgramToProgram(program: PublicProgram): Program {
     pagu: Number(program.pagu) || 0,
     penggunaan: Number(program.penggunaan) || 0,
     penggunaanBiaya: Number(program.penggunaan) || 0,
-    fotoSampulUrl: program.fotoSampulUrl ?? null,
     histories: [],
     costs: [],
   };

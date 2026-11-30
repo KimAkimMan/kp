@@ -82,7 +82,6 @@ export type PublicProgram = {
   penggunaan: number;
   operatorPengelola?: string | null;
   periode?: string | null;
-  fotoSampulUrl?: string | null;
   createdAt: string;
   updatedAt: string;
 };

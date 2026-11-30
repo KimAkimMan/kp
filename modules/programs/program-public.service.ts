@@ -25,8 +25,6 @@ export type PublicProgramDto = {
   penggunaan: number;
   periode: string | null;
   operatorPengelola: string | null;
-  /** URL foto sampul (foto terbaru) yang dilayani lewat /api/public/photos/[ref]. */
-  fotoSampulUrl: string | null;
   createdAt: Date;
   updatedAt: Date;
 };
@@ -57,7 +55,7 @@ function yearOf(row: PublicRow): string | null {
   return row.kode.match(/\b(20\d{2})\b/)?.[1] ?? null;
 }
 
-function toDto(row: PublicRow, fotoSampulUrl: string | null): PublicProgramDto {
+function toDto(row: PublicRow): PublicProgramDto {
   return {
     id: row.id,
     kode: row.kode,
@@ -75,7 +73,6 @@ function toDto(row: PublicRow, fotoSampulUrl: string | null): PublicProgramDto {
     penggunaan: num(row.penggunaan),
     periode: row.periode,
     operatorPengelola: row.operator?.nama ?? null,
-    fotoSampulUrl,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
   };
@@ -151,26 +148,27 @@ function toPhotoDto(photo: PhotoSource): PublicPhotoDto {
 }
 
 export const programPublicService = {
-  /** Daftar kegiatan terbaru, dibatasi PUBLIC_LIST_LIMIT, lengkap dengan foto sampul. */
+  /**
+   * Daftar kegiatan terbaru, dibatasi PUBLIC_LIST_LIMIT. Hanya kegiatan yang
+   * sedang dikerjakan dan sudah memiliki foto dokumentasi. Tanpa foto.
+   */
   async list(filters: PublicFilters, page: number, pageSize: number) {
     const size = Math.min(pageSize, PUBLIC_LIST_LIMIT);
-    const rows = applyFilters(await programRepository.findPublicEligible(), filters)
-      .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
+    const documented = new Set(
+      (await collectPhotos())
+        .map((p) => p.program?.id)
+        .filter((id): id is number => id !== undefined),
+    );
+    const rows = applyFilters(
+      (await programRepository.findPublicEligible()).filter(
+        (r) => r.status === "SEDANG_DIKERJAKAN" && documented.has(r.id),
+      ),
+      filters,
+    ).sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
     const total = rows.length;
     const pageRows = rows.slice((page - 1) * size, page * size);
 
-    // Foto sampul = foto terbaru per program (collectPhotos sudah terurut terbaru).
-    const covers = new Map<number, string>();
-    if (pageRows.length > 0) {
-      for (const photo of await collectPhotos()) {
-        const programId = photo.program?.id;
-        if (programId !== undefined && !covers.has(programId)) {
-          covers.set(programId, `/api/public/photos/${photo.id}`);
-        }
-      }
-    }
-
-    const data = pageRows.map((row) => toDto(row, covers.get(row.id) ?? null));
+    const data = pageRows.map(toDto);
     return { data, meta: { page, pageSize: size, total, totalPages: Math.ceil(total / size) } };
   },
 
