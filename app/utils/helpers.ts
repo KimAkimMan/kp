@@ -245,3 +245,6 @@ export const getProgramYear = (p?: Partial<Program> | null): string => {
   }
   return "2026";
 };
+
+// Opsi kondisi jalan, sama dengan label kondisi pada survei.
+export const KONDISI_JALAN_OPTIONS = ["Baik", "Rusak Ringan", "Rusak Sedang", "Rusak Berat"] as const;

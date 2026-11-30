@@ -13,6 +13,14 @@ export const SURVEY_STATUS_FROM_DB: Record<string, string> = {
   "Dikonversi": "DIKONVERSI",
 };
 
+/** Nama enum kondisi survei → label yang disimpan di kolom `Program.kondisiJalan`. */
+export const SURVEY_CONDITION_LABEL: Record<string, string> = {
+  BAIK: "Baik",
+  RUSAK_RINGAN: "Rusak Ringan",
+  RUSAK_SEDANG: "Rusak Sedang",
+  RUSAK_BERAT: "Rusak Berat",
+};
+
 export const PROGRAM_STATUS_FROM_DB: Record<string, string> = {
   "Belum Dikerjakan": "BELUM_DIKERJAKAN",
   "Sedang Dikerjakan": "SEDANG_DIKERJAKAN",

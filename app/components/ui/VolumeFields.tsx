@@ -27,7 +27,16 @@ interface VolumeFieldsProps {
   onChange: (next: VolumeFormState) => void;
   targetLabel?: string;
   error?: string;
+  // Mode baca-saja: dipakai saat nilai berasal dari survei (tidak boleh diubah operator).
+  readOnly?: boolean;
 }
+
+export const ReadonlyValue: React.FC<{ label: string; value: string }> = ({ label, value }) => (
+  <div className="rounded-xl border border-[#E0EBF2] bg-[#F6F9FB] px-3 py-2">
+    <p className="text-[10px] font-bold text-[#35536F] uppercase tracking-wider">{label}</p>
+    <p className="text-sm font-semibold text-[#1E4E8C]">{value}</p>
+  </div>
+);
 
 // Satuan + dimensi + hasil target. Dipakai di semua form yang punya target volume.
 export const VolumeFields: React.FC<VolumeFieldsProps> = ({
@@ -35,6 +44,7 @@ export const VolumeFields: React.FC<VolumeFieldsProps> = ({
   onChange,
   targetLabel = "Target Volume",
   error,
+  readOnly = false,
 }) => {
   const selectValue = isKnownVolumeUnit(value.satuan) ? value.satuan : LAINNYA_UNIT;
   const dimensional = hasDimensions(value.satuan);
@@ -45,6 +55,34 @@ export const VolumeFields: React.FC<VolumeFieldsProps> = ({
     : "";
 
   const update = (patch: Partial<VolumeFormState>) => onChange({ ...value, ...patch });
+
+  if (readOnly) {
+    return (
+      <div className="space-y-3">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <ReadonlyValue label="Satuan" value={unit?.label ?? value.satuan} />
+          {dimensional &&
+            unit?.dimensions.map((dim) => (
+              <ReadonlyValue
+                key={dim}
+                label={DIMENSION_LABEL[dim]}
+                value={value[dim] || "-"}
+              />
+            ))}
+        </div>
+        <ReadonlyValue
+          label={`${targetLabel}${dimensional ? " (dihitung otomatis)" : ""}`}
+          value={
+            dimensional
+              ? volume !== null
+                ? formatVolume(volume, value.satuan)
+                : "Belum lengkap"
+              : value.manual || "-"
+          }
+        />
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-3">

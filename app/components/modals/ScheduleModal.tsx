@@ -2,13 +2,14 @@
 
 import React, { useState } from "react";
 import { AlertCircle } from "lucide-react";
-import { Program } from "../../types";
+import { FieldSurvey, Program } from "../../types";
 import {
   currency,
   isRoadCategory,
+  KONDISI_JALAN_OPTIONS,
 } from "../../utils/helpers";
 import { CurrencyInput } from "../ui/CurrencyInput";
-import { VolumeFields } from "../ui/VolumeFields";
+import { ReadonlyValue, VolumeFields } from "../ui/VolumeFields";
 import { parseRupiah, validateRupiah } from "../../utils/money";
 import {
   VolumeFormState,
@@ -20,12 +21,15 @@ import { ModalFrame } from "./ModalFrame";
 
 interface ScheduleModalProps {
   program: Program;
+  /** Survei sumber kegiatan. Bila ada, satuan, dimensi, dan kondisi mengikuti survei (baca-saja). */
+  sourceSurvey?: FieldSurvey | null;
   onClose: () => void;
   onSave: (data: Partial<Program>) => void;
 }
 
 export const ScheduleModal: React.FC<ScheduleModalProps> = ({
   program,
+  sourceSurvey = null,
   onClose,
   onSave,
 }) => {
@@ -43,11 +47,13 @@ export const ScheduleModal: React.FC<ScheduleModalProps> = ({
     }
   };
 
+  const fromSurvey = sourceSurvey != null;
+  const numText = (n?: number | null) => (n != null ? String(n) : "");
   const [volume, setVolume] = useState<VolumeFormState>({
-    satuan: program.satuan || "Unit",
-    panjang: program.panjang != null ? String(program.panjang) : "",
-    lebar: program.lebarJalan != null ? String(program.lebarJalan) : "",
-    tinggi: program.tinggi != null ? String(program.tinggi) : "",
+    satuan: (fromSurvey && sourceSurvey.satuan) || program.satuan || "Unit",
+    panjang: numText(fromSurvey ? sourceSurvey.panjang : program.panjang),
+    lebar: numText(fromSurvey ? sourceSurvey.lebar : program.lebarJalan),
+    tinggi: numText(fromSurvey ? sourceSurvey.tinggi : program.tinggi),
     manual: program.targetAwal && program.targetAwal > 0 ? String(program.targetAwal) : "",
   });
   const satuan = volume.satuan;
@@ -85,8 +91,8 @@ export const ScheduleModal: React.FC<ScheduleModalProps> = ({
     extractYear(program.periode)
   );
 
-  const [kondisiJalan, setKondisiJalan] = useState(
-    program.kondisiJalan || "Sedang"
+  const [kondisiJalan, setKondisiJalan] = useState<string>(
+    (fromSurvey && sourceSurvey.kondisi) || program.kondisiJalan || KONDISI_JALAN_OPTIONS[0]
   );
   const [error, setError] = useState("");
 
@@ -237,28 +243,6 @@ export const ScheduleModal: React.FC<ScheduleModalProps> = ({
           </div>
         </div>
 
-        <VolumeFields value={volume} onChange={setVolume} targetLabel="Target Awal" />
-
-        {isRoad && (
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-[#FBFDFE] p-3 rounded-xl border border-[#DFEAF0]">
-            <div>
-              <label className="block text-xs font-bold text-[#35536F] uppercase tracking-wider mb-1">
-                Kondisi Jalan
-              </label>
-              <select
-                value={kondisiJalan}
-                onChange={(e) => setKondisiJalan(e.target.value)}
-                className="w-full border border-[#CCD9E4] rounded-xl px-3 py-2 text-sm bg-white"
-                required
-              >
-                <option value="Baik">Baik</option>
-                <option value="Sedang">Sedang</option>
-                <option value="Rusak">Rusak</option>
-              </select>
-            </div>
-          </div>
-        )}
-
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
             <label className="block text-xs font-bold text-[#35536F] uppercase tracking-wider mb-1">
@@ -352,6 +336,38 @@ export const ScheduleModal: React.FC<ScheduleModalProps> = ({
               Pilih tanggal target selesai
             </span>
           </div>
+        </div>
+
+        <div className="space-y-3 bg-[#FBFDFE] p-3 rounded-xl border border-[#DFEAF0]">
+          <VolumeFields
+            value={volume}
+            onChange={setVolume}
+            targetLabel="Target Awal"
+            readOnly={fromSurvey}
+          />
+
+          {isRoad &&
+            (fromSurvey ? (
+              <ReadonlyValue label="Kondisi Jalan" value={kondisiJalan} />
+            ) : (
+              <div>
+                <label className="block text-xs font-bold text-[#35536F] uppercase tracking-wider mb-1">
+                  Kondisi Jalan
+                </label>
+                <select
+                  value={kondisiJalan}
+                  onChange={(e) => setKondisiJalan(e.target.value)}
+                  className="w-full border border-[#CCD9E4] rounded-xl px-3 py-2 text-sm bg-white"
+                  required
+                >
+                  {KONDISI_JALAN_OPTIONS.map((k) => (
+                    <option key={k} value={k}>
+                      {k}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            ))}
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">

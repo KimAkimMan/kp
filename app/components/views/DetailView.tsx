@@ -4,7 +4,6 @@ import React from "react";
 import {
   ArrowLeft,
   Image as ImageIcon,
-  Paperclip,
   MessageSquarePlus,
   FileDown,
 } from "lucide-react";
@@ -350,54 +349,6 @@ export const DetailView: React.FC<DetailViewProps> = ({
         )}
       </section>
 
-      {/* Riwayat Biaya */}
-      <section className="bg-white rounded-2xl p-6 border border-[#E1E9F0] shadow-xs">
-        <h3 className="text-base font-bold text-[#143965] mb-4">
-          Riwayat Penggunaan Biaya
-        </h3>
-        <div className="overflow-x-auto border border-[#E3EBF0] rounded-xl">
-          <table className="w-full text-xs text-left">
-            <thead className="bg-[#F6F9FB] text-[#61738A] uppercase font-bold text-[11px]">
-              <tr>
-                <th className="p-3">Tanggal</th>
-                <th className="p-3">Uraian Transaksi</th>
-                <th className="p-3">Nominal (Rp)</th>
-                <th className="p-3">Input Oleh</th>
-                <th className="p-3">Bukti</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-[#EAF0F4]">
-              {program.costs && program.costs.length > 0 ? (
-                program.costs.map((c, i) => (
-                  <tr key={i} className="hover:bg-[#FBFDFE]">
-                    <td className="p-3 text-[#65778B] whitespace-nowrap">{c.tanggal}</td>
-                    <td className="p-3 font-semibold text-[#143965]">{c.uraian}</td>
-                    <td className="p-3 font-bold text-[#148B87] whitespace-nowrap">
-                      {currency(c.nominal)}
-                    </td>
-                    <td className="p-3 text-[#65778B]">{c.input}</td>
-                    <td className="p-3 whitespace-nowrap">
-                      {c.bukti ? (
-                        <span className="inline-flex items-center gap-1.5 text-[#1E4E8C] font-semibold">
-                          <Paperclip className="w-3.5 h-3.5" /> Bukti tersedia
-                        </span>
-                      ) : (
-                        <span className="text-[#65778B]">Tidak ada</span>
-                      )}
-                    </td>
-                  </tr>
-                ))
-              ) : (
-                <tr>
-                  <td colSpan={5} className="text-center py-8 text-[#65778B]">
-                    Belum ada transaksi penggunaan biaya.
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
-      </section>
     </div>
   );
 };

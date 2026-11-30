@@ -5,7 +5,7 @@ import type { SurveyInput } from "./survey.types";
 import { prisma } from "@/lib/prisma";
 import type { AuthenticatedUser } from "@/modules/auth/auth.types";
 import { publicUserSelect } from "../auth/auth.repository";
-import { fromDbLabel, SURVEY_STATUS_FROM_DB } from "@/lib/db-status";
+import { fromDbLabel, SURVEY_CONDITION_LABEL, SURVEY_STATUS_FROM_DB } from "@/lib/db-status";
 
 function generateKodeSurvey(): string {
   const now = new Date();
@@ -221,7 +221,7 @@ export const surveyService = {
           panjang: survey.panjang,
           lebarJalan: survey.lebar,
           tinggi: survey.tinggi,
-          kondisiJalan: survey.kondisi,
+          kondisiJalan: fromDbLabel(SURVEY_CONDITION_LABEL, survey.kondisi),
         },
       });
       await tx.fieldSurvey.update({
