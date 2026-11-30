@@ -67,7 +67,6 @@ export default function Home() {
     handleSaveSchedule,
     handleSaveProgress,
     handleMarkComplete,
-    handleVerifyProgress,
     handleVerifyCost,
     handleSaveCost,
     handleUpdateAdviceStatus,
@@ -217,7 +216,6 @@ export default function Home() {
               onOpenCostModal={(p: Program) => { setTargetProgramForCost(p); setCostModalOpen(true); }}
               onSaveProgress={handleSaveProgress}
               onMarkComplete={handleMarkComplete}
-              onVerifyProgress={handleVerifyProgress}
               onVerifyCost={handleVerifyCost}
               onNotify={(msg: string, type?: "success" | "error") => showToast(msg, type)}
             />

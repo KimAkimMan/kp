@@ -92,7 +92,6 @@ export interface UseAppStateReturn {
     photoFiles?: File[];
   }) => Promise<void>;
   handleMarkComplete: (program: Program, hasPhoto: boolean) => Promise<void>;
-  handleVerifyProgress: (progressId: number, decision: "APPROVED" | "REJECTED", rejectionReason?: string) => Promise<void>;
   handleVerifyCost: (costId: number, decision: "APPROVED" | "REJECTED", rejectionReason?: string) => Promise<void>;
   handleSaveCost: (costData: { tanggal: string; tahap: string; uraian: string; nominal: number; hasProof: boolean }) => Promise<void>;
   handleUpdateAdviceStatus: (id: string) => Promise<void>;
@@ -728,11 +727,6 @@ export function useAppState(): UseAppStateReturn {
     }
   };
 
-  const handleVerifyProgress = useCallback(async (progressId: number, decision: "APPROVED" | "REJECTED", rejectionReason?: string) => {
-    await programApi.verifyProgress(progressId, { decision, rejectionReason });
-    await refreshPrograms();
-  }, [refreshPrograms]);
-
   const handleVerifyCost = useCallback(async (costId: number, decision: "APPROVED" | "REJECTED", rejectionReason?: string) => {
     await programApi.verifyCost(costId, { decision, rejectionReason });
     await refreshPrograms();
@@ -818,7 +812,6 @@ export function useAppState(): UseAppStateReturn {
     handleSaveSchedule,
     handleSaveProgress,
     handleMarkComplete,
-    handleVerifyProgress,
     handleVerifyCost,
     handleSaveCost,
     handleUpdateAdviceStatus,

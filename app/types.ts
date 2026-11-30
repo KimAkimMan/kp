@@ -74,6 +74,7 @@ export interface Program {
   operatorPengelolaId?: string | number | null;
   penanggungJawabDinas?: string | null;
   periode: string;
+  fotoSampulUrl?: string | null;
   satuan: string;
   targetAwal: number;
   target: number;

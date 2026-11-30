@@ -20,18 +20,6 @@ export const programProgressService = {
     return programProgressRepository.list(programId);
   },
 
-  async verify(
-    progressId: number,
-    decision: "APPROVED" | "REJECTED",
-    user: AuthenticatedUser,
-    rejectionReason?: string,
-  ) {
-    if (user.role !== "ADMIN") {
-      throw new ApiError("FORBIDDEN", "Hanya Admin yang dapat memverifikasi progres.", 403);
-    }
-    return programProgressRepository.verify(progressId, decision, user.id, rejectionReason);
-  },
-
   async presignDirect(
     progressId: number,
     input: DirectUploadInput,

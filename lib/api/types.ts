@@ -81,14 +81,36 @@ export type PublicProgram = {
   pagu: number;
   penggunaan: number;
   operatorPengelola?: string | null;
-  operatorPengelolaId?: number | null;
   periode?: string | null;
+  fotoSampulUrl?: string | null;
+  createdAt: string;
   updatedAt: string;
 };
 
 export type PublicProgramFilters = {
   page?: number;
   pageSize?: number;
+  tahun?: string;
+  kategori?: string;
+};
+
+export type PublicProgramSummary = {
+  total: number;
+  activeCount: number;
+  doneCount: number;
+  totalPagu: number;
+  totalPenggunaan: number;
+  paguBelumDitetapkan: boolean;
+  years: string[];
+  categories: string[];
+};
+
+export type PublicAchievement = {
+  kategori: string;
+  satuan: string;
+  periode: string;
+  target: number;
+  realisasi: number;
 };
 
 export type ApiSurvey = Record<string, unknown> & {
@@ -179,4 +201,4 @@ export type ConvertSurveyInput = {
 };
 
 export type { CreateProgramInput, UpdateProgramInput, SurveyInput, CreateUserInput, UpdateUserInput };
-export type { DocumentationPhoto } from "@/modules/programs/program.service";
+export type { PublicPhotoDto as DocumentationPhoto } from "@/modules/programs/program-public.service";

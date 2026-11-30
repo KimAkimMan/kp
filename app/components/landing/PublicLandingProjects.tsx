@@ -7,6 +7,7 @@ import { ActivityFilters } from "../views/ActivityFilters";
 
 interface PublicLandingProjectsProps {
   filteredProjects: Program[];
+  totalCount: number;
   availableYears: string[];
   availableCategories: string[];
   yearFilter: string;
@@ -19,6 +20,7 @@ interface PublicLandingProjectsProps {
 
 export function PublicLandingProjects({
   filteredProjects,
+  totalCount,
   availableYears,
   availableCategories,
   yearFilter,
@@ -55,7 +57,7 @@ export function PublicLandingProjects({
           categories={availableCategories}
           yearFilter={yearFilter}
           categoryFilter={categoryFilter}
-          totalCount={filteredProjects.length}
+          totalCount={totalCount}
           onYearChange={onYearChange}
           onCategoryChange={onCategoryChange}
           onReset={onReset}
@@ -79,6 +81,14 @@ export function PublicLandingProjects({
                 className="bg-white border border-[#E1E9F0] rounded-2xl p-5 hover:border-[#A8C9DC] hover:-translate-y-1 transition duration-200 shadow-sm cursor-pointer flex flex-col justify-between"
               >
                 <div>
+                  {p.fotoSampulUrl ? (
+                    <img
+                      src={p.fotoSampulUrl}
+                      alt={`Foto ${p.nama}`}
+                      loading="lazy"
+                      className="mb-3 h-36 w-full rounded-xl object-cover bg-[#EDF5FB]"
+                    />
+                  ) : null}
                   <div className="flex justify-between items-start gap-2 mb-3">
                     <div className="flex flex-wrap items-center gap-1.5">
                       <span className="inline-block px-2 py-0.5 rounded-md text-[10px] font-bold bg-[#E8F2F8] text-[#1E4E8C]">

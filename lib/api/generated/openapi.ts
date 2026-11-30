@@ -1837,51 +1837,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/progress/{progressId}/verify": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                progressId: number;
-            };
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    progressId: number;
-                };
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": {
-                        /** @enum {string} */
-                        decision: "APPROVED" | "REJECTED";
-                        rejectionReason?: string;
-                    };
-                };
-            };
-            responses: {
-                /** @description Progress diverifikasi */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-            };
-        };
-        trace?: never;
-    };
     "/programs/progress/photos/{progressId}/download": {
         parameters: {
             query?: never;

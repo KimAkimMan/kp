@@ -9,8 +9,10 @@ import type {
   UpdateProgramInput,
   PublicProgram,
   PublicProgramFilters,
+  PublicProgramSummary,
+  PublicAchievement,
 } from "@/lib/api/types";
-import type { DocumentationPhoto } from "./program.service";
+import type { PublicPhotoDto as DocumentationPhoto } from "./program-public.service";
 
 /**
  * Klien API untuk domain program dan kegiatan.
@@ -51,6 +53,14 @@ export const programApi = {
   /** Mengambil daftar program publik beserta metadata pagination. */
   public(filters?: PublicProgramFilters) {
     return apiClient.get<PaginatedResponse<PublicProgram>>("/public/programs", filters);
+  },
+  /** Ringkasan statistik dan opsi filter publik. */
+  publicSummary(filters?: Pick<PublicProgramFilters, "tahun" | "kategori">) {
+    return apiClient.get<{ data: PublicProgramSummary }>("/public/summary", filters);
+  },
+  /** Baris capaian publik minimal untuk grafik kinerja. */
+  publicAchievements() {
+    return apiClient.get<{ data: PublicAchievement[] }>("/public/achievements");
   },
   /** Mengambil daftar foto dokumentasi publik. */
   documentation() {
@@ -170,7 +180,6 @@ export const programApi = {
   /** Menghapus penugasan operator dari program. */
   removeAssignment(programId: number, assignmentId: number) { return apiClient.delete<ApiResponse<unknown>>(`/programs/${programId}/assignments/${assignmentId}`); },
   /** Memverifikasi atau menolak laporan progres. */
-  verifyProgress(id: number, input: { decision: "APPROVED" | "REJECTED"; rejectionReason?: string }) { return apiClient.patch<ApiResponse<unknown>>(`/progress/${id}/verify`, input); },
   /** Memverifikasi atau menolak laporan biaya. */
   verifyCost(id: number, input: { decision: "APPROVED" | "REJECTED"; rejectionReason?: string }) { return apiClient.patch<ApiResponse<unknown>>(`/costs/${id}`, input); },
   /** Mengambil daftar dokumen bukti biaya. */

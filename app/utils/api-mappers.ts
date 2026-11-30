@@ -38,7 +38,7 @@ export function mapPublicProgramToProgram(program: PublicProgram): Program {
     desaKelurahan: program.desaKelurahan ?? "",
     detailLokasi: program.detailLokasi ?? "",
     operatorPengelola: program.operatorPengelola ?? "Belum Ditugaskan",
-    operatorPengelolaId: program.operatorPengelolaId ?? null,
+    operatorPengelolaId: null,
     penanggungJawabDinas: null,
     periode: program.periode ?? "",
     satuan: program.satuan,
@@ -54,6 +54,7 @@ export function mapPublicProgramToProgram(program: PublicProgram): Program {
     pagu: Number(program.pagu) || 0,
     penggunaan: Number(program.penggunaan) || 0,
     penggunaanBiaya: Number(program.penggunaan) || 0,
+    fotoSampulUrl: program.fotoSampulUrl ?? null,
     histories: [],
     costs: [],
   };

@@ -113,7 +113,8 @@ export const programActions = {
                   : null,
               keterangan: input.keterangan,
               reportedById: userId,
-              status: "DIAJUKAN",
+              status: ProgressStatus.DIVERIFIKASI,
+              verifiedAt: new Date(),
               originalName:
                 input.originalName ?? existingDraft.originalName ?? null,
             },
@@ -144,7 +145,8 @@ export const programActions = {
                     : null,
                 keterangan: input.keterangan,
                 reportedById: userId,
-                status: "DIAJUKAN",
+                status: ProgressStatus.DIVERIFIKASI,
+                verifiedAt: new Date(),
                 storageKey: input.storageKey,
                 originalName: input.originalName ?? draftProgress[0].originalName ?? null,
               },
@@ -169,7 +171,8 @@ export const programActions = {
                     : null,
                 keterangan: input.keterangan,
                 reportedById: userId,
-                status: "DIAJUKAN",
+                status: ProgressStatus.DIVERIFIKASI,
+                verifiedAt: new Date(),
                 storageKey: input.storageKey,
                 originalName: input.originalName ?? null,
               },
@@ -190,7 +193,8 @@ export const programActions = {
                 : null,
             keterangan: input.keterangan,
             reportedById: userId,
-            status: "DIAJUKAN",
+            status: ProgressStatus.DIVERIFIKASI,
+            verifiedAt: new Date(),
             storageKey: input.storageKey ?? null,
             originalName: input.originalName ?? null,
           },
@@ -202,7 +206,7 @@ export const programActions = {
           update: date.toISOString(),
           catatan: input.keterangan,
           sumber: "Input progres Operator",
-          // Realisasi diperbarui segera saat progres diajukan (DIAJUKAN)
+          // Realisasi diperbarui segera saat progres diajukan (langsung DIVERIFIKASI)
           // agar operator melihat capaian secara real-time. Verifikasi admin
           // hanya menyetujui atau menolak, realisasi sudah tercatat.
           realisasi: Number(program.realisasi ?? 0) + Number(input.nilai),

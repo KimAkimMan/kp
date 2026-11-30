@@ -33,7 +33,7 @@ const publicProgram: PublicProgram = {
   pagu: 250000000,
   penggunaan: 240000000,
   operatorPengelola: null,
-  operatorPengelolaId: null,
+  createdAt: "2026-01-01T00:00:00.000Z",
   updatedAt: "2026-02-01T00:00:00.000Z",
 };
 

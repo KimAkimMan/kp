@@ -3,6 +3,8 @@
 import React, { useState, useMemo } from "react";
 import { Download } from "lucide-react";
 import { Program } from "../types";
+
+type AchievementRow = Pick<Program, "kategori" | "satuan" | "periode" | "target" | "realisasi">;
 import { HorizontalPercentageBarChart, HorizontalBarItem } from "./Charts";
 import { formatUnitSymbol } from "../utils/helpers";
 
@@ -79,7 +81,7 @@ function scaledRealisasi(realisasi: number, monthsInPeriod: number): number {
 
 // ─── Main computation ─────────────────────────────────────────────────────────
 function computeStats(
-  programs: Program[],
+  programs: AchievementRow[],
   periodeType: PeriodeType,
   year: number,
   month: number,
@@ -187,7 +189,7 @@ function exportCSV(stats: CategoryStat[], periodeLabel: string) {
 
 // ─── Component ────────────────────────────────────────────────────────────────
 interface Props {
-  programs: Program[];
+  programs: AchievementRow[];
 }
 
 const AVAILABLE_YEARS = [2025, 2026, 2027];

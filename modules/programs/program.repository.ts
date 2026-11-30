@@ -52,6 +52,37 @@ export const programRepository = {
     return { items, total };
   },
 
+  /** Kegiatan yang boleh tampil di publik: aktif, sudah ditugaskan, dan sedang/selesai dikerjakan. */
+  findPublicEligible() {
+    return prisma.program.findMany({
+      where: {
+        deletedAt: null,
+        operatorPengelolaId: { not: null },
+        status: { in: ["SEDANG_DIKERJAKAN", "SELESAI_DIKERJAKAN"] },
+      },
+      select: {
+        id: true,
+        kode: true,
+        nama: true,
+        kategori: true,
+        lokasi: true,
+        kecamatan: true,
+        desaKelurahan: true,
+        detailLokasi: true,
+        status: true,
+        satuan: true,
+        target: true,
+        realisasi: true,
+        pagu: true,
+        penggunaan: true,
+        periode: true,
+        createdAt: true,
+        updatedAt: true,
+        operator: { select: { nama: true } },
+      },
+    });
+  },
+
   findById(id: number) {
     return prisma.program.findFirst({
       where: { id, deletedAt: null },
@@ -421,6 +452,34 @@ export const programRepository = {
       where: { id },
       data: { deletedAt: new Date(), deletedById },
       select: { id: true, deletedAt: true },
+    });
+  },
+
+  /** Foto progres yang sudah DIVERIFIKASI pada program yang boleh tampil publik. */
+  findVerifiedProgressPhotos() {
+    return prisma.programProgress.findMany({
+      where: {
+        status: "DIVERIFIKASI",
+        storageKey: { not: null },
+        program: {
+          deletedAt: null,
+          operatorPengelolaId: { not: null },
+          status: { in: ["SEDANG_DIKERJAKAN", "SELESAI_DIKERJAKAN"] },
+        },
+      },
+      select: {
+        id: true,
+        storageKey: true,
+        originalName: true,
+        keterangan: true,
+        verifiedAt: true,
+        createdAt: true,
+        program: {
+          select: { id: true, kode: true, nama: true, kategori: true, lokasi: true, status: true },
+        },
+      },
+      orderBy: { createdAt: "desc" },
+      take: 200,
     });
   },
 

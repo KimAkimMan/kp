@@ -9,7 +9,6 @@ import { Prisma } from "@/generated/prisma/client";
 import type { ProgramActor } from "./program.types";
 import { publicUserSelect } from "../auth/auth.repository";
 import {
-  presignDownload,
   type DirectUploadInput,
 } from "@/modules/storage/direct-upload.service";
 
@@ -73,25 +72,6 @@ function toFlatProgram(program: {
     operator: operator ? { id: operator.id, nama: operator.nama, email: operator.email, role: operator.role } : null,
   };
 }
-
-export type DocumentationPhoto = {
-  id: string;
-  storageKey: string;
-  originalName: string;
-  mimeType: string;
-  caption?: string | null;
-  surveyId: string;
-  createdAt: string;
-  downloadUrl: string;
-  program: {
-    id: number;
-    kode: string;
-    nama: string;
-    kategori: string;
-    lokasi: string;
-    status: string;
-  } | null;
-};
 
 export const programService = {
   list(filters: ProgramListFilters = {}) {
@@ -325,27 +305,5 @@ export const programService = {
       },
     });
     return toFlatProgram(deleted ?? { id, deletedAt: result.deletedAt } as unknown as NonNullable<Parameters<typeof toFlatProgram>[0]>);
-  },
-
-  async getDocumentationPhotos() {
-    const photos = await programRepository.findDocumentationPhotos();
-
-    // Generate presigned download URL dari object storage (R2) untuk setiap foto,
-    // sehingga dapat ditampilkan di halaman publik tanpa autentikasi.
-    const result: DocumentationPhoto[] = [];
-    for (const photo of photos) {
-      const { downloadUrl } = await presignDownload(
-        photo.storageKey,
-        photo.originalName,
-        photo.mimeType,
-      );
-      result.push({
-        ...photo,
-        createdAt: photo.createdAt.toISOString(),
-        downloadUrl,
-        program: photo.program ?? null,
-      });
-    }
-    return result;
   },
 };
