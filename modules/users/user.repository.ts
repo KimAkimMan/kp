@@ -91,8 +91,8 @@ export const userRepository = {
     });
   },
 
-  update(id: number, input: UpdateUserInput) {
-    return prisma.user.update({
+  async update(id: number, input: UpdateUserInput) {
+    const updateOp = prisma.user.update({
       where: { id },
       data: {
         ...(input.nama === undefined ? {} : { nama: input.nama }),
@@ -109,6 +109,13 @@ export const userRepository = {
         updatedAt: true,
       },
     });
+    // Reset password (Admin) mencabut seluruh sesi lama secara atomik
+    if (input.password === undefined) return updateOp;
+    const [user] = await prisma.$transaction([
+      updateOp,
+      prisma.session.deleteMany({ where: { userId: id } }),
+    ]);
+    return user;
   },
 
   delete(id: number) {

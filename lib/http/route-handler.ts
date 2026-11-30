@@ -159,12 +159,15 @@ export async function handleRoute(
 
     // Simpan ke cache idempotensi HANYA jika response sukses (2xx).
     // Jangan cache error response agar client bisa retry dengan aman.
+    // Jangan cache respons yang menyetel cookie sesi (mis. login): body-nya
+    // berisi token dan tidak boleh dibagikan ke klien lain dengan key sama.
     if (
       idempotencyKey &&
       idempotencyScope &&
       MUTATION_METHODS.has(idempotencyScope.method.toUpperCase()) &&
       response.status >= 200 &&
-      response.status < 300
+      response.status < 300 &&
+      !response.headers.has("set-cookie")
     ) {
       const key = cacheKey(idempotencyScope, idempotencyKey, sessionToken ?? undefined);
       let body: unknown;

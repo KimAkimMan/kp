@@ -535,8 +535,20 @@ export const programRepository = {
       },
     });
 
+    // Survei hasil tautan juga harus lolos filter status yang sama (draft/terhapus tidak dipublikasikan)
+    const linkedSurveys = surveyLinks.length
+      ? await prisma.fieldSurvey.findMany({
+          where: {
+            id: { in: surveyLinks.map((l) => l.surveyId) },
+            deletedAt: null,
+            status: { in: ["SELESAI_SURVEY", "DIVERIFIKASI", "DIKONVERSI"] },
+          },
+          select: { id: true },
+        })
+      : [];
+
     const allSurveyIds = new Set<string>();
-    for (const link of surveyLinks) allSurveyIds.add(link.surveyId);
+    for (const s of linkedSurveys) allSurveyIds.add(s.id);
     for (const s of surveysByProgramId) allSurveyIds.add(s.id);
 
     const surveyIds = Array.from(allSurveyIds);
