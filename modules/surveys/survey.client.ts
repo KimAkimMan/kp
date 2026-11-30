@@ -65,14 +65,13 @@ export const surveyApi = {
   /**
    * Verifikasi survey.
    * @param id - ID survey
-   * @param programId - ID program yang terkait (opsional)
    * @returns Promise berisi `data.survey` yang diverifikasi
    * @throws {ApiClientError} 400 jika input tidak valid, 403 jika tidak berhak
    */
-  verify(id: string, programId?: number | null) {
+  verify(id: string) {
     return apiClient.post<ApiResponse<ApiSurvey>>(
       `/surveys/${encodeURIComponent(id)}/verify`,
-      { programId },
+      {},
     );
   },
 

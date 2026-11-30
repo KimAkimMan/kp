@@ -12,6 +12,7 @@ import { FieldSurvey } from "../../../types";
 import { currency } from "../../../utils/helpers";
 import { defaultKecamatanList, standardCategories } from "../../../data/initialData";
 import { Select, Input } from "@/app/components/ui/Input";
+import { getSurveyWorkflow } from "@/app/utils/survey-workflow";
 
 interface AdminSurveyListSectionProps {
   surveys: FieldSurvey[];
@@ -233,8 +234,7 @@ export function AdminSurveyListSection({
               <tbody className="divide-y divide-[#EAF0F4]">
                 {filteredSurveys.map((srv) => {
                   const connectedProgram = undefined; // resolved by parent
-                  const isConverted = !!srv.programId;
-                  const isVerified = srv.status === "Data Lengkap";
+                  const { isConverted, isVerified } = getSurveyWorkflow(srv);
 
                   return (
                     <tr key={srv.id} className="hover:bg-[#F9FBFC] transition">

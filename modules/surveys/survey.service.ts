@@ -5,6 +5,7 @@ import type { SurveyInput } from "./survey.types";
 import { prisma } from "@/lib/prisma";
 import type { AuthenticatedUser } from "@/modules/auth/auth.types";
 import { publicUserSelect } from "../auth/auth.repository";
+import { fromDbLabel, SURVEY_STATUS_FROM_DB } from "@/lib/db-status";
 
 function generateKodeSurvey(): string {
   const now = new Date();
@@ -94,17 +95,13 @@ export const surveyService = {
     return surveyRepository.delete(id);
   },
 
-  async verify(id: string, programId: number | null | undefined, reviewerId: number) {
+  async verify(id: string, reviewerId: number) {
     const survey = await this.get(id);
     if (survey.status === "DIKONVERSI") {
       throw new ApiError("SURVEY_LOCKED", "Survey yang telah dikonversi tidak dapat diverifikasi ulang.", 409);
     }
     if (!["SELESAI_SURVEY", "MENUNGGU_VERIFIKASI", "PERLU_REVISI"].includes(survey.status)) {
       throw new ApiError("SURVEY_NOT_READY_FOR_REVIEW", "Survey belum siap untuk diverifikasi.", 409);
-    }
-    if (programId !== undefined && programId !== null) {
-      const program = await prisma.program.findFirst({ where: { id: programId, deletedAt: null } });
-      if (!program) throw new ApiError("PROGRAM_NOT_FOUND", "Program tidak ditemukan.", 404);
     }
     return prisma.$transaction(async (tx) => {
       const locked = await tx.$queryRawUnsafe<Array<{ id: string; status: string }>>(
@@ -114,7 +111,7 @@ export const surveyService = {
       if (!locked || locked.length === 0) {
         throw new ApiError("SURVEY_NOT_FOUND", "Survey tidak ditemukan.", 404);
       }
-      if (!["SELESAI_SURVEY", "MENUNGGU_VERIFIKASI", "PERLU_REVISI"].includes(locked[0].status)) {
+      if (!["SELESAI_SURVEY", "MENUNGGU_VERIFIKASI", "PERLU_REVISI"].includes(fromDbLabel(SURVEY_STATUS_FROM_DB, locked[0].status))) {
         throw new ApiError("SURVEY_NOT_READY_FOR_REVIEW", "Survey belum siap untuk diverifikasi.", 409);
       }
       const transition = await tx.fieldSurvey.updateMany({
@@ -125,7 +122,6 @@ export const surveyService = {
         },
         data: {
           status: "DIVERIFIKASI",
-          ...(programId !== undefined && programId !== null ? { programId } : {}),
           verifiedById: reviewerId,
           verifiedAt: new Date(),
         },
@@ -152,16 +148,6 @@ export const surveyService = {
           changedById: reviewerId,
         },
       });
-      // Tautkan survey ke program jika programId disediakan saat verifikasi
-      if (programId !== undefined && programId !== null) {
-        await tx.surveyProgramLink.create({
-          data: {
-            surveyId: id,
-            programId,
-            relationType: "LINKED_AT_VERIFY",
-          },
-        });
-      }
       return updated;
     });
   },
@@ -192,7 +178,7 @@ export const surveyService = {
       if (locked[0].programId || survey.programId) {
         throw new ApiError("SURVEY_ALREADY_CONVERTED", "Survey sudah menjadi program.", 409);
       }
-      if (locked[0].status !== "DIVERIFIKASI" || survey.status !== "DIVERIFIKASI") {
+      if (fromDbLabel(SURVEY_STATUS_FROM_DB, locked[0].status) !== "DIVERIFIKASI" || survey.status !== "DIVERIFIKASI") {
         throw new ApiError("SURVEY_NOT_VERIFIED", "Survey harus diverifikasi sebelum dikonversi.", 409);
       }
       // Gunakan operatorPengelolaId dari input jika disediakan, fallback ke survey.surveyorId

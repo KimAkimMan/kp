@@ -163,6 +163,7 @@ export function mapApiSurveyToSurvey(s: Record<string, unknown>): FieldSurvey {
     tanggal: formattedDate,
     surveyor: String(s.surveyor || ""),
     surveyorId: s.surveyorId ? Number(s.surveyorId) : undefined,
+    workflowStatus: statusKey,
     programId: s.programId ? Number(s.programId) : null,
     namaKegiatan: String(s.namaKegiatan || ""),
     kategori: String(s.kategori || ""),

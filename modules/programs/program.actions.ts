@@ -2,6 +2,7 @@ import { ApiError } from "@/lib/http/api-error";
 import { prisma } from "@/lib/prisma";
 import { ProgramStatus, ProgressStatus } from "@/generated/prisma/client";
 import { sanitizeInputObject } from "./input-sanitizer";
+import { fromDbLabel, PROGRAM_STATUS_FROM_DB } from "@/lib/db-status";
 
 export type CreateProgressInput = {
   tanggal: string;
@@ -47,7 +48,7 @@ export const programActions = {
       }
       const program = await tx.program.findFirst({ where: { id: programId, deletedAt: null } });
       if (!program) throw new ApiError("PROGRAM_NOT_FOUND", "Program tidak ditemukan.", 404);
-      if (String(locked[0].status) === ProgramStatus.SELESAI_DIKERJAKAN) {
+      if (fromDbLabel(PROGRAM_STATUS_FROM_DB, locked[0].status) === ProgramStatus.SELESAI_DIKERJAKAN) {
         throw new ApiError("PROGRAM_COMPLETED", "Program yang sudah selesai tidak dapat diubah.", 409);
       }
       // Validasi kumulatif: realisasi saat ini + nilai baru <= target
@@ -237,7 +238,7 @@ export const programActions = {
       }
       const program = await tx.program.findFirst({ where: { id: programId, deletedAt: null } });
       if (!program) throw new ApiError("PROGRAM_NOT_FOUND", "Program tidak ditemukan.", 404);
-      if (String(locked[0].status) === ProgramStatus.SELESAI_DIKERJAKAN) {
+      if (fromDbLabel(PROGRAM_STATUS_FROM_DB, locked[0].status) === ProgramStatus.SELESAI_DIKERJAKAN) {
         throw new ApiError("PROGRAM_COMPLETED", "Program yang sudah selesai tidak dapat diubah.", 409);
       }
       const nextUsage = Number(locked[0].penggunaan ?? 0) + input.nominal;
@@ -280,7 +281,7 @@ export const programActions = {
         where: { id: programId, deletedAt: null },
       });
       if (!program) throw new ApiError("PROGRAM_NOT_FOUND", "Program tidak ditemukan.", 404);
-      if (String(locked[0].status) === ProgramStatus.SELESAI_DIKERJAKAN) {
+      if (fromDbLabel(PROGRAM_STATUS_FROM_DB, locked[0].status) === ProgramStatus.SELESAI_DIKERJAKAN) {
         throw new ApiError("PROGRAM_COMPLETED", "Program sudah selesai.", 409);
       }
       // Operator wajib telah menetapkan pagu bersama CV sebelum program selesai.

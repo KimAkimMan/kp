@@ -12,6 +12,7 @@ import {
   mapApiUserToUser,
 } from "../utils/api-mappers";
 import { operatorAssignment, isAssignedToCurrentOperator } from "../utils/helpers";
+import { getSurveyWorkflow } from "../utils/survey-workflow";
 
 export interface UseAppStateReturn {
   // Screen & nav
@@ -76,7 +77,7 @@ export interface UseAppStateReturn {
   handleSaveActivity: (data: Partial<Program>) => Promise<void>;
   handleSaveSurvey: (survey: FieldSurvey, photoFile?: File) => Promise<void>;
   handleDeleteSurvey: (id: string) => Promise<void>;
-  handleVerifySurvey: (survey: FieldSurvey, reason?: string) => Promise<void>;
+  handleVerifySurvey: (survey: FieldSurvey) => Promise<void>;
   handleRejectSurvey: (survey: FieldSurvey, reason?: string) => Promise<void>;
   handleRequestRevision: (survey: FieldSurvey, reason?: string) => Promise<void>;
   handleCreateProgramFromSurvey: (survey: FieldSurvey, customData?: Partial<Program>) => Promise<void>;
@@ -495,9 +496,9 @@ export function useAppState(): UseAppStateReturn {
     }
   };
 
-  const handleVerifySurvey = async (survey: FieldSurvey, reason?: string) => {
+  const handleVerifySurvey = async (survey: FieldSurvey) => {
     try {
-      await surveyApi.verify(survey.id, survey.programId ?? null);
+      await surveyApi.verify(survey.id);
       await refreshSurveys();
       showToast(`Survey ${survey.kodeSurvey} berhasil diverifikasi.`);
     } catch (error) {
@@ -534,8 +535,9 @@ export function useAppState(): UseAppStateReturn {
   };
 
   const handleCreateProgramFromSurvey = async (survey: FieldSurvey, customData?: Partial<Program>) => {
-    if (survey.status !== "Data Lengkap") {
-      showToast("Survey harus berstatus Data Lengkap sebelum dikonversi menjadi kegiatan.", "error");
+    const workflow = getSurveyWorkflow(survey);
+    if (!workflow.isVerified || workflow.isConverted) {
+      showToast("Survey harus sudah diverifikasi dan belum dikonversi sebelum dijadikan kegiatan.", "error");
       return;
     }
     const newKode = `PKP-2026-${String(Date.now()).slice(-6)}`;

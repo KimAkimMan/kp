@@ -3,6 +3,7 @@
 import React from "react";
 import { FieldSurvey, Program, User, PageType } from "../../types";
 import { currency } from "../../utils/helpers";
+import { getSurveyWorkflow } from "../../utils/survey-workflow";
 import { useAdminSurveyForm } from "./admin-survey/useAdminSurveyForm";
 import { AdminSurveyDetailSection } from "./admin-survey/AdminSurveyDetailSection";
 import { AdminSurveyListSection } from "./admin-survey/AdminSurveyListSection";
@@ -13,7 +14,7 @@ interface AdminSurveyViewProps {
   surveys: FieldSurvey[];
   programs: Program[];
   operators: User[];
-  onVerifySurvey: (survey: FieldSurvey, reason?: string) => void | Promise<void>;
+  onVerifySurvey: (survey: FieldSurvey) => void | Promise<void>;
   onRejectSurvey: (survey: FieldSurvey, reason?: string) => void | Promise<void>;
   onRequestRevision: (survey: FieldSurvey, reason?: string) => void | Promise<void>;
   onCreateProgramFromSurvey: (
@@ -105,6 +106,8 @@ export const AdminSurveyView: React.FC<AdminSurveyViewProps> = ({
     setSelectedSurveyId(null);
   };
 
+  const detailWorkflow = getSurveyWorkflow(form.detailSurvey ?? { programId: null });
+
   return (
     <div className="space-y-6">
       {selectedSurveyId ? (
@@ -113,11 +116,9 @@ export const AdminSurveyView: React.FC<AdminSurveyViewProps> = ({
           connectedProgram={
             form.detailSurvey ? programs.find((p) => p.id === form.detailSurvey?.programId) : undefined
           }
-          isConverted={
-            !!form.detailSurvey?.programId ||
-            form.detailSurvey?.status === "Data Lengkap"
-          }
-          isVerified={form.detailSurvey?.status === "Data Lengkap"}
+          isConverted={detailWorkflow.isConverted}
+          isVerified={detailWorkflow.isVerified}
+          canVerify={detailWorkflow.canVerify}
           onClose={() => setSelectedSurveyId(null)}
           onVerifySurvey={onVerifySurvey}
           onRejectSurvey={onRejectSurvey}

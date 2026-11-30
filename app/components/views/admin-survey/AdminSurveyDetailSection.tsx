@@ -23,8 +23,9 @@ interface AdminSurveyDetailSectionProps {
   connectedProgram: Program | undefined;
   isConverted: boolean;
   isVerified: boolean;
+  canVerify: boolean;
   onClose: () => void;
-  onVerifySurvey: (survey: FieldSurvey, reason?: string) => void;
+  onVerifySurvey: (survey: FieldSurvey) => void;
   onRejectSurvey: (survey: FieldSurvey, reason?: string) => void;
   onRequestRevision: (survey: FieldSurvey, reason?: string) => void;
   onOpenConversionModal: (srv: FieldSurvey) => void;
@@ -51,6 +52,7 @@ export function AdminSurveyDetailSection({
   connectedProgram,
   isConverted,
   isVerified,
+  canVerify,
   onClose,
   onVerifySurvey,
   onRejectSurvey,
@@ -116,14 +118,14 @@ export function AdminSurveyDetailSection({
                 <h4 className="text-sm font-bold text-[#BD6C1E]">
                   {isVerified
                     ? "Hasil Survey Siap Dikonversi"
-                    : detailSurvey.status === "Data Lengkap"
+                    : canVerify
                     ? "Survey Siap Diverifikasi"
                     : "Survey Belum Lengkap (Perlu Dilengkapi)"}
                 </h4>
                 <p className="text-xs text-[#7A4B1A] mt-0.5">
                   {isVerified
                     ? "Survey telah diverifikasi dan dapat dijadikan kegiatan resmi."
-                    : detailSurvey.status === "Data Lengkap"
+                    : canVerify
                     ? "Survey lengkap dan siap diverifikasi Admin sebelum dapat dikonversi menjadi kegiatan."
                     : "Survey masih belum lengkap. Silakan lengkapi data terlebih dahulu sebelum diverifikasi."}
                 </p>
@@ -138,15 +140,12 @@ export function AdminSurveyDetailSection({
                 <FolderPlus className="w-4 h-4" />
                 Buat Kegiatan Baru
               </button>
-            ) : detailSurvey.status === "Data Lengkap" ? (
+            ) : canVerify ? (
               <button
                 type="button"
                 onClick={(e) => {
                   e.stopPropagation();
-                  const reason = window.prompt(
-                    "Masukkan alasan verifikasi (opsional):"
-                  );
-                  void onVerifySurvey(detailSurvey, reason ?? undefined);
+                  void onVerifySurvey(detailSurvey);
                 }}
                 className="px-4 py-2 rounded-xl text-xs font-bold bg-[#258050] text-white hover:bg-[#1D6840] shadow-xs flex items-center gap-1.5 shrink-0"
               >

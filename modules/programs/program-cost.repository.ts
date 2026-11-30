@@ -2,6 +2,7 @@ import { prisma } from "@/lib/prisma";
 import { CostStatus, ProgramStatus } from "@/generated/prisma/client";
 import { ApiError } from "@/lib/http/api-error";
 import { getStorage } from "@/lib/storage";
+import { fromDbLabel, PROGRAM_STATUS_FROM_DB } from "@/lib/db-status";
 
 export type CostDocumentInput = {
   costId: number;
@@ -113,7 +114,7 @@ export const programCostRepository = {
         }
         const pagu = Number(locked[0].pagu);
         const penggunaan = Number(locked[0].penggunaan);
-        const status = String(locked[0].status);
+        const status = fromDbLabel(PROGRAM_STATUS_FROM_DB, locked[0].status);
         if (status === ProgramStatus.SELESAI_DIKERJAKAN) {
           throw new ApiError(
             "PROGRAM_COMPLETED",
