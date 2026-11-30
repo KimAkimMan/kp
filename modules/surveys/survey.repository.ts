@@ -69,6 +69,7 @@ export const surveyRepository = {
         kondisi: input.kondisi,
         panjang: input.panjang ?? null,
         lebar: input.lebar ?? null,
+        tinggi: input.tinggi ?? null,
         luasVolume: input.luasVolume ?? null,
         satuan: input.satuan ?? null,
         tipeKonstruksi: input.tipeKonstruksi ?? null,

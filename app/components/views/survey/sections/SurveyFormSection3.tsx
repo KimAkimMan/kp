@@ -3,6 +3,8 @@
 import React from "react";
 import { Info, CheckCircle2 } from "lucide-react";
 import { Select } from "@/app/components/ui/Input";
+import { VolumeFields } from "@/app/components/ui/VolumeFields";
+import type { VolumeFormState } from "@/app/utils/volume";
 
 interface SurveyFormSection3Props {
   kondisi:
@@ -13,18 +15,10 @@ interface SurveyFormSection3Props {
   setKondisi: (v: "Baik" | "Rusak Ringan" | "Rusak Sedang" | "Rusak Berat") => void;
   tipeKonstruksi: string;
   setTipeKonstruksi: (v: string) => void;
-  panjang: number | "";
-  setPanjang: (v: number | "") => void;
-  lebar: number | "";
-  setLebar: (v: number | "") => void;
-  luasVolume: number | "";
-  setLuasVolume: (v: number | "") => void;
-  satuan: string;
-  setSatuan: (v: string) => void;
+  volume: VolumeFormState;
+  setVolume: (v: VolumeFormState) => void;
   tingkatUrgensi: "Rendah" | "Sedang" | "Tinggi / Mendesak";
   setTingkatUrgensi: (v: "Rendah" | "Sedang" | "Tinggi / Mendesak") => void;
-  handlePanjangChange: (val: string) => void;
-  handleLebarChange: (val: string) => void;
 }
 
 export function SurveyFormSection3({
@@ -32,18 +26,10 @@ export function SurveyFormSection3({
   setKondisi,
   tipeKonstruksi,
   setTipeKonstruksi,
-  panjang,
-  setPanjang,
-  lebar,
-  setLebar,
-  luasVolume,
-  setLuasVolume,
-  satuan,
-  setSatuan,
+  volume,
+  setVolume,
   tingkatUrgensi,
   setTingkatUrgensi,
-  handlePanjangChange,
-  handleLebarChange,
 }: SurveyFormSection3Props) {
   return (
     <div>
@@ -98,57 +84,9 @@ export function SurveyFormSection3({
             className="w-full border border-[#CCD9E4] rounded-xl px-3 py-2 text-sm bg-white"
           />
         </div>
-        {/* Panjang */}
-        <div>
-          <label className="block text-xs font-bold text-[#35536F] uppercase tracking-wider mb-1">
-            Panjang (Meter)
-          </label>
-          <input
-            type="number"
-            step="0.01"
-            value={panjang}
-            onChange={(e) => handlePanjangChange(e.target.value)}
-            placeholder="Contoh: 350"
-            className="w-full border border-[#CCD9E4] rounded-xl px-3 py-2 text-sm bg-white"
-          />
-        </div>
-        {/* Lebar */}
-        <div>
-          <label className="block text-xs font-bold text-[#35536F] uppercase tracking-wider mb-1">
-            Lebar (Meter)
-          </label>
-          <input
-            type="number"
-            step="0.01"
-            value={lebar}
-            onChange={(e) => handleLebarChange(e.target.value)}
-            placeholder="Contoh: 3.0"
-            className="w-full border border-[#CCD9E4] rounded-xl px-3 py-2 text-sm bg-white"
-          />
-        </div>
-        {/* Luas / Volume */}
-        <div className="sm:col-span-2">
-          <label className="block text-xs font-bold text-[#35536F] uppercase tracking-wider mb-1">
-            Luas / Volume Estimasi
-          </label>
-          <div className="flex gap-2">
-            <input
-              type="number"
-              step="0.01"
-              value={luasVolume}
-              onChange={(e) => setLuasVolume(e.target.value === "" ? "" : Number(e.target.value))}
-              placeholder="Contoh: 1050"
-              className="flex-1 border border-[#CCD9E4] rounded-xl px-3 py-2 text-sm bg-white"
-            />
-            <Select value={satuan} onChange={(e) => setSatuan(e.target.value)} className="w-40">
-              <option value="m'">m&#39;</option>
-              <option value="m2">m2</option>
-              <option value="m3">m3</option>
-              <option value="Unit">Unit</option>
-              <option value="ha">ha</option>
-              <option value="Titik">Titik</option>
-            </Select>
-          </div>
+        {/* Satuan, Dimensi & Target Volume */}
+        <div className="sm:col-span-4">
+          <VolumeFields value={volume} onChange={setVolume} targetLabel="Luas / Volume Estimasi" />
         </div>
         {/* Tingkat Urgensi */}
         <div className="sm:col-span-2">

@@ -218,7 +218,9 @@ export const surveyService = {
           pagu: paguValue,
           penggunaan: 0,
           penggunaanBiaya: 0,
+          panjang: survey.panjang,
           lebarJalan: survey.lebar,
+          tinggi: survey.tinggi,
           kondisiJalan: survey.kondisi,
         },
       });

@@ -55,6 +55,8 @@ export type UpdateProgramInput = Partial<CreateProgramInput> & {
   nilaiKontrak?: number | null;
   noKontrak?: string | null;
   lebarJalan?: number | null;
+  panjang?: number | null;
+  tinggi?: number | null;
   kondisiJalan?: string | null;
   tanggalMulai?: string | null;
   tanggalSelesai?: string | null;

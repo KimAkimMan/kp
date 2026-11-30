@@ -45,6 +45,8 @@ function toFlatProgram(program: {
   status: string;
   jadwal: string | null;
   lebarJalan: number | Prisma.Decimal | null;
+  panjang: number | Prisma.Decimal | null;
+  tinggi: number | Prisma.Decimal | null;
   kondisiJalan: string | null;
   tanggalMulai: Date | null;
   tanggalSelesai: Date | null;
@@ -203,7 +205,7 @@ export const programService = {
         "nama", "namaKegiatan", "kategori", "lokasi", "kecamatan", "desaKelurahan",
         "detailLokasi", "satuan", "target", "targetAwal", "targetVolume",
         "penyedia", "direktur", "noKontrak", "jadwal",
-        "lebarJalan", "kondisiJalan", "tanggalMulai", "tanggalSelesai",
+        "lebarJalan", "panjang", "tinggi", "kondisiJalan", "tanggalMulai", "tanggalSelesai",
         "catatan", "sumber", "update", "status",
         "pagu", "nilaiKontrak",
       ]);

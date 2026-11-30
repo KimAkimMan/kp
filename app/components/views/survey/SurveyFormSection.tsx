@@ -68,14 +68,8 @@ export function SurveyFormSection({
     setKondisi,
     tipeKonstruksi,
     setTipeKonstruksi,
-    panjang,
-    setPanjang,
-    lebar,
-    setLebar,
-    luasVolume,
-    setLuasVolume,
-    satuan,
-    setSatuan,
+    volume,
+    setVolume,
     estimasiBiaya,
     setEstimasiBiaya,
     tingkatUrgensi,
@@ -95,8 +89,6 @@ export function SurveyFormSection({
     handleProgramSelect,
     handleGetLocation,
     handlePhotoUpload,
-    handlePanjangChange,
-    handleLebarChange,
     buildSurvey,
   } = useSurveyForm({ currentUser, programs, surveys });
 
@@ -202,18 +194,10 @@ export function SurveyFormSection({
           setKondisi={setKondisi}
           tipeKonstruksi={tipeKonstruksi}
           setTipeKonstruksi={setTipeKonstruksi}
-          panjang={panjang}
-          setPanjang={setPanjang}
-          lebar={lebar}
-          setLebar={setLebar}
-          luasVolume={luasVolume}
-          setLuasVolume={setLuasVolume}
-          satuan={satuan}
-          setSatuan={setSatuan}
+          volume={volume}
+          setVolume={setVolume}
           tingkatUrgensi={tingkatUrgensi}
           setTingkatUrgensi={setTingkatUrgensi}
-          handlePanjangChange={handlePanjangChange}
-          handleLebarChange={handleLebarChange}
         />
 
         <SurveyFormSection4

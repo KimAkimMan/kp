@@ -8,8 +8,9 @@ import {
   X,
 } from "lucide-react";
 import { FieldSurvey, Program, User } from "../../../types";
-import { currency } from "../../../utils/helpers";
 import { Select, Input } from "@/app/components/ui/Input";
+import { CurrencyInput } from "@/app/components/ui/CurrencyInput";
+import { parseRupiah } from "../../../utils/money";
 
 interface AdminSurveyConversionModalProps {
   convertingSurvey: FieldSurvey | null;
@@ -18,8 +19,8 @@ interface AdminSurveyConversionModalProps {
   setConvertedNama: (v: string) => void;
   convertedKategori: string;
   setConvertedKategori: (v: string) => void;
-  convertedPagu: number | "";
-  setConvertedPagu: (v: number | "") => void;
+  convertedPagu: string;
+  setConvertedPagu: (v: string) => void;
   convertedTarget: number | "";
   setConvertedTarget: (v: number | "") => void;
   convertedSatuan: string;
@@ -88,8 +89,7 @@ export function AdminSurveyConversionModal({
       nama: convertedNama.trim() || convertingSurvey.namaKegiatan,
       namaKegiatan: convertedNama.trim() || convertingSurvey.namaKegiatan,
       kategori: convertedKategori,
-      pagu:
-        typeof convertedPagu === "number" ? convertedPagu : 0,
+      pagu: parseRupiah(convertedPagu) ?? 0,
       target:
         typeof convertedTarget === "number" ? convertedTarget : 1,
       targetVolume:
@@ -197,23 +197,13 @@ export function AdminSurveyConversionModal({
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <Input
+              <CurrencyInput
                 label="Pagu Anggaran Kegiatan (Rp) *"
-                type="number"
                 value={convertedPagu}
-                onChange={(e) =>
-                  setConvertedPagu(
-                    e.target.value === "" ? "" : Number(e.target.value)
-                  )}
+                onChange={setConvertedPagu}
                 placeholder="Contoh: 150000000"
-                className="font-mono"
                 required
               />
-              {typeof convertedPagu === "number" && convertedPagu > 0 && (
-                <span className="text-[11px] text-[#148B87] font-semibold mt-0.5 block">
-                  {currency(convertedPagu)}
-                </span>
-              )}
             </div>
           </div>
 

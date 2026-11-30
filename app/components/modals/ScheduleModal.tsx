@@ -7,7 +7,15 @@ import {
   currency,
   isRoadCategory,
 } from "../../utils/helpers";
-import { unitOptions } from "../../data/initialData";
+import { CurrencyInput } from "../ui/CurrencyInput";
+import { VolumeFields } from "../ui/VolumeFields";
+import { parseRupiah, validateRupiah } from "../../utils/money";
+import {
+  VolumeFormState,
+  getVolumeUnit,
+  resolveVolumeState,
+  volumeStateToDimensions,
+} from "../../utils/volume";
 import { ModalFrame } from "./ModalFrame";
 
 interface ScheduleModalProps {
@@ -35,10 +43,15 @@ export const ScheduleModal: React.FC<ScheduleModalProps> = ({
     }
   };
 
-  const [satuan, setSatuan] = useState(program.satuan || "Unit");
-  const [targetAwal, setTargetAwal] = useState<string>(
-    program.targetAwal && program.targetAwal > 0 ? String(program.targetAwal) : ""
-  );
+  const [volume, setVolume] = useState<VolumeFormState>({
+    satuan: program.satuan || "Unit",
+    panjang: program.panjang != null ? String(program.panjang) : "",
+    lebar: program.lebarJalan != null ? String(program.lebarJalan) : "",
+    tinggi: program.tinggi != null ? String(program.tinggi) : "",
+    manual: program.targetAwal && program.targetAwal > 0 ? String(program.targetAwal) : "",
+  });
+  const satuan = volume.satuan;
+  const targetAwal = resolveVolumeState(volume);
   const [targetVolume, setTargetVolume] = useState<string>(
     program.target && program.target > 0 ? String(program.target) : ""
   );
@@ -72,9 +85,6 @@ export const ScheduleModal: React.FC<ScheduleModalProps> = ({
     extractYear(program.periode)
   );
 
-  const [lebarJalan, setLebarJalan] = useState<string>(
-    program.lebarJalan !== undefined ? String(program.lebarJalan) : ""
-  );
   const [kondisiJalan, setKondisiJalan] = useState(
     program.kondisiJalan || "Sedang"
   );
@@ -92,7 +102,7 @@ export const ScheduleModal: React.FC<ScheduleModalProps> = ({
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
 
-    const tAwal = Number(targetAwal);
+    const tAwal = targetAwal ?? 0;
     const tVol = Number(targetVolume);
 
     if (!Number.isFinite(tAwal) || tAwal <= 0) {
@@ -130,8 +140,23 @@ export const ScheduleModal: React.FC<ScheduleModalProps> = ({
       return;
     }
 
+    const paguError = validateRupiah(pagu, { required: true });
+    if (paguError) {
+      setError(`Pagu Anggaran: ${paguError}`);
+      return;
+    }
+    const nilaiKontrakError = validateRupiah(nilaiKontrak, { max: parseRupiah(pagu), maxLabel: "pagu anggaran" });
+    if (nilaiKontrakError) {
+      setError(`Nilai Kontrak: ${nilaiKontrakError}`);
+      return;
+    }
+
+    const lebar = Number(volume.lebar);
     if (isRoad) {
-      const lebar = Number(lebarJalan);
+      if (!getVolumeUnit(satuan)?.dimensions.includes("lebar")) {
+        setError("Untuk jalan, pilih satuan yang memiliki dimensi lebar (mis. m2).");
+        return;
+      }
       if (!Number.isFinite(lebar) || lebar <= 0) {
         setError("Lebar jalan wajib diisi dengan angka lebih besar dari 0.");
         return;
@@ -152,6 +177,7 @@ export const ScheduleModal: React.FC<ScheduleModalProps> = ({
     };
     const jadwalLabel = `${formatIndoDate(tanggalMulai)} s/d ${formatIndoDate(tanggalSelesai)}`;
 
+    const volumeDims = volumeStateToDimensions(volume);
     onSave({
       satuan,
       targetAwal: tAwal,
@@ -159,8 +185,8 @@ export const ScheduleModal: React.FC<ScheduleModalProps> = ({
       targetVolume: tVol,
       penyedia: penyedia.trim(),
       direktur: direktur.trim(),
-      nilaiKontrak: nilaiKontrak.trim() ? Number(nilaiKontrak) : null,
-      pagu: pagu.trim() ? Number(pagu) : undefined,
+      nilaiKontrak: parseRupiah(nilaiKontrak),
+      pagu: parseRupiah(pagu) ?? undefined,
       noKontrak: noKontrak.trim() || null,
       tanggalMulai,
       tanggalSelesai,
@@ -168,7 +194,9 @@ export const ScheduleModal: React.FC<ScheduleModalProps> = ({
       periode: String(periodeTahun),
       ...(isRoad
         ? {
-            lebarJalan: Number(lebarJalan),
+            lebarJalan: lebar,
+            panjang: volumeDims.panjang ?? undefined,
+            tinggi: volumeDims.tinggi ?? undefined,
             kondisiJalan,
           }
         : {}),
@@ -209,57 +237,10 @@ export const ScheduleModal: React.FC<ScheduleModalProps> = ({
           </div>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <div>
-            <label className="block text-xs font-bold text-[#35536F] uppercase tracking-wider mb-1">
-              Satuan Pengukuran
-            </label>
-            <select
-              value={satuan}
-              onChange={(e) => setSatuan(e.target.value)}
-              className="w-full border border-[#CCD9E4] rounded-xl px-3 py-2 text-sm bg-white"
-              required
-            >
-              {unitOptions.map((u) => (
-                <option key={u} value={u}>
-                  {formatUnitLabel(u)}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div>
-            <label className="block text-xs font-bold text-[#35536F] uppercase tracking-wider mb-1">
-              Target Awal ({formatUnitLabel(satuan)})
-            </label>
-            <input
-              type="number"
-              step="any"
-              min="0"
-              value={targetAwal}
-              onChange={(e) => setTargetAwal(e.target.value)}
-              className="w-full border border-[#CCD9E4] rounded-xl px-3 py-2 text-sm bg-white"
-              required
-            />
-          </div>
-        </div>
+        <VolumeFields value={volume} onChange={setVolume} targetLabel="Target Awal" />
 
         {isRoad && (
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-[#FBFDFE] p-3 rounded-xl border border-[#DFEAF0]">
-            <div>
-              <label className="block text-xs font-bold text-[#35536F] uppercase tracking-wider mb-1">
-                Lebar Jalan (meter)
-              </label>
-              <input
-                type="number"
-                step="0.01"
-                min="0"
-                value={lebarJalan}
-                onChange={(e) => setLebarJalan(e.target.value)}
-                className="w-full border border-[#CCD9E4] rounded-xl px-3 py-2 text-sm bg-white"
-                required
-              />
-            </div>
             <div>
               <label className="block text-xs font-bold text-[#35536F] uppercase tracking-wider mb-1">
                 Kondisi Jalan
@@ -307,28 +288,19 @@ export const ScheduleModal: React.FC<ScheduleModalProps> = ({
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
-            <label className="block text-xs font-bold text-[#35536F] uppercase tracking-wider mb-1">
-              Pagu Anggaran (Rp)
-            </label>
-            <input
-              type="number"
-              min="0"
+            <CurrencyInput
+              label="Pagu Anggaran (Rp)"
               value={pagu}
-              onChange={(e) => setPagu(e.target.value)}
-              className="w-full border border-[#CCD9E4] rounded-xl px-3 py-2 text-sm bg-white"
+              onChange={setPagu}
+              required
               placeholder="Estimasi biaya kegiatan"
             />
           </div>
           <div>
-            <label className="block text-xs font-bold text-[#35536F] uppercase tracking-wider mb-1">
-              Nilai Kontrak Final (Rp)
-            </label>
-            <input
-              type="number"
-              min="0"
+            <CurrencyInput
+              label="Nilai Kontrak Final (Rp)"
               value={nilaiKontrak}
-              onChange={(e) => setNilaiKontrak(e.target.value)}
-              className="w-full border border-[#CCD9E4] rounded-xl px-3 py-2 text-sm bg-white"
+              onChange={setNilaiKontrak}
               placeholder="Sesuai SPK"
             />
           </div>

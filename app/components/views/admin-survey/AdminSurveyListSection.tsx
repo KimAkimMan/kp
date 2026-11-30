@@ -63,7 +63,7 @@ export function AdminSurveyListSection({
   onAddSurvey,
 }: AdminSurveyListSectionProps) {
   const filteredSurveys = surveys.filter((s) => {
-    const isConverted = !!s.programId;
+    const isConverted = getSurveyWorkflow(s).isConverted;
 
     if (filterStatusKonversi === "unconverted" && isConverted) return false;
     if (filterStatusKonversi === "converted" && !isConverted) return false;

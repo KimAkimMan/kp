@@ -39,7 +39,7 @@ export function parseSurveyInput(body: unknown, partial = false): SurveyInput {
     ]) {
       if (input[field] !== undefined) result[field] = field === "koordinat" || field === "satuan" ? optionalString(input, field) : required(field);
     }
-    for (const field of ["surveyorId", "programId", "panjang", "lebar", "luasVolume", "estimasiBiaya"]) {
+    for (const field of ["surveyorId", "programId", "panjang", "lebar", "tinggi", "luasVolume", "estimasiBiaya"]) {
       if (input[field] !== undefined) result[field] = field.endsWith("Id") ? optionalNumber(field) : optionalNumber(field);
     }
     if (input.kondisi !== undefined) result.kondisi = enumField(input, "kondisi", enumValues.kondisi);
@@ -79,6 +79,7 @@ export function parseSurveyInput(body: unknown, partial = false): SurveyInput {
     kondisi: input.kondisi !== undefined ? enumField(input, "kondisi", enumValues.kondisi) : "RUSAK_SEDANG",
     panjang: optionalNumber("panjang"),
     lebar: optionalNumber("lebar"),
+    tinggi: optionalNumber("tinggi"),
     luasVolume: optionalNumber("luasVolume"),
     satuan: optionalString(input, "satuan") ?? null,
     tipeKonstruksi: optionalString(input, "tipeKonstruksi") ?? null,

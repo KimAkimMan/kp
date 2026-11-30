@@ -4,6 +4,8 @@ import React, { useState } from "react";
 import { AlertCircle } from "lucide-react";
 import { Program } from "../../types";
 import { currency, remBudget } from "../../utils/helpers";
+import { parseRupiah, validateRupiah } from "../../utils/money";
+import { CurrencyInput } from "../ui/CurrencyInput";
 import { ModalFrame } from "./ModalFrame";
 
 interface CostModalProps {
@@ -38,15 +40,12 @@ export const CostModal: React.FC<CostModalProps> = ({
       setError("Semua field tanggal, tahap, dan uraian wajib diisi.");
       return;
     }
-    const amount = Number(nominal);
-    if (!Number.isFinite(amount) || amount <= 0) {
-      setError("Nominal biaya wajib lebih besar dari 0.");
+    const nominalError = validateRupiah(nominal, { required: true, max: sisa, maxLabel: `sisa pagu (${currency(sisa)})` });
+    if (nominalError) {
+      setError(`Nominal biaya: ${nominalError}`);
       return;
     }
-    if (amount > sisa) {
-      setError(`Penggunaan biaya melebihi sisa pagu (${currency(sisa)}).`);
-      return;
-    }
+    const amount = parseRupiah(nominal) ?? 0;
 
     onSave({
       tanggal,
@@ -110,20 +109,13 @@ export const CostModal: React.FC<CostModalProps> = ({
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <div>
-            <label className="block text-xs font-bold text-[#35536F] uppercase tracking-wider mb-1">
-              Nominal Pengeluaran (Rp)
-            </label>
-            <input
-              type="number"
-              min="1"
-              value={nominal}
-              onChange={(e) => setNominal(e.target.value)}
-              className="w-full border border-[#CCD9E4] rounded-xl px-3 py-2 text-sm bg-white"
-              placeholder="0"
-              required
-            />
-          </div>
+          <CurrencyInput
+            label="Nominal Pengeluaran (Rp)"
+            value={nominal}
+            onChange={setNominal}
+            required
+            placeholder="0"
+          />
           <div>
             <label className="block text-xs font-bold text-[#35536F] uppercase tracking-wider mb-1">
               Bukti Kuitansi / Nota

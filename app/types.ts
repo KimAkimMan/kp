@@ -93,6 +93,8 @@ export interface Program {
   noKontrak?: string | null;
   jadwal?: string;
   lebarJalan?: number;
+  panjang?: number;
+  tinggi?: number;
   kondisiJalan?: "Baik" | "Sedang" | "Rusak" | string;
   tanggalMulai?: string;
   tanggalSelesai?: string;
@@ -146,6 +148,7 @@ export interface FieldSurvey {
   kondisi: "Baik" | "Rusak Ringan" | "Rusak Sedang" | "Rusak Berat";
   panjang?: number;
   lebar?: number;
+  tinggi?: number;
   luasVolume?: number;
   satuan?: string;
   tipeKonstruksi?: string;

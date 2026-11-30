@@ -81,7 +81,7 @@ export function parseUpdateProgramInput(body: unknown): UpdateProgramInput {
   }
   const numbers = [
     "target", "pagu", "targetAwal", "targetVolume", "realisasi", "realisasiVolume",
-    "penggunaan", "penggunaanBiaya", "nilaiKontrak", "lebarJalan",
+    "penggunaan", "penggunaanBiaya", "nilaiKontrak", "lebarJalan", "panjang", "tinggi",
   ] as const;
   for (const field of numbers) {
     if (input[field] !== undefined) {

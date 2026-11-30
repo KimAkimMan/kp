@@ -2,15 +2,16 @@
 
 import React, { type Dispatch, type SetStateAction } from "react";
 import { AlertTriangle } from "lucide-react";
-import { Select, Input } from "@/app/components/ui/Input";
+import { Select } from "@/app/components/ui/Input";
+import { CurrencyInput } from "@/app/components/ui/CurrencyInput";
 
 interface SurveyFormSection4Props {
   uraianTemuan: string;
   setUraianTemuan: Dispatch<SetStateAction<string>>;
   rekomendasi: string;
   setRekomendasi: Dispatch<SetStateAction<string>>;
-  estimasiBiaya: number | "";
-  setEstimasiBiaya: Dispatch<SetStateAction<number | "">>;
+  estimasiBiaya: string;
+  setEstimasiBiaya: Dispatch<SetStateAction<string>>;
   status: "Data Lengkap" | "Data Belum Lengkap";
   setStatus: Dispatch<SetStateAction<Status>>;
 }
@@ -66,15 +67,10 @@ export function SurveyFormSection4({
         {/* Estimasi & Status */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
-            <label className="block text-xs font-bold text-[#35536F] uppercase tracking-wider mb-1">
-              Estimasi Kebutuhan Anggaran (Rupiah)
-            </label>
-            <input
-              type="number"
+            <CurrencyInput
+              label="Estimasi Kebutuhan Anggaran (Rupiah)"
               value={estimasiBiaya}
-              onChange={(e) => setEstimasiBiaya(e.target.value === "" ? "" : Number(e.target.value))}
-              placeholder="Contoh: 150000000"
-              className="w-full border border-[#CCD9E4] rounded-xl px-3 py-2 text-sm bg-white font-mono"
+              onChange={setEstimasiBiaya}
             />
           </div>
           <div>

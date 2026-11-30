@@ -3,11 +3,10 @@
 import React, { useState } from "react";
 import { AlertCircle } from "lucide-react";
 import { Program, User } from "../../types";
-import {
-  defaultKecamatanList,
-  standardCategories,
-  unitOptions,
-} from "../../data/initialData";
+import { defaultKecamatanList, standardCategories } from "../../data/initialData";
+import { CurrencyInput } from "../ui/CurrencyInput";
+import { parseRupiah, validateRupiah } from "../../utils/money";
+import { LAINNYA_UNIT, VOLUME_UNITS } from "../../utils/volume";
 import { ModalFrame } from "./ModalFrame";
 
 interface ActivityModalProps {
@@ -54,11 +53,12 @@ export const ActivityModal: React.FC<ActivityModalProps> = ({
       setError("Nama kegiatan wajib diisi.");
       return;
     }
-    const paguNum = Number(pagu);
-    if (pagu.trim() !== "" && (!Number.isFinite(paguNum) || paguNum < 0)) {
-      setError("Nilai pagu anggaran wajib berupa angka positif.");
+    const paguError = validateRupiah(pagu);
+    if (paguError) {
+      setError(`Nilai pagu anggaran: ${paguError}`);
       return;
     }
+    const paguNum = parseRupiah(pagu);
 
     const fullLocation = [detailLokasi.trim(), desa.trim(), kecamatan.trim()]
       .filter(Boolean)
@@ -73,7 +73,7 @@ export const ActivityModal: React.FC<ActivityModalProps> = ({
         nama: nama.trim(),
         namaKegiatan: nama.trim(),
         satuan: satuan.trim() || "Unit",
-        ...(pagu.trim() !== "" ? { pagu: paguNum } : {}),
+        ...(paguNum !== null ? { pagu: paguNum } : {}),
         kecamatan: kecamatan.trim(),
         desaKelurahan: desa.trim(),
         detailLokasi: detailLokasi.trim(),
@@ -136,9 +136,9 @@ export const ActivityModal: React.FC<ActivityModalProps> = ({
             required
           >
             <option value="">Pilih satuan...</option>
-            {unitOptions.map((u) => (
-              <option key={u} value={u}>
-                {u === "m2" ? "m² (meter persegi)" : u === "m3" ? "m³ (meter kubik)" : u === "m'" ? "m (meter)" : u === "ha" ? "ha (hektare)" : u}
+            {VOLUME_UNITS.filter((u) => u.value !== LAINNYA_UNIT).map((u) => (
+              <option key={u.value} value={u.value}>
+                {u.label}
               </option>
             ))}
           </select>
@@ -147,20 +147,12 @@ export const ActivityModal: React.FC<ActivityModalProps> = ({
           </span>
         </div>
 
-        <div>
-          <label className="block text-xs font-bold text-[#35536F] uppercase tracking-wider mb-1">
-            Nilai Pagu Anggaran (Rp)
-          </label>
-          <input
-            type="number"
-            min="0"
-            value={pagu}
-            onChange={(e) => setPagu(e.target.value)}
-            className="w-full border border-[#CCD9E4] rounded-xl px-3 py-2 text-sm bg-white"
-            placeholder="0"
-            required
-          />
-        </div>
+        <CurrencyInput
+          label="Nilai Pagu Anggaran (Rp)"
+          value={pagu}
+          onChange={setPagu}
+          placeholder="0"
+        />
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
