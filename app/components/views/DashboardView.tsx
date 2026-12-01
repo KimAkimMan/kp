@@ -46,6 +46,13 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     liveSurveys,
     liveAdviceRecords,
     isLoading,
+    isSubmittingAdvice,
+    selectedAdviceProgramId,
+    setSelectedAdviceProgramId,
+    adviceText,
+    setAdviceText,
+    adviceError,
+    recipientOperator,
     feedbackNotice,
     feedbackError,
     setFeedbackNotice,
@@ -238,6 +245,14 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         <DashboardPimpinanSection
           programs={displayPrograms}
           adviceRecords={liveAdviceRecords}
+          selectedProgramId={selectedAdviceProgramId}
+          onSelectProgramId={setSelectedAdviceProgramId}
+          recipientOperator={recipientOperator}
+          adviceText={adviceText}
+          onAdviceTextChange={setAdviceText}
+          adviceError={adviceError}
+          isSubmitting={isSubmittingAdvice}
+          onSubmit={handleAdviceSubmit}
         />
       )}
 

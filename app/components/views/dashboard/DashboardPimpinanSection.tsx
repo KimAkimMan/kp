@@ -8,11 +8,27 @@ import { currency } from "../../../utils/helpers";
 interface DashboardPimpinanSectionProps {
   programs: Program[];
   adviceRecords: AdviceRecord[];
+  selectedProgramId: number | "";
+  onSelectProgramId: (id: number | "") => void;
+  recipientOperator: string;
+  adviceText: string;
+  onAdviceTextChange: (text: string) => void;
+  adviceError: string;
+  isSubmitting: boolean;
+  onSubmit: (e: React.FormEvent) => void | Promise<void>;
 }
 
 export function DashboardPimpinanSection({
   programs,
   adviceRecords,
+  selectedProgramId,
+  onSelectProgramId,
+  recipientOperator,
+  adviceText,
+  onAdviceTextChange,
+  adviceError,
+  isSubmitting,
+  onSubmit,
 }: DashboardPimpinanSectionProps) {
   return (
     <>
@@ -30,9 +46,11 @@ export function DashboardPimpinanSection({
           untuk ditindaklanjuti di lapangan.
         </p>
 
-        <form className="space-y-4">
+        <form className="space-y-4" onSubmit={onSubmit}>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <select
+              value={selectedProgramId}
+              onChange={(e) => onSelectProgramId(e.target.value ? Number(e.target.value) : "")}
               className="w-full border border-[#CCD9E4] rounded-xl px-3 py-2 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-[#1E4E8C]/20"
             >
               <option value="">-- Pilih kegiatan --</option>
@@ -45,7 +63,7 @@ export function DashboardPimpinanSection({
 
             <input
               type="text"
-              defaultValue=""
+              value={recipientOperator}
               readOnly
               placeholder="Pilih kegiatan terlebih dahulu"
               className="w-full border border-[#CCD9E4] rounded-xl px-3 py-2 text-xs bg-[#F6F9FB] text-[#65778B]"
@@ -57,7 +75,8 @@ export function DashboardPimpinanSection({
               Isi Saran / Arahan
             </label>
             <textarea
-              defaultValue=""
+              value={adviceText}
+              onChange={(e) => onAdviceTextChange(e.target.value)}
               rows={3}
               placeholder="Tuliskan saran perbaikan, arahan percepatan, atau evaluasi..."
               className="w-full border border-[#CCD9E4] rounded-xl px-3 py-2 text-sm bg-white"
@@ -65,8 +84,13 @@ export function DashboardPimpinanSection({
             ></textarea>
           </div>
 
+          {adviceError && (
+            <p className="text-xs font-semibold text-[#BD493B]">{adviceError}</p>
+          )}
+
           <button
             type="submit"
+            disabled={isSubmitting}
             className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-bold bg-[#1E4E8C] text-white hover:bg-[#143965] transition shadow-xs"
           >
             <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -77,7 +101,7 @@ export function DashboardPimpinanSection({
                 d="M5 5a2 2 0 012-2h10a2 2 0 012 2v16l-7-3m2 10H5a2 2 0 01-2-2V6a2 2 0 012-2h10a2 2 0 012 2v16l-7-3z"
               />
             </svg>
-            Simpan Saran
+            {isSubmitting ? "Menyimpan..." : "Simpan Saran"}
           </button>
         </form>
 
