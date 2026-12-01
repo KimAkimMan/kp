@@ -2,6 +2,8 @@
 
 > Laporan temuan awal di bawah dipertahankan sebagai riwayat, bukan status bug terbaru. Implementasi lanjutan A01–A32, kontrak K01–K07/O01, hasil tes/build dan batas integrasi/deployment dicatat di [IMPLEMENTASI_MUFAKAT_DAN_AUDIT.md](IMPLEMENTASI_MUFAKAT_DAN_AUDIT.md). Keberhasilan tes mock tidak dianggap sebagai bukti concurrency database atau seluruh alur browser terautentikasi.
 
+> Tindak lanjut 1 Desember 2026 memperketat penugasan kegiatan selesai, kesesuaian target pertama dengan dimensi, larangan mengembalikan target positif ke nol, dan penguncian review survei. Rincian serta bukti verifikasi terbaru ada pada bagian **Tindak lanjut audit 1 Desember 2026** di dokumen implementasi. Bagian periode dikecualikan dari tindak lanjut ini karena ditangani terpisah; uraian periode dalam laporan awal tetap merupakan riwayat.
+
 ## Ruang lingkup dan batas bukti
 
 Audit kode saat ini: autentikasi/sesi, users, hak akses, survei/review/konversi, kegiatan/assignment, target/dimensi, progres/foto, biaya, publikasi dokumentasi, dan laporan. Audit ini tidak menjamin seluruh bug sudah ditemukan.

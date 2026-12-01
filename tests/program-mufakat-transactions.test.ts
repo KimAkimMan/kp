@@ -60,6 +60,20 @@ function setup(extra: Record<string, unknown> = {}) {
 beforeEach(() => vi.clearAllMocks());
 
 describe("program mufakat K01 single-owner transaksi", () => {
+  it.each([null, 7])("kegiatan yang selesai saat menunggu lock menolak assignment dari owner %s tanpa mutasi", async (operatorPengelolaId) => {
+    const { tx, row } = setup({ operatorPengelolaId });
+    if (operatorPengelolaId === null) tx.programAssignment.findMany.mockResolvedValue([]);
+    tx.$queryRawUnsafe.mockImplementation(async () => {
+      row.status = "SELESAI_DIKERJAKAN";
+      return [row];
+    });
+    await expect(programAssignmentRepository.create(1, { operatorId: 9, assignedById: 1, notes: "Rotasi" }))
+      .rejects.toMatchObject({ code: "PROGRAM_COMPLETED", status: 409 });
+    expect(tx.programAssignment.updateMany).not.toHaveBeenCalled();
+    expect(tx.programAssignment.create).not.toHaveBeenCalled();
+    expect(tx.program.update).not.toHaveBeenCalled();
+    expect(tx.auditLog.create).not.toHaveBeenCalled();
+  });
   it("penugasan pertama langsung memberi ownership DITUGASKAN dalam lock program", async () => {
     const { tx } = setup({ operatorPengelolaId: null, operatorPengelola: null });
     tx.programAssignment.findMany.mockResolvedValue([]);
@@ -203,6 +217,34 @@ describe("program mufakat A11-A12 locked mutation invariants", () => {
     expect(tx.programHistory.create).toHaveBeenCalledWith({ data: expect.objectContaining({ nilai: 0, keterangan: expect.stringContaining("10 → 12") }) });
   });
   const put = { kode: "K", nama: "Kegiatan", kategori: "Drainase", lokasi: "Desa", periode: "2027", satuan: "Unit", target: 10 };
+  it.each(["PATCH", "PUT"] as const)("%s menolak target pertama yang berbeda dari dimensi sebelum persistensi", async (method) => {
+    const { tx } = setup({ target: 0, targetVolume: 0, targetAwal: 0, realisasi: 0, realisasiVolume: 0, satuan: "m3" });
+    const input = { satuan: "m3", panjang: 4, lebarJalan: 3, tinggi: 2, target: 100, targetChangeReason: "Penetapan" };
+    const task = method === "PATCH" ? programRepository.update(1, input, 7) : programRepository.upsertByKode({ ...put, ...input }, 1);
+    await expect(task).rejects.toMatchObject({ code: "VALIDATION_ERROR", status: 400 });
+    expect(tx.program.update).not.toHaveBeenCalled();
+    expect(tx.programHistory.create).not.toHaveBeenCalled();
+    expect(tx.auditLog.create).not.toHaveBeenCalled();
+  });
+  it.each(["PATCH", "PUT"] as const)("%s menetapkan baseline pertama beserta alias dan riwayatnya", async (method) => {
+    const { tx } = setup({ target: 0, targetVolume: 0, targetAwal: 0, realisasi: 0, realisasiVolume: 0, satuan: "m3" });
+    const input = { satuan: "m3", panjang: 4, lebarJalan: 3, tinggi: 2, target: 24 };
+    if (method === "PATCH") await programRepository.update(1, input, 7);
+    else await programRepository.upsertByKode({ ...put, ...input }, 1);
+    expect(tx.program.update).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ target: 24, targetVolume: 24, targetAwal: 24 }) }));
+    expect(tx.auditLog.create).toHaveBeenCalledWith({ data: expect.objectContaining({ action: "UPDATE_TARGET", details: expect.objectContaining({ oldTarget: 0, newTarget: 24, oldBaseline: 0, newBaseline: 24 }) }) });
+  });
+  it.each([
+    ["PATCH", 0], ["PUT", 0], ["PATCH", 0.0004], ["PUT", 0.0004],
+  ] as const)("%s menolak revisi target positif ke %s walau realisasi nol", async (method, target) => {
+    const { tx } = setup({ realisasi: 0, realisasiVolume: 0 });
+    const input = { target, targetChangeReason: "Koreksi" };
+    const task = method === "PATCH" ? programRepository.update(1, input, 7) : programRepository.upsertByKode({ ...put, ...input }, 1);
+    await expect(task).rejects.toMatchObject({ code: "VALIDATION_ERROR", status: 400 });
+    expect(tx.program.update).not.toHaveBeenCalled();
+    expect(tx.programHistory.create).not.toHaveBeenCalled();
+    expect(tx.auditLog.create).not.toHaveBeenCalled();
+  });
   it("PUT existing mendapat lock sebelum read dan menjaga semua nilai yang omitted", async () => {
     const { tx } = setup(); await programRepository.upsertByKode(put, 1);
     expect(tx.$queryRawUnsafe.mock.invocationCallOrder[0]).toBeLessThan(tx.program.findFirst.mock.invocationCallOrder[0]);

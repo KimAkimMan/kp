@@ -36,6 +36,23 @@ describe("program mufakat target, dimensi, nullable dan jadwal", () => {
   it.each([0, 4])("target %s tidak bisa di bawah realisasi termasuk nol", (target) => {
     expect(() => normalizeProgramMutation({ target, targetChangeReason: "Revisi" }, row())).toThrow(/realisasi/);
   });
+  it.each(["target", "targetVolume"] as const)("%s positif tidak dapat dikembalikan ke nol sebelum ada progres", (field) => {
+    expect(() => normalizeProgramMutation({ [field]: 0, targetChangeReason: "Koreksi" }, row({ realisasi: 0, realisasiVolume: 0 })))
+      .toThrow(/lebih besar dari nol/);
+  });
+  it.each(["target", "targetVolume"] as const)("%s yang membulat ke nol ditolak saat penetapan pertama", (field) => {
+    expect(() => normalizeProgramMutation({ [field]: 0.0004 }, row({
+      satuan: "Unit", target: 0, targetVolume: 0, targetAwal: 0, realisasi: 0, realisasiVolume: 0,
+    }))).toThrow(/presisi/);
+  });
+  it("create tidak menyamarkan target positif terlalu kecil sebagai draft nol", () => {
+    expect(() => normalizeProgramMutation({ ...create, target: 0.0004 })).toThrow(/presisi/);
+    expect(normalizeProgramMutation({ ...create, target: 0.001 })).toMatchObject({ target: 0.001, targetAwal: 0.001, targetVolume: 0.001 });
+  });
+  it("simpan catatan legacy target nol tidak mengubah baseline historis secara implisit", () => {
+    expect(normalizeProgramMutation({ catatan: "Tinjauan Admin" }, row({ target: 0, targetVolume: 0, realisasi: 0, realisasiVolume: 0 })))
+      .toEqual({ catatan: "Tinjauan Admin" });
+  });
   it("baseline positif tetap immutable sekalipun diberi alasan dan belum ada progres", () => {
     expect(() => normalizeProgramMutation({ targetAwal: 30, targetChangeReason: "Revisi" }, row({ realisasi: 0 }))).toThrow(/historis/);
   });
@@ -72,6 +89,22 @@ describe("program mufakat target, dimensi, nullable dan jadwal", () => {
     expect(normalizeProgramMutation({ satuan: "m3", panjang: 4, lebarJalan: 3, tinggi: 2, target: 24 }, row({
       target: 0, targetAwal: 0, realisasi: 0, panjang: null, lebarJalan: null, tinggi: null,
     }))).toMatchObject({ targetAwal: 24, target: 24, targetVolume: 24 });
+  });
+  it.each([
+    ["PATCH", parseUpdateProgramInput], ["PUT", parseUpsertProgramInput],
+  ] as const)("%s tidak dapat menetapkan target pertama berbeda dari dimensi meskipun ada alasan", (_method, parse) => {
+    const input = parse({ ...create, satuan: "m3", panjang: 4, lebarJalan: 3, tinggi: 2, target: 100, targetChangeReason: "Lingkup baru" });
+    expect(() => normalizeProgramMutation(input, row({ target: 0, targetVolume: 0, targetAwal: 0, realisasi: 0, realisasiVolume: 0 })))
+      .toThrow(/dimensi/);
+  });
+  it("alias targetVolume tidak dapat melewati kesesuaian dimensi saat penetapan pertama", () => {
+    expect(() => normalizeProgramMutation({ targetVolume: 100 }, row({ target: 0, targetVolume: 0, targetAwal: 0, realisasi: 0, realisasiVolume: 0 })))
+      .toThrow(/dimensi/);
+  });
+  it("draft nol masih dapat menyimpan dimensi yang belum lengkap tanpa membentuk baseline", () => {
+    expect(normalizeProgramMutation({ target: 0, panjang: 4 }, row({
+      target: 0, targetVolume: 0, targetAwal: 0, realisasi: 0, realisasiVolume: 0, panjang: null, lebarJalan: null, tinggi: null,
+    }))).toEqual({ target: 0, targetVolume: 0, panjang: 4 });
   });
   it("validasi kontrak memakai gabungan existing+PATCH bukan hanya field baru", () => {
     expect(() => normalizeProgramMutation({ pagu: 80 }, row())).toThrow(/kontrak/);

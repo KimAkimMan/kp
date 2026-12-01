@@ -15,6 +15,9 @@ export const surveyReviewRepository = {
     }
 
     return prisma.$transaction(async (tx) => {
+      // Match edit/conversion writers before the first snapshot read, so a wait
+      // cannot leave review validation or history based on an earlier status.
+      await tx.$queryRawUnsafe("SELECT id FROM FieldSurvey WHERE id = ? FOR UPDATE", surveyId);
       const survey = await tx.fieldSurvey.findFirst({
         where: { id: surveyId, deletedAt: null },
       });

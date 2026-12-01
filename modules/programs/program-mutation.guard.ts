@@ -61,6 +61,7 @@ export function normalizeProgramMutation<T extends CreateProgramInput | UpdatePr
     if (value == null || !Number.isFinite(value) || value < 0) validation("Target harus berupa angka nol atau lebih.");
     result.target = roundVolume(value);
     result.targetVolume = result.target;
+    if (value > 0 && result.target === 0) validation("Target positif minimal 0,001 sesuai presisi volume kegiatan.");
   }
   const target = Number(result.target ?? existing?.target ?? 0);
   const reason = (input as UpdateProgramInput).targetChangeReason?.trim();
@@ -69,6 +70,9 @@ export function normalizeProgramMutation<T extends CreateProgramInput | UpdatePr
   }
   const realisasi = Number(existing?.realisasi ?? existing?.realisasiVolume ?? 0);
   if (target < realisasi) throw new ApiError("TARGET_BELOW_REALISASI", "Target tidak boleh lebih kecil dari realisasi.", 400);
+  if (targetSupplied && target <= 0 && existing && (Number(existing.target) > 0 || Number(existing.targetAwal) > 0)) {
+    validation("Target yang telah ditetapkan harus tetap lebih besar dari nol.");
+  }
   if (existing && Number(existing.target) > 0 && !equalVolume(target, Number(existing.target)) && !reason) {
     throw new ApiError("TARGET_CHANGE_REASON_REQUIRED", "Alasan penyesuaian target wajib diisi.", 400);
   }
@@ -108,7 +112,7 @@ export function normalizeProgramMutation<T extends CreateProgramInput | UpdatePr
         const baseline = roundVolume(dims.map(roundVolume).reduce((a, b) => a * b, 1) / (unit === "ha" ? 10000 : 1));
         if (!Number.isFinite(baseline) || baseline <= 0) validation("Volume dimensi kegiatan tidak valid.");
         if (input.targetAwal !== undefined && !equalVolume(input.targetAwal, baseline)) validation("Target awal harus sesuai hasil perhitungan dimensi dan satuan.");
-        if (!existing && !equalVolume(target, baseline)) validation("Target awal kegiatan harus sesuai hasil perhitungan dimensi dan satuan.");
+        if ((!existing || Number(existing.targetAwal) <= 0) && !equalVolume(target, baseline)) validation("Target awal kegiatan harus sesuai hasil perhitungan dimensi dan satuan.");
         if (existing && Number(existing.targetAwal) > 0 && !equalVolume(baseline, Number(existing.targetAwal))) {
           validation("Dimensi tidak boleh menimpa baseline target awal yang telah tersimpan.");
         }

@@ -18,6 +18,9 @@ export async function assignProgramOwner(
   tx: Prisma.TransactionClient, program: Program, operatorId: number | null, actorId: number, notes?: string,
 ) {
   await requireActiveProgramActor(tx, actorId, ["ADMIN"]);
+  if (program.status === "SELESAI_DIKERJAKAN") {
+    throw new ApiError("PROGRAM_COMPLETED", "Kegiatan sudah selesai dan tidak dapat dialihkan penugasannya.", 409);
+  }
   const active = await inspectActiveAssignments(tx, program);
   if (operatorId === program.operatorPengelolaId) {
     throw new ApiError("OPERATOR_ALREADY_ASSIGNED", "Operator sudah menjadi pengelola kegiatan ini.", 409);

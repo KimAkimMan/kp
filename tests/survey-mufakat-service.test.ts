@@ -156,6 +156,42 @@ describe("K05 reserved conversion relation", () => {
 });
 
 describe("K06 one review state machine", () => {
+  it.each(["verify", "review"] as const)("%s mengunci survei sebelum pembacaan pertama dan keputusan", async (action) => {
+    db.findFirst.mockResolvedValue({ ...source, status: "SELESAI_SURVEY" });
+    if (action === "verify") await surveyService.verify("s1", 1);
+    else await surveyReviewRepository.review("s1", "PERLU_REVISI", "Perjelas lokasi", 1);
+    expect(db.lock).toHaveBeenCalledExactlyOnceWith("SELECT id FROM FieldSurvey WHERE id = ? FOR UPDATE", "s1");
+    expect(db.lock.mock.invocationCallOrder[0]).toBeLessThan(db.findFirst.mock.invocationCallOrder[0]);
+    expect(db.findFirst.mock.invocationCallOrder[0]).toBeLessThan(db.updateMany.mock.invocationCallOrder[0]);
+  });
+  it.each(["DRAFT", "PERLU_REVISI", "DIVERIFIKASI", "DIKONVERSI"])("review membaca status %s yang berubah saat menunggu lock", async (status) => {
+    db.findFirst.mockResolvedValue({ ...source, status: "SELESAI_SURVEY" });
+    db.lock.mockImplementation(async () => {
+      db.findFirst.mockResolvedValue({ ...source, status });
+      return [{ id: "s1" }];
+    });
+    await expect(surveyService.verify("s1", 1)).rejects.toMatchObject({ status: 409 });
+    for (const write of [db.updateMany, db.review, db.history]) expect(write).not.toHaveBeenCalled();
+  });
+  it("review menolak survei yang terhapus saat menunggu lock", async () => {
+    db.findFirst.mockResolvedValue({ ...source, status: "SELESAI_SURVEY" });
+    db.lock.mockImplementation(async () => {
+      db.findFirst.mockResolvedValue(null);
+      return [{ id: "s1" }];
+    });
+    await expect(surveyService.verify("s1", 1)).rejects.toMatchObject({ code: "SURVEY_NOT_FOUND", status: 404 });
+    for (const write of [db.updateMany, db.review, db.history]) expect(write).not.toHaveBeenCalled();
+  });
+  it("riwayat keputusan memakai status pengajuan terkini setelah lock", async () => {
+    db.findFirst.mockResolvedValue({ ...source, status: "SELESAI_SURVEY" });
+    db.lock.mockImplementation(async () => {
+      db.findFirst.mockResolvedValue({ ...source, status: "MENUNGGU_VERIFIKASI" });
+      return [{ id: "s1" }];
+    });
+    await surveyReviewRepository.review("s1", "PERLU_REVISI", "Perjelas lokasi", 1);
+    expect(db.updateMany).toHaveBeenCalledWith(expect.objectContaining({ where: { id: "s1", status: "MENUNGGU_VERIFIKASI", deletedAt: null } }));
+    expect(db.history).toHaveBeenCalledWith({ data: expect.objectContaining({ fromStatus: "MENUNGGU_VERIFIKASI", toStatus: "PERLU_REVISI" }) });
+  });
   it.each(["SELESAI_SURVEY", "MENUNGGU_VERIFIKASI"])("applies all decisions to %s with actor and history", async (status) => {
     for (const decision of ["DISETUJUI", "DITOLAK", "PERLU_REVISI"] as const) {
       db.findFirst.mockResolvedValue({ ...source, status });

@@ -8,6 +8,7 @@ import { useAdminSurveyForm, type UseAdminSurveyFormReturn } from "@/app/compone
 import type { FieldSurvey, Program } from "@/app/types";
 
 const db = vi.hoisted(() => ({
+  lock: vi.fn(),
   findFirst: vi.fn(),
   updateMany: vi.fn(),
   findUnique: vi.fn(),
@@ -17,6 +18,7 @@ const db = vi.hoisted(() => ({
 vi.mock("@/lib/prisma", () => ({
   prisma: {
     $transaction: async (run: (tx: unknown) => unknown) => run({
+      $queryRawUnsafe: db.lock,
       fieldSurvey: { findFirst: db.findFirst, updateMany: db.updateMany, findUnique: db.findUnique },
       surveyReview: { create: db.createReview },
       surveyStatusHistory: { create: db.createHistory },
