@@ -205,6 +205,7 @@ export const programService = {
         "nama", "namaKegiatan", "kategori", "lokasi", "kecamatan", "desaKelurahan",
         "detailLokasi", "satuan", "target", "targetAwal", "targetVolume",
         "penyedia", "direktur", "noKontrak", "jadwal",
+        "periode",
         "lebarJalan", "panjang", "tinggi", "kondisiJalan", "tanggalMulai", "tanggalSelesai",
         "catatan", "sumber", "update", "status",
         "pagu", "nilaiKontrak",

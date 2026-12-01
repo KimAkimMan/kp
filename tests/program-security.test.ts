@@ -181,4 +181,16 @@ describe("program security invariants", () => {
     });
     expect(mocks.updateProgram).not.toHaveBeenCalled();
   });
+
+  it("mengizinkan Operator menetapkan periode kegiatan saat melengkapi data", async () => {
+    mocks.findProgramById.mockResolvedValue(programFixture());
+    mocks.updateProgram.mockResolvedValue(programFixture({ periode: "Januari–Desember 2027" }));
+
+    await expect(programService.update(
+      1,
+      { periode: "Januari–Desember 2027" },
+      authenticatedUser(7, "Operator 7", "op7@example.com", "OPERATOR"),
+    )).resolves.toBeTruthy();
+    expect(mocks.updateProgram).toHaveBeenCalledWith(1, { periode: "Januari–Desember 2027" });
+  });
 });

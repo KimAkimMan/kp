@@ -100,7 +100,7 @@ export const surveyService = {
     if (survey.status === "DIKONVERSI") {
       throw new ApiError("SURVEY_LOCKED", "Survey yang telah dikonversi tidak dapat diverifikasi ulang.", 409);
     }
-    if (!["SELESAI_SURVEY", "MENUNGGU_VERIFIKASI", "PERLU_REVISI"].includes(survey.status)) {
+    if (!["SELESAI_SURVEY", "MENUNGGU_VERIFIKASI"].includes(survey.status)) {
       throw new ApiError("SURVEY_NOT_READY_FOR_REVIEW", "Survey belum siap untuk diverifikasi.", 409);
     }
     return prisma.$transaction(async (tx) => {
@@ -111,13 +111,13 @@ export const surveyService = {
       if (!locked || locked.length === 0) {
         throw new ApiError("SURVEY_NOT_FOUND", "Survey tidak ditemukan.", 404);
       }
-      if (!["SELESAI_SURVEY", "MENUNGGU_VERIFIKASI", "PERLU_REVISI"].includes(fromDbLabel(SURVEY_STATUS_FROM_DB, locked[0].status))) {
+      if (!["SELESAI_SURVEY", "MENUNGGU_VERIFIKASI"].includes(fromDbLabel(SURVEY_STATUS_FROM_DB, locked[0].status))) {
         throw new ApiError("SURVEY_NOT_READY_FOR_REVIEW", "Survey belum siap untuk diverifikasi.", 409);
       }
       const transition = await tx.fieldSurvey.updateMany({
         where: {
           id,
-          status: { in: ["SELESAI_SURVEY", "MENUNGGU_VERIFIKASI", "PERLU_REVISI"] },
+          status: { in: ["SELESAI_SURVEY", "MENUNGGU_VERIFIKASI"] },
           deletedAt: null,
         },
         data: {

@@ -8,6 +8,11 @@ export const surveyReviewRepository = {
     notes: unknown,
     reviewerId: number,
   ) {
+    const normalizedNotes = typeof notes === "string" ? notes.trim() : "";
+    if ((decision === "DITOLAK" || decision === "PERLU_REVISI") && !normalizedNotes) {
+      throw new ApiError("VALIDATION_ERROR", "Alasan penolakan atau revisi wajib diisi.", 400);
+    }
+
     return prisma.$transaction(async (tx) => {
       const survey = await tx.fieldSurvey.findFirst({
         where: { id: surveyId, deletedAt: null },
@@ -16,10 +21,8 @@ export const surveyReviewRepository = {
       if (["DIVERIFIKASI", "DIKONVERSI"].includes(survey.status)) {
         throw new ApiError("SURVEY_LOCKED", "Survey yang telah diverifikasi tidak dapat ditinjau ulang.", 409);
       }
-      // Persetujuan mengikuti kelayakan verifikasi survei yang sudah diajukan.
-      // Transisi revisi/penolakan dan PERLU_REVISI tetap memakai aturan semula.
-      const canApproveSubmitted = decision === "DISETUJUI" && survey.status === "SELESAI_SURVEY";
-      if (survey.status !== "MENUNGGU_VERIFIKASI" && !canApproveSubmitted) {
+      const canReviewSubmitted = ["SELESAI_SURVEY", "MENUNGGU_VERIFIKASI"].includes(survey.status);
+      if (!canReviewSubmitted) {
         throw new ApiError("SURVEY_NOT_READY_FOR_REVIEW", "Survey belum siap untuk keputusan review ini.", 409);
       }
 
@@ -45,7 +48,7 @@ export const surveyReviewRepository = {
           surveyId,
           reviewerId,
           decision,
-          notes: typeof notes === "string" ? notes : null,
+          notes: normalizedNotes || null,
         },
       });
       await tx.surveyStatusHistory.create({
@@ -54,7 +57,7 @@ export const surveyReviewRepository = {
           fromStatus: survey.status,
           toStatus: targetStatus,
           changedById: reviewerId,
-          reason: typeof notes === "string" ? notes : null,
+          reason: normalizedNotes || null,
         },
       });
       return tx.fieldSurvey.findUnique({

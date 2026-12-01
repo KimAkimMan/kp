@@ -74,6 +74,7 @@ export const ScheduleModal: React.FC<ScheduleModalProps> = ({
       : ""
   );
   const [noKontrak, setNoKontrak] = useState(program.noKontrak || "");
+  const [periode, setPeriode] = useState(program.periode || "");
 
   const [tanggalMulai, setTanggalMulai] = useState(
     formatForDateOnly(program.tanggalMulai) || "2026-01-01"
@@ -124,6 +125,10 @@ export const ScheduleModal: React.FC<ScheduleModalProps> = ({
       setError("Tanggal akhir pelaksanaan wajib diisi.");
       return;
     }
+    if (!periode.trim()) {
+      setError("Periode kegiatan wajib diisi.");
+      return;
+    }
     if (new Date(tanggalMulai) > new Date(tanggalSelesai)) {
       setError(
         "Tanggal awal pelaksanaan tidak boleh setelah tanggal akhir pelaksanaan."
@@ -167,6 +172,7 @@ export const ScheduleModal: React.FC<ScheduleModalProps> = ({
       nilaiKontrak: parseRupiah(nilaiKontrak),
       pagu: parseRupiah(pagu) ?? undefined,
       noKontrak: noKontrak.trim() || null,
+      periode: periode.trim(),
       tanggalMulai,
       tanggalSelesai,
       jadwal: jadwalLabel,
@@ -344,9 +350,19 @@ export const ScheduleModal: React.FC<ScheduleModalProps> = ({
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
-            <ReadonlyValue label="Periode" value={program.periode} />
+            <label className="block text-xs font-bold text-[#35536F] uppercase tracking-wider mb-1">
+              Periode Kegiatan *
+            </label>
+            <input
+              type="text"
+              value={periode}
+              onChange={(e) => setPeriode(e.target.value)}
+              className="w-full border border-[#CCD9E4] rounded-xl px-3 py-2 text-sm bg-white font-medium"
+              placeholder="Contoh: Januari–Desember 2027"
+              required
+            />
             <span className="text-[10px] text-[#65778B] mt-0.5 block">
-              Mengikuti master kegiatan; tidak diubah melalui pengisian jadwal.
+              Diisi Operator saat melengkapi data kegiatan.
             </span>
           </div>
           <div>

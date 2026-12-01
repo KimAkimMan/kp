@@ -77,10 +77,24 @@ describe("submitted survey approval", () => {
     expect(db.createHistory).not.toHaveBeenCalled();
   });
 
-  it.each(["DITOLAK", "PERLU_REVISI"] as const)("does not invent a %s transition for SELESAI_SURVEY", async (decision) => {
+  it.each(["DITOLAK", "PERLU_REVISI"] as const)("allows Admin to %s a submitted survey with a reason", async (decision) => {
     db.findFirst.mockResolvedValue({ id: "s1", status: "SELESAI_SURVEY" });
-    await expect(surveyReviewRepository.review("s1", decision, null, 1))
-      .rejects.toMatchObject({ code: "SURVEY_NOT_READY_FOR_REVIEW" });
+    db.findUnique.mockResolvedValue({ id: "s1", status: decision === "DITOLAK" ? "DRAFT" : "PERLU_REVISI" });
+    await expect(surveyReviewRepository.review("s1", decision, "Data lokasi perlu diperjelas", 1))
+      .resolves.toEqual({ id: "s1", status: decision === "DITOLAK" ? "DRAFT" : "PERLU_REVISI" });
+    expect(db.updateMany).toHaveBeenCalledWith({
+      where: { id: "s1", status: "SELESAI_SURVEY", deletedAt: null },
+      data: {
+        status: decision === "DITOLAK" ? "DRAFT" : "PERLU_REVISI",
+        ...(decision === "DITOLAK" ? { verifiedById: null, verifiedAt: null } : {}),
+      },
+    });
+  });
+
+  it.each(["DITOLAK", "PERLU_REVISI"] as const)("requires a reason for %s", async (decision) => {
+    db.findFirst.mockResolvedValue({ id: "s1", status: "SELESAI_SURVEY" });
+    await expect(surveyReviewRepository.review("s1", decision, "   ", 1))
+      .rejects.toMatchObject({ code: "VALIDATION_ERROR" });
     expect(db.updateMany).not.toHaveBeenCalled();
   });
 

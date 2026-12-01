@@ -27,11 +27,11 @@ Tidak semua perilaku yang disebut dalam evaluasi sebelumnya merupakan perubahan 
 | Kode keputusan | Topik | Pertanyaan utama | Rekomendasi |
 | --- | --- | --- | --- |
 | K01 | Kepemilikan kegiatan | Satu kegiatan dikelola satu operator atau beberapa operator aktif? | Satu owner aktif; alih tugas eksplisit oleh Admin. |
-| K02 | Periode kegiatan | Siapa menetapkan dan mengubah periode? Dari mana periode konversi berasal? | Admin memilih periode master; operator hanya membaca. |
+| K02 | Periode kegiatan | Siapa menetapkan dan mengubah periode? Dari mana periode konversi berasal? | Admin memilih periode master; operator hanya membaca. --> periode di tentukan oleh operator saat melengkapi data kegiatan |
 | K03 | Kategori/lokasi konversi | Harus mengikuti survei terverifikasi atau boleh dioverride? | Ikuti survei; koreksi sumber melalui alur tercatat. |
 | K04 | Operator hasil konversi | Wajib dipilih, otomatis surveyor, atau boleh belum ditugaskan? | Admin mengonfirmasi operator aktif atau memilih belum ditugaskan secara eksplisit. |
 | K05 | Survei terkait kegiatan | Asosiasi kegiatan sama dengan hasil konversi atau berbeda? | Pisahkan maknanya; jangan gunakan satu field untuk dua arti. |
-| K06 | Review/verifikasi survei | Apakah Admin dapat menyetujui, menolak, dan meminta revisi? | Satu alur keputusan dengan guard UI/API yang sama. |
+| K06 | Review/verifikasi survei | Apakah Admin dapat menyetujui, menolak, dan meminta revisi? | Satu alur keputusan dengan guard UI/API yang sama. --> admin bisa merevisi bahkan menolak hasil survey dengan alasan yang jelas |
 | K07 | Penghapusan kegiatan hasil konversi | Apakah survei boleh dikonversi kembali? | Riwayat konversi tetap; pemulihan/penggantian merupakan aksi terpisah. |
 | O01 | Login dan deployment | Bagaimana membatasi serangan tanpa mengganggu pengguna satu kantor? | Limiter agregat IP dengan ambang operasional terukur dan proxy tepercaya. |
 

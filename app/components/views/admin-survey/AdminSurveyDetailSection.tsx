@@ -75,11 +75,15 @@ export function AdminSurveyDetailSection({
   const surveyId = detailSurvey?.id;
 
   React.useEffect(() => {
-    setPhotoLinks([]);
     if (!surveyId) return;
     let cancelled = false;
-    setPhotosLoading(true);
     void (async () => {
+      // Tunggu satu tick sebelum mengubah state agar efek hanya mengorkestrasi
+      // pemuatan eksternal, bukan memicu render berantai secara sinkron.
+      await Promise.resolve();
+      if (cancelled) return;
+      setPhotoLinks([]);
+      setPhotosLoading(true);
       try {
         const response = await surveyApi.photos(String(surveyId));
         const photos = (response.data || []) as Array<{ id: string; originalName: string | null }>;
@@ -111,6 +115,15 @@ export function AdminSurveyDetailSection({
   }, [surveyId]);
 
   if (!detailSurvey) return null;
+
+  const askForReviewReason = (
+    action: (survey: FieldSurvey, reason: string) => void,
+    prompt: string,
+  ) => {
+    const reason = window.prompt(prompt);
+    if (reason === null) return;
+    action(detailSurvey, reason);
+  };
 
   return (
     <div className="space-y-6">
@@ -196,17 +209,35 @@ export function AdminSurveyDetailSection({
                 Buat Kegiatan Baru
               </button>
             ) : canVerify ? (
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  void onVerifySurvey(detailSurvey);
-                }}
-                className="px-4 py-2 rounded-xl text-xs font-bold bg-[#258050] text-white hover:bg-[#1D6840] shadow-xs flex items-center gap-1.5 shrink-0"
-              >
-                <FileCheck2 className="w-4 h-4" />
-                Verifikasi Survey
-              </button>
+              <div className="flex flex-wrap justify-end gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    void onVerifySurvey(detailSurvey);
+                  }}
+                  className="px-4 py-2 rounded-xl text-xs font-bold bg-[#258050] text-white hover:bg-[#1D6840] shadow-xs flex items-center gap-1.5"
+                >
+                  <FileCheck2 className="w-4 h-4" />
+                  Setujui & Verifikasi
+                </button>
+                <button
+                  type="button"
+                  onClick={() => askForReviewReason(onRequestRevision, "Masukkan alasan revisi hasil survey:")}
+                  className="px-4 py-2 rounded-xl text-xs font-bold bg-[#FFF3E8] text-[#BD6C1E] border border-[#FCDDC0] hover:bg-[#FFE8D2] flex items-center gap-1.5"
+                >
+                  <RotateCcw className="w-4 h-4" />
+                  Minta Revisi
+                </button>
+                <button
+                  type="button"
+                  onClick={() => askForReviewReason(onRejectSurvey, "Masukkan alasan penolakan hasil survey:")}
+                  className="px-4 py-2 rounded-xl text-xs font-bold bg-[#FDEEED] text-[#BD493B] border border-[#F8C8C4] hover:bg-[#FBE0DE] flex items-center gap-1.5"
+                >
+                  <X className="w-4 h-4" />
+                  Tolak Survey
+                </button>
+              </div>
             ) : (
               <div className="px-4 py-2 rounded-xl text-xs font-bold text-[#65778B] bg-[#F1F5F9] flex items-center gap-1.5 shrink-0">
                 <AlertTriangle className="w-4 h-4" />

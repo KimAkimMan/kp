@@ -101,12 +101,12 @@ describe("form roundtrip follow-up", () => {
     expect(onSave).not.toHaveBeenCalled();
   });
 
-  it("shows the original period read-only rather than offering an ignored edit", () => {
+  it("lets the operator submit the editable activity period", () => {
     const onSave = vi.fn();
     const tree = scheduleTree({ program, onClose: vi.fn(), onSave });
-    expect(elements(tree).some((element) => element.props.label === "Periode" && element.props.value === program.periode)).toBe(true);
+    expect(elements(tree).some((element) => element.type === "input" && element.props.value === program.periode && element.props.readOnly !== true)).toBe(true);
     submit(tree);
-    expect(onSave.mock.calls[0][0]).not.toHaveProperty("periode");
+    expect(onSave.mock.calls[0][0]).toHaveProperty("periode", program.periode);
   });
 
   it("shows survey-owned conversion category and location read-only and submits their source values", () => {
