@@ -122,6 +122,20 @@ export type ApiSurvey = Record<string, unknown> & {
     | "PERLU_REVISI"
     | "DIVERIFIKASI"
     | "DIKONVERSI";
+  programLinks?: Array<{ programId: number; relationType: string }>;
+};
+
+export type SurveyReview = {
+  id: string;
+  decision: "DITOLAK" | "PERLU_REVISI" | "DISETUJUI";
+  notes: string | null;
+  reviewedAt: string;
+  reviewer?: { id: number; nama: string; role: string };
+};
+
+export type SurveyReviewsResponse = {
+  reviews: SurveyReview[];
+  history: unknown[];
 };
 
 export type CreateAdviceInput = {

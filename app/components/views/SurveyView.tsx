@@ -13,7 +13,7 @@ interface SurveyViewProps {
   currentUser: User;
   programs: Program[];
   surveys: FieldSurvey[];
-  onSaveSurvey: (survey: FieldSurvey, photoFile?: File) => void;
+  onSaveSurvey: (survey: FieldSurvey, photoFile?: File) => Promise<void>;
   onDeleteSurvey: (id: string) => void;
   onNavigateToProgram?: (programId: number) => void;
 }
@@ -29,7 +29,7 @@ export const SurveyView: React.FC<SurveyViewProps> = ({
   const isAdmin = currentUser.role === "Admin";
 
   // Tab State: "form" | "list"
-  const [activeTab, setActiveTab] = useState<"form" | "list">("form");
+
   const [viewingSurvey, setViewingSurvey] = useState<FieldSurvey | null>(null);
 
   // Filter & Search State (for list tab)
@@ -39,6 +39,7 @@ export const SurveyView: React.FC<SurveyViewProps> = ({
 
   // Form state & handlers (extracted to hook)
   const form = useSurveyForm({ currentUser, programs, surveys });
+  const { activeTab, setActiveTab } = form;
 
   // Summary Metrics
   const totalSurveys = surveys.length;
@@ -157,6 +158,7 @@ export const SurveyView: React.FC<SurveyViewProps> = ({
       {/* Main Content Area */}
       {activeTab === "form" ? (
         <SurveyFormSection
+          form={form}
           activeTab={activeTab}
           currentUser={currentUser}
           programs={programs}

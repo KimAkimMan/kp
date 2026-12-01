@@ -103,7 +103,7 @@ export function normalizeProgramMutation<T extends CreateProgramInput | UpdatePr
     if (dimensionFields.length) {
       const dims = dimensionFields.map((key) => Number(input[key] !== undefined ? input[key] : existing?.[key] ?? 0));
       const complete = dims.every((value) => Number.isFinite(value) && value > 0);
-      if (!complete && (target > 0 || Number(existing?.targetAwal ?? 0) > 0)) validation("Lengkapi dimensi positif sesuai satuan kegiatan sebelum menetapkan target.");
+      if (!complete && (target > 0 || Number(input.targetAwal ?? existing?.targetAwal ?? 0) > 0)) validation("Lengkapi dimensi positif sesuai satuan kegiatan sebelum menetapkan target.");
       if (complete) {
         const baseline = roundVolume(dims.map(roundVolume).reduce((a, b) => a * b, 1) / (unit === "ha" ? 10000 : 1));
         if (!Number.isFinite(baseline) || baseline <= 0) validation("Volume dimensi kegiatan tidak valid.");

@@ -81,7 +81,7 @@ export function mapApiProgramToProgram(p: Record<string, unknown>): Program {
     operatorPengelola: p.operatorPengelola ? String(p.operatorPengelola) : "Belum Ditugaskan",
     operatorPengelolaId: p.operatorPengelolaId ? Number(p.operatorPengelolaId) : null,
     penanggungJawabDinas: p.penanggungJawabDinas ? String(p.penanggungJawabDinas) : null,
-    periode: p.periode ? String(p.periode) : "2026",
+    periode: p.periode != null ? String(p.periode) : "",
     satuan: p.satuan ? String(p.satuan) : "Unit",
     targetAwal: Number(p.targetAwal ?? p.target ?? 0),
     target: Number(p.target ?? 0),
@@ -117,6 +117,14 @@ export function mapApiProgramToProgram(p: Record<string, unknown>): Program {
 }
 
 export function mapApiSurveyToSurvey(s: Record<string, unknown>): FieldSurvey {
+  const programLinks = Array.isArray(s.programLinks) ? s.programLinks : [];
+  const associatedProgram = programLinks.find((link) => {
+    if (!link || typeof link !== "object") return false;
+    return (link as { relationType?: unknown }).relationType !== "CONVERTED_TO_PROGRAM";
+  });
+  const associatedProgramId = associatedProgram && typeof associatedProgram === "object"
+    ? Number((associatedProgram as { programId?: unknown }).programId)
+    : undefined;
   const kondisiKey = String(s.kondisi || "").toUpperCase();
   const kondisi: FieldSurvey["kondisi"] =
     kondisiKey === "BAIK" || s.kondisi === "Baik"
@@ -150,11 +158,8 @@ export function mapApiSurveyToSurvey(s: Record<string, unknown>): FieldSurvey {
   let formattedDate = "";
   if (s.tanggal) {
     try {
-      formattedDate = new Date(String(s.tanggal)).toLocaleDateString("id-ID", {
-        day: "2-digit",
-        month: "long",
-        year: "numeric",
-      });
+      // Canonical date is also used to reopen the operator's <input type="date">.
+      formattedDate = new Date(String(s.tanggal)).toISOString().slice(0, 10);
     } catch {
       formattedDate = String(s.tanggal);
     }
@@ -168,6 +173,7 @@ export function mapApiSurveyToSurvey(s: Record<string, unknown>): FieldSurvey {
     surveyorId: s.surveyorId ? Number(s.surveyorId) : undefined,
     workflowStatus: statusKey,
     programId: s.programId ? Number(s.programId) : null,
+    associatedProgramId: Number.isSafeInteger(associatedProgramId) ? associatedProgramId : null,
     namaKegiatan: String(s.namaKegiatan || ""),
     kategori: String(s.kategori || ""),
     kecamatan: String(s.kecamatan || ""),

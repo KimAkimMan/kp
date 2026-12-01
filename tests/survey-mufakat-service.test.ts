@@ -19,6 +19,8 @@ import { parseSurveyInput } from "@/modules/surveys/survey.schema";
 import { parseConvertSurveyInput } from "@/modules/surveys/survey.convert.schema";
 import type { SurveyInput } from "@/modules/surveys/survey.types";
 import type { AuthenticatedUser } from "@/modules/auth/auth.types";
+import type { Program } from "@/generated/prisma/client";
+import { normalizeProgramMutation } from "@/modules/programs/program-mutation.guard";
 
 const source = {
   id: "s1", kodeSurvey: "SRV-1", tanggal: "2027-01-02", surveyor: "Petugas", surveyorId: 7,
@@ -40,6 +42,24 @@ beforeEach(() => {
 });
 
 describe("K03/K04/K07 conversion", () => {
+  it.each([
+    { satuan: "m2", target: 12 },
+    { satuan: "m3", target: 30 },
+  ])("rejects conversion inconsistent with locked survey unit/baseline %j before writes", async (input) => {
+    await expect(surveyService.convertToProgram("s1", { ...conversion, ...input }, 1)).rejects.toMatchObject({ code: "VALIDATION_ERROR" });
+    for (const write of [db.program, db.update, db.history, db.link, db.assignment]) expect(write).not.toHaveBeenCalled();
+  });
+  it.each(["panjang", "lebar", "tinggi", "satuan"])("rejects incomplete source %s before creating an immutable baseline", async (field) => {
+    db.findFirst.mockResolvedValue({ ...source, [field]: null });
+    await expect(surveyService.convertToProgram("s1", conversion, 1)).rejects.toMatchObject({ code: "VALIDATION_ERROR" });
+    for (const write of [db.program, db.update, db.history, db.link, db.assignment]) expect(write).not.toHaveBeenCalled();
+  });
+  it("accepts equivalent unit spelling and permits a subsequent ScheduleModal-shaped save", async () => {
+    const result = await surveyService.convertToProgram("s1", { ...conversion, satuan: "m³" }, 1);
+    expect(result).toMatchObject({ satuan: "m3", targetAwal: 24, target: 24, targetVolume: 24 });
+    expect(normalizeProgramMutation({ satuan: source.satuan, panjang: source.panjang, lebarJalan: source.lebar, tinggi: source.tinggi, target: 24, targetVolume: 24, periode: "2029" }, result as Program))
+      .toMatchObject({ target: 24, targetVolume: 24, periode: "2029" });
+  });
   it("preserves explicit null as unassigned even when the surveyor exists", async () => {
     const parsed = parseConvertSurveyInput({ ...conversion, operatorPengelolaId: null });
     expect(parsed.operatorPengelolaId).toBeNull();

@@ -40,6 +40,16 @@ function setup(row: typeof existing | null = existing) {
 beforeEach(() => { vi.clearAllMocks(); });
 
 describe("A12 upsert invariants", () => {
+  it.each(["POST", "PUT"])("%s rejects a positive baseline with missing dimensions before persistence", async (method) => {
+    const tx = setup(null);
+    const input = parseUpsertProgramInput({ ...body, target: 0, targetAwal: 24, satuan: "m3" });
+    const result = method === "POST"
+      ? programRepository.create({ ...input, createdById: 1 })
+      : programRepository.upsertByKode(input, 1);
+    await expect(result).rejects.toMatchObject({ code: "VALIDATION_ERROR", status: 400 });
+    expect(tx.program.create).not.toHaveBeenCalled();
+    expect(tx.programAssignment.create).not.toHaveBeenCalled();
+  });
   it("menolak target PUT di bawah realisasi sebelum update", async () => {
     const tx = setup();
     await expect(programRepository.upsertByKode(parseUpsertProgramInput({ ...body, target: 7 }), 1))

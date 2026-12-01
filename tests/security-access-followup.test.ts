@@ -145,7 +145,7 @@ describe("A14 assignment delete sync follows release", () => {
 });
 
 describe("A26 convert validates chosen and fallback operator", () => {
-  const survey = { id: "survey", status: "DIVERIFIKASI", programId: null, surveyorId: 7, estimasiBiaya: 100 };
+  const survey = { id: "survey", status: "DIVERIFIKASI", programId: null, surveyorId: 7, estimasiBiaya: 100, satuan: "Unit" };
   const input = { kode: "K-1", periode: "2026", satuan: "Unit", target: 1 };
   function convertTx(operator: { nama: string } | null = { nama: "Operator Sah" }, surveyorId: number | null = 7) {
     const tx = {

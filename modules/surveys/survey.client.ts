@@ -1,5 +1,5 @@
-import { apiClient, type ApiResponse, type PaginatedResponse } from "@/lib/api/client";
-import type { ApiSurvey, ConvertSurveyInput, SurveyFilters, SurveyInput } from "@/lib/api/types";
+import { apiClient, type ApiResponse, type PaginatedResponse, type RequestOptions } from "@/lib/api/client";
+import type { ApiSurvey, ConvertSurveyInput, SurveyFilters, SurveyInput, SurveyReviewsResponse } from "@/lib/api/types";
 
 /**
  * Klien API untuk domain survey lapangan.
@@ -37,8 +37,10 @@ export const surveyApi = {
    * @returns Promise berisi `data.survey` yang dibuat
    * @throws {ApiClientError} 400 jika input tidak valid, 403 jika tidak berhak
    */
-  create(input: SurveyInput) {
-    return apiClient.post<ApiResponse<ApiSurvey>>("/surveys", input);
+  create(input: SurveyInput, options?: RequestOptions) {
+    // Kunci idempotensi dikirim oleh pemanggil agar respons yang hilang karena
+    // gangguan jaringan dapat direplay oleh server tanpa membuat survey duplikat.
+    return apiClient.post<ApiResponse<ApiSurvey>>("/surveys", input, options);
   },
 
   /**
@@ -166,7 +168,7 @@ export const surveyApi = {
    * @param id - ID survey
    * @returns Promise berisi array review
    */
-  reviews(id: string) { return apiClient.get<ApiResponse<unknown[]>>(`/surveys/${encodeURIComponent(id)}/reviews`); },
+  reviews(id: string) { return apiClient.get<ApiResponse<SurveyReviewsResponse>>(`/surveys/${encodeURIComponent(id)}/reviews`); },
 
   /**
    * Berikan keputusan review (tolak/revisi/setuju) pada survey.

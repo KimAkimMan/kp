@@ -8,6 +8,7 @@ import { publicUserSelect } from "../auth/auth.repository";
 import { fromDbLabel, SURVEY_CONDITION_LABEL, SURVEY_STATUS_FROM_DB } from "@/lib/db-status";
 import { surveyReviewRepository } from "./survey-review.repository";
 import { isConvertedSurvey } from "./survey-workflow";
+import { canonicalUnit, normalizeProgramMutation } from "../programs/program-mutation.guard";
 
 function generateKodeSurvey(): string {
   const now = new Date();
@@ -150,6 +151,24 @@ export const surveyService = {
       if (fromDbLabel(SURVEY_STATUS_FROM_DB, locked[0].status) !== "DIVERIFIKASI" || survey.status !== "DIVERIFIKASI") {
         throw new ApiError("SURVEY_NOT_VERIFIED", "Survey harus diverifikasi sebelum dikonversi.", 409);
       }
+      if (!survey.satuan?.trim() || canonicalUnit(input.satuan) !== canonicalUnit(survey.satuan)) {
+        throw new ApiError("VALIDATION_ERROR", "Satuan kegiatan harus mengikuti survey terverifikasi.", 400);
+      }
+      // Conversion is another creation path: apply the same baseline/dimension
+      // invariant before persisting an immutable baseline from the locked source.
+      const targetData = normalizeProgramMutation({
+        kode: input.kode,
+        nama: input.nama ?? survey.namaKegiatan,
+        kategori: survey.kategori,
+        lokasi: [survey.detailLokasi, survey.desaKelurahan, survey.kecamatan].filter(Boolean).join(", "),
+        periode: input.periode?.trim() ?? "",
+        satuan: survey.satuan,
+        target: input.target,
+        targetAwal: input.target,
+        panjang: survey.panjang == null ? null : Number(survey.panjang),
+        lebarJalan: survey.lebar == null ? null : Number(survey.lebar),
+        tinggi: survey.tinggi == null ? null : Number(survey.tinggi),
+      });
       // Legacy API omission keeps the surveyor default. Explicit null is unassigned.
       // The Admin UI always sends a confirmed ID or null, never omission.
       const targetOperatorId = input.operatorPengelolaId === undefined ? survey.surveyorId : input.operatorPengelolaId;
@@ -181,10 +200,10 @@ export const surveyService = {
           operatorPengelola: targetOperatorName,
           operatorPengelolaId: targetOperatorId,
           periode: input.periode?.trim() ?? "",
-          satuan: input.satuan,
-          targetAwal: input.target,
-          target: input.target,
-          targetVolume: input.target,
+          satuan: targetData.satuan,
+          targetAwal: targetData.targetAwal,
+          target: targetData.target,
+          targetVolume: targetData.target,
           realisasi: 0,
           realisasiVolume: 0,
           status: "BELUM_DIKERJAKAN",
@@ -194,9 +213,9 @@ export const surveyService = {
           pagu: paguValue,
           penggunaan: 0,
           penggunaanBiaya: 0,
-          panjang: survey.panjang,
-          lebarJalan: survey.lebar,
-          tinggi: survey.tinggi,
+          panjang: targetData.panjang,
+          lebarJalan: targetData.lebarJalan,
+          tinggi: targetData.tinggi,
           kondisiJalan: fromDbLabel(SURVEY_CONDITION_LABEL, survey.kondisi),
         },
       });

@@ -74,14 +74,30 @@ Status `Kode + regresi lokal` tidak berarti uji transaksi database nyata atau br
 | A31 | Kode + regresi lokal | Validasi gabungan existing+PATCH untuk tanggal/kontrak/pagu; kode baru UUID, periode tidak hardcode, default tanggal berdasar periode; tests program-mufakat-invariants/frontend-mufakat. |
 | A32 | Kode + regresi lokal + build | `unstable_rethrow` tetap mendahului pemetaan error aplikasi; tes next-controlflow-followup dan build lokal berhasil tanpa log kontrol prerender lama. |
 
+## Audit lanjutan: tujuh temuan independen
+
+Audit silang setelah checkpoint di atas menemukan tujuh regresi/integritas yang belum tertutup oleh checkpoint 423 tes. Seluruhnya sudah diperbaiki pada working tree ini dan memiliki regresi lokal:
+
+| Temuan | Status setelah perbaikan | Bukti utama |
+| --- | --- | --- |
+| Operator tidak dapat membuka survei yang diminta revisi pada form yang sama | Selesai secara lokal | `SurveyView` memakai satu `useSurveyForm` dan satu state tab; `SurveyFormSection` menerima instance tersebut. Tes `operator-survey-ui` memeriksa ID, kode, dimensi, dan perpindahan tab. |
+| Asosiasi kegiatan mengirim `programId` terlarang dan error simpan ditelan | Selesai secara lokal | Asosiasi biasa memakai `SurveyProgramLink` bertipe `RELATED`; kegagalan create/link/upload dilempar kembali tanpa reset state. `savedSurveyIds` membuat retry melanjutkan row yang sudah dibuat. Tes `frontend-mufakat` memeriksa payload dan retry. |
+| Periode kosong kembali menjadi 2026 setelah reload | Selesai secara lokal | Mapper mengubah periode null/tidak dikirim menjadi string kosong, bukan fallback kalender. Tes `api-mappers` mencakup undefined, null, kosong, dan periode non-2026. |
+| Konversi melewati invariant satuan/baseline/dimensi | Selesai secara lokal | Konversi memvalidasi satuan terhadap survey terkunci dan memakai `normalizeProgramMutation` sebelum create. Tes `survey-mufakat-service` dan `program-mufakat-invariants` mencakup mismatch serta dimensi tidak lengkap. |
+| Baseline positif tanpa dimensi dapat ditanam lewat create | Selesai secara lokal | Normalizer meminta seluruh dimensi positif ketika `targetAwal` positif, termasuk saat target berjalan nol. Tes regresi create/upsert mencakup jalur bypass ini. |
+| Otorisasi asosiasi rentan TOCTOU saat owner berubah | Selesai secara lokal | Create mengunci FieldSurvey lalu Program sebelum membaca ownership, lalu memeriksa owner setelah lock. Delete membaca ulang relasi setelah lock survey. Tes `survey-mufakat-links` mencakup owner lama, owner program, resource hilang, urutan lock, dan relasi konversi. |
+| Alasan revisi/penolakan tidak sampai ke operator | Selesai secara lokal | Operator memuat review melalui endpoint parent-authorized dan menampilkan catatan pada detail serta form edit. Client membaca bentuk respons aktual `{ reviews, history }`; tes UI memakai bentuk HTTP tersebut. |
+
+Asosiasi biasa juga dikembalikan pada DTO survey melalui `programLinks` agar pilihan tetap terlihat ketika survei dibuka kembali setelah reload. Relasi `CONVERTED_TO_PROGRAM` tidak diperlakukan sebagai asosiasi biasa.
+
 ## Bukti verifikasi lokal
 
 Checkpoint sebelum audit silang terakhir:
 
 - `npm run openapi:generate`: berhasil; schema dan generated client sinkron untuk metadata revisi/assignment, konversi dan status survei.
 - `npx tsc --noEmit -p .`: exit 0.
-- `npm run test`: 35 file, 423 tes lulus.
-- `npm run lint`: exit 0; 0 error, 137 warning. Warning lama tidak dibersihkan sebagai refactor di luar scope.
+- `npm run test`: 37 file, 454 tes lulus.
+- `npm run lint`: exit 0; 0 error, 122 warning. Warning lama tidak dibersihkan sebagai refactor di luar scope.
 - `npm run build`: exit 0; Next 16.4.6 berhasil compile, TypeScript, prerender 27/27, tanpa log `HANGING_PROMISE_REJECTION`/`NEXT_PRERENDER_INTERRUPTED` yang dilaporkan baseline lama.
 - `git diff --check`: exit 0.
 - Smoke HTTP terhadap server produksi lokal: `/` dan `/api/openapi` 200; history kegiatan, review survei dan status-history tanpa sesi semuanya 401, bukan kebocoran child data.

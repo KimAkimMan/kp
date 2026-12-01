@@ -19,7 +19,9 @@ export const surveyProgramLinkService = {
         throw new ApiError("FORBIDDEN", "Anda tidak dapat melihat link survey ini.", 403);
       }
     }
-    return surveyProgramLinkRepositoryWithSurvey.list(surveyId);
+    // Kunci survey dan periksa ulang pemilikan dalam transaksi repository agar
+    // daftar link tidak bocorkan kepada owner lama saat pemilik berubah.
+    return surveyProgramLinkRepositoryWithSurvey.list(surveyId, user);
   },
 
   async create(
@@ -54,7 +56,7 @@ export const surveyProgramLinkService = {
     return surveyProgramLinkRepositoryWithSurvey.create(surveyId, {
       ...input,
       linkedById: user.id,
-    });
+    }, user);
   },
 
   async delete(linkId: string, user: AuthenticatedUser) {

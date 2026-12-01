@@ -143,6 +143,8 @@ export interface FieldSurvey {
   surveyor: string;
   surveyorId?: number | string;
   programId?: number | null;
+  /** Pilihan asosiasi biasa dari form, bukan bukti konversi formal. */
+  associatedProgramId?: number | null;
   namaKegiatan: string;
   kategori: string;
   kecamatan: string;

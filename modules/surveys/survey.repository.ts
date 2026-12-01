@@ -33,7 +33,11 @@ export const surveyRepository = {
     const [items, total] = await Promise.all([
       prisma.fieldSurvey.findMany({
         where,
-        include: { program: true, surveyorUser: { select: publicUserSelect } },
+        include: {
+          program: true,
+          surveyorUser: { select: publicUserSelect },
+          programLinks: { select: { programId: true, relationType: true } },
+        },
         orderBy: { createdAt: "desc" },
         ...(filters.pagination === undefined
           ? {}
@@ -47,7 +51,11 @@ export const surveyRepository = {
   findById(id: string) {
     return prisma.fieldSurvey.findFirst({
       where: { id, deletedAt: null },
-      include: { program: true, surveyorUser: { select: publicUserSelect } },
+      include: {
+          program: true,
+          surveyorUser: { select: publicUserSelect },
+          programLinks: { select: { programId: true, relationType: true } },
+        },
     });
   },
 
@@ -82,7 +90,11 @@ export const surveyRepository = {
         fotoUrl: input.fotoUrl ?? null,
         status: input.status,
       },
-      include: { program: true, surveyorUser: { select: publicUserSelect } },
+      include: {
+          program: true,
+          surveyorUser: { select: publicUserSelect },
+          programLinks: { select: { programId: true, relationType: true } },
+        },
     });
   },
 
@@ -96,7 +108,11 @@ export const surveyRepository = {
           Object.entries(input).filter(([key]) => !["id", "kodeSurvey", "tanggal"].includes(key)),
         ),
       },
-      include: { program: true, surveyorUser: { select: publicUserSelect } },
+      include: {
+          program: true,
+          surveyorUser: { select: publicUserSelect },
+          programLinks: { select: { programId: true, relationType: true } },
+        },
     });
   },
 

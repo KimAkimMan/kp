@@ -7,7 +7,7 @@ import { getSurveyWorkflow } from "@/app/utils/survey-workflow";
 import { mapApiSurveyToSurvey } from "@/app/utils/api-mappers";
 import { useAdminSurveyForm, type UseAdminSurveyFormReturn } from "@/app/components/views/admin-survey/useAdminSurveyForm";
 
-type ElementProps = { children?: ReactNode; onSubmit?: (e: React.FormEvent) => void; value?: unknown; readOnly?: boolean };
+type ElementProps = { children?: ReactNode; onSubmit?: (e: React.FormEvent) => void; value?: unknown; readOnly?: boolean; disabled?: boolean; type?: string; label?: string };
 function elements(node: ReactNode): ReactElement<ElementProps>[] {
   if (Array.isArray(node)) return node.flatMap(elements);
   if (!React.isValidElement<ElementProps>(node)) return [];
@@ -45,6 +45,8 @@ describe("K03/K04 conversion UI", () => {
       expect(elements(tree).some((element) => element.props.value === value && element.props.readOnly)).toBe(true);
     }
     expect(elements(tree).some((element) => element.type === "option" && element.props.value === "unassigned")).toBe(true);
+    expect(elements(tree).some((element) => element.props.label === "Target Volume & Satuan" && element.props.readOnly)).toBe(true);
+    expect(elements(tree).some((element) => element.props.value === "m3" && element.props.disabled)).toBe(true);
     submit(tree);
     expect(props.onConfirm).toHaveBeenCalledWith(expect.objectContaining({ kategori: survey.kategori,
       kecamatan: survey.kecamatan, desaKelurahan: survey.desaKelurahan, detailLokasi: survey.detailLokasi,

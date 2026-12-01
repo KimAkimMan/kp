@@ -205,11 +205,13 @@ export function AdminSurveyConversionModal({
                   e.target.value === "" ? "" : Number(e.target.value)
                 )}
               className="font-mono w-1/2"
+             readOnly
             />
             <Select
               value={convertedSatuan}
               onChange={(e) => setConvertedSatuan(e.target.value)}
               className="w-1/2"
+             disabled
             >
               <option value="m'">m&#39;</option>
               <option value="m2">m2</option>

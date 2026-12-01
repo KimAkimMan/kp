@@ -88,6 +88,15 @@ describe("API boundary mappers", () => {
     expect(program.pagu).toBe(100000000);
   });
 
+  it.each([undefined, null, ""])("keeps an unset period empty after reload (%s)", (periode) => {
+    expect(mapApiProgramToProgram({ id: 1, periode }).periode).toBe("");
+  });
+
+  it("preserves the operator-selected period after reload", () => {
+    expect(mapApiProgramToProgram({ id: 1, periode: "Januari–Desember 2028" }).periode)
+      .toBe("Januari–Desember 2028");
+  });
+
   it("maps API survey DTO to display FieldSurvey model", () => {
     const survey = mapApiSurveyToSurvey({
       id: "srv-1",
@@ -96,12 +105,14 @@ describe("API boundary mappers", () => {
       tingkatUrgensi: "TINGGI_MENDESAK",
       status: "DIVERIFIKASI",
       estimasiBiaya: 75000000,
+      programLinks: [{ programId: 12, relationType: "RELATED" }],
     });
 
     expect(survey.kondisi).toBe("Rusak Berat");
     expect(survey.tingkatUrgensi).toBe("Tinggi / Mendesak");
     expect(survey.status).toBe("Data Lengkap");
     expect(survey.estimasiBiaya).toBe(75000000);
+    expect(survey.associatedProgramId).toBe(12);
   });
 
   it("maps API advice DTO to display AdviceRecord model", () => {

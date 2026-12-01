@@ -202,6 +202,8 @@ export function useAppState(): UseAppStateReturn {
   const [targetProgramForCost, setTargetProgramForCost] = useState<Program | null>(null);
 
   // Handlers
+  // A failed link/photo step must retry the already created row, not create a duplicate.
+  const savedSurveyIds = useRef(new Map<string, string>());
   const handleSaveSurvey = async (survey: FieldSurvey, photoFile?: File) => {
     const kondisiMap: Record<FieldSurvey["kondisi"], "BAIK" | "RUSAK_RINGAN" | "RUSAK_SEDANG" | "RUSAK_BERAT"> = {
       Baik: "BAIK",
@@ -222,13 +224,17 @@ export function useAppState(): UseAppStateReturn {
     const tanggal = Number.isNaN(parsedDate.getTime())
       ? new Date().toISOString().slice(0, 10)
       : parsedDate.toISOString().slice(0, 10);
-    const exists = surveys.some((s) => s.id === survey.id);
+     // Kunci idempotensi stabil per kode survey + tanggal agar respons create
+     // yang hilang karena gangguan jaringan dapat direplay server tanpa duplikat.
+     const idempotencyKey = `${survey.kodeSurvey}|${tanggal}`;
+    const savedId = savedSurveyIds.current.get(survey.id) ?? survey.id;
+    const exists = savedSurveyIds.current.has(survey.id) || surveys.some((s) => s.id === savedId);
     const input = {
       kodeSurvey: survey.kodeSurvey,
       tanggal,
       surveyor: survey.surveyor,
       ...(!exists && { surveyorId: survey.surveyorId ? Number(survey.surveyorId) : undefined }),
-      ...(!exists && { programId: survey.programId ?? null }),
+
       namaKegiatan: survey.namaKegiatan,
       kategori: survey.kategori,
       kecamatan: survey.kecamatan,
@@ -253,13 +259,24 @@ export function useAppState(): UseAppStateReturn {
     try {
       let createdSurvey: { id: string } | null = null;
       if (exists) {
-        await surveyApi.update(survey.id, input);
+        await surveyApi.update(savedId, input);
         showToast(`Data survey ${survey.kodeSurvey} berhasil diperbarui.`);
-        createdSurvey = { id: survey.id };
+        createdSurvey = { id: savedId };
       } else {
-        const response = await surveyApi.create(input);
+         const response = await surveyApi.create(input, { idempotencyKey });
         createdSurvey = response.data;
+        savedSurveyIds.current.set(survey.id, response.data.id);
         showToast(`Survey lapangan ${survey.kodeSurvey} berhasil disimpan!`);
+      }
+      if (createdSurvey && survey.associatedProgramId != null) {
+        const links = await surveyApi.links(createdSurvey.id);
+        const linked = links.data.some((link) =>
+          typeof link === "object" && link !== null && "programId" in link &&
+          Number(link.programId) === survey.associatedProgramId
+        );
+        if (!linked) {
+          await surveyApi.link(createdSurvey.id, { programId: survey.associatedProgramId, relationType: "RELATED" });
+        }
       }
       if (createdSurvey && photoFile) {
         try {
@@ -268,11 +285,13 @@ export function useAppState(): UseAppStateReturn {
         } catch (uploadError) {
           const msg = uploadError instanceof Error ? uploadError.message : "Gagal mengupload foto.";
           showToast(`Survey tersimpan, tetapi ${msg}`, "error");
+          throw uploadError;
         }
       }
       await refreshSurveys();
     } catch (error) {
       showToast(error instanceof ApiClientError ? error.message : "Survey gagal disimpan.", "error");
+      throw error;
     }
   };
 

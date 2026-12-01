@@ -5,7 +5,7 @@ import type { FieldSurvey, Program, User } from "@/app/types";
 const state = vi.hoisted(() => ({ index: 0, values: new Map<number, unknown>(), updates: new Map<number, ReturnType<typeof vi.fn>>() }));
 const api = vi.hoisted(() => ({
   programs: { list: vi.fn(), update: vi.fn(), claim: vi.fn(), create: vi.fn() },
-  surveys: { list: vi.fn(), create: vi.fn(), update: vi.fn(), convert: vi.fn() },
+  surveys: { list: vi.fn(), create: vi.fn(), update: vi.fn(), convert: vi.fn(), links: vi.fn(), link: vi.fn() },
   excel: vi.fn(), pdf: vi.fn(),
 }));
 vi.mock("react", async (original) => ({
@@ -48,6 +48,8 @@ beforeEach(() => {
   api.programs.list.mockResolvedValue({ data: [], meta: { totalPages: 1 } });
   api.surveys.list.mockResolvedValue({ data: [], meta: { totalPages: 1 } });
   api.surveys.create.mockResolvedValue({ data: { id: "s-1" } });
+  api.surveys.links.mockResolvedValue({ data: [] });
+  api.surveys.link.mockResolvedValue({ data: {} });
   api.programs.update.mockResolvedValue({ data: {} });
 });
 function useTestApp() {
@@ -59,6 +61,25 @@ function submit(node: ReactNode | Promise<ReactNode>) {
 }
 
 describe("Mufakat frontend roundtrips", () => {
+  it("creates ordinary associations through links, never through reserved programId", async () => {
+    await useTestApp().handleSaveSurvey({ ...survey, associatedProgramId: 12 } as FieldSurvey);
+    expect(api.surveys.create.mock.calls[0][0]).not.toHaveProperty("programId");
+    expect(api.surveys.create.mock.calls[0][1]).toEqual({ idempotencyKey: "S-1|2028-01-01" });
+    expect(api.surveys.link).toHaveBeenCalledWith("s-1", { programId: 12, relationType: "RELATED" });
+  });
+  it("propagates save rejection so the operator form does not reset", async () => {
+    api.surveys.create.mockRejectedValueOnce(new ApiClientError(400, { message: "Survey tidak valid", code: "VALIDATION_ERROR" }));
+    await expect(useTestApp().handleSaveSurvey(survey)).rejects.toThrow("Survey tidak valid");
+  });
+  it("retries a partially saved association without creating another survey", async () => {
+    api.surveys.link.mockRejectedValueOnce(new Error("Asosiasi gagal"));
+    const app = useTestApp();
+    const input = { ...survey, associatedProgramId: 12 };
+    await expect(app.handleSaveSurvey(input)).rejects.toThrow("Asosiasi gagal");
+    await app.handleSaveSurvey(input);
+    expect(api.surveys.create).toHaveBeenCalledOnce();
+    expect(api.surveys.update).toHaveBeenCalledWith("s-1", expect.any(Object));
+  });
   it("forwards an explicit reassignment reason and does not drop the edited unit", async () => {
     state.values.set(15, program);
     await useTestApp().handleSaveActivity({ operatorPengelolaId: null, assignmentNotes: "Menunggu penanggung jawab baru", satuan: "m3" });
@@ -87,7 +108,7 @@ describe("Mufakat frontend roundtrips", () => {
   });
   it("forwards cubic survey height in both create and update calls", async () => {
     await useTestApp().handleSaveSurvey(survey);
-    expect(api.surveys.create).toHaveBeenCalledWith(expect.objectContaining({ tinggi: 2, status: "SELESAI_SURVEY" }));
+    expect(api.surveys.create).toHaveBeenCalledWith(expect.objectContaining({ tinggi: 2, status: "SELESAI_SURVEY" }), { idempotencyKey: "S-1|2028-01-01" });
     state.index = 0; state.values.set(10, [survey]);
     await useTestApp().handleSaveSurvey(survey);
     expect(api.surveys.update).toHaveBeenCalledWith("s-1", expect.objectContaining({ tinggi: 2 }));
@@ -110,6 +131,11 @@ describe("Mufakat frontend roundtrips", () => {
     expect(save).toHaveBeenCalledOnce();
     expect(save.mock.calls[0][0]).not.toHaveProperty("targetAwal");
     expect(save.mock.calls[0][0]).toMatchObject({ target: 24, targetVolume: 24, tanggalMulai: "2028-01-01", tanggalSelesai: "2028-12-31" });
+  });
+  it("keeps the operator-selected period independent of execution date defaults", () => {
+    state.values.set(9, "Tahun anggaran 2029");
+    const save = vi.fn(); submit(ScheduleModal({ program, onSave: save, onClose: vi.fn() }));
+    expect(save).toHaveBeenCalledWith(expect.objectContaining({ periode: "Tahun anggaran 2029", tanggalMulai: "2028-01-01" }));
   });
   it("blocks an explicit target change without a reason", () => {
     state.values.set(1, true); state.values.set(2, ""); state.values.set(3, "30");

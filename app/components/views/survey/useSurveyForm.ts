@@ -1,9 +1,8 @@
 "use client";
 
-import { useCallback, useState, type Dispatch, type SetStateAction } from "react";
+import { useCallback, useRef, useState } from "react";
 import { FieldSurvey, Program, User } from "../../../types";
-import { SurveyStatus } from "@/generated/prisma/enums";
-import { defaultKecamatanList, standardCategories } from "../../../data/initialData";
+import { defaultKecamatanList } from "../../../data/initialData";
 import { emptyVolumeState, resolveVolumeState, volumeStateToDimensions, type VolumeFormState } from "../../../utils/volume";
 import { parseRupiah } from "../../../utils/money";
 
@@ -48,6 +47,7 @@ export function useSurveyForm({
   const [photoFile, setPhotoFile] = useState<File | null>(null);
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
+  const draftId = useRef<string | null>(null);
 
   // Program selection change
   const handleProgramSelect = useCallback((progId: number | "") => {
@@ -122,6 +122,7 @@ export function useSurveyForm({
 
   // Reset form
   const resetForm = useCallback(() => {
+    draftId.current = null;
     setEditingId(null);
     setSelectedProgramId("");
     setNamaKegiatan("");
@@ -149,7 +150,7 @@ export function useSurveyForm({
   // Load survey into form for editing
   const handleEditSurvey = useCallback((srv: FieldSurvey) => {
     setEditingId(srv.id);
-    setSelectedProgramId(srv.programId || "");
+    setSelectedProgramId(srv.associatedProgramId ?? "");
     setNamaKegiatan(srv.namaKegiatan);
     setKategori(srv.kategori);
     setTanggal(srv.tanggal);
@@ -192,21 +193,20 @@ export function useSurveyForm({
       return null;
     }
 
-    const surveyId = editingId || `SRV-${new Date().getFullYear()}-${String(Date.now()).slice(-4)}`;
+    if (!editingId && !draftId.current) draftId.current = `SRV-${crypto.randomUUID()}`;
+    const surveyId = editingId || draftId.current!;
     const originalSurvey = editingId ? surveys.find((s) => s.id === editingId) : undefined;
-    const statusStringToSurveyStatus: Record<string, SurveyStatus> = {
-      "Data Lengkap": SurveyStatus.SELESAI_SURVEY,
-      "Data Belum Lengkap": SurveyStatus.DRAFT,
-    };
+
 
     const volumeDimsPayload = volumeStateToDimensions(volume);
     const survey: FieldSurvey = {
       id: surveyId,
-      kodeSurvey: surveyId,
+      kodeSurvey: originalSurvey?.kodeSurvey ?? surveyId,
       tanggal,
       surveyor: surveyor.trim() || currentUser.nama,
       surveyorId: editingId ? (originalSurvey?.surveyorId ?? currentUser.id) : currentUser.id,
-      programId: selectedProgramId !== "" ? Number(selectedProgramId) : null,
+      programId: originalSurvey?.programId ?? null,
+      associatedProgramId: selectedProgramId !== "" ? Number(selectedProgramId) : null,
       namaKegiatan: namaKegiatan.trim(),
       kategori,
       kecamatan,
@@ -232,7 +232,7 @@ export function useSurveyForm({
     setErrorMessage("");
     return survey;
   }, [
-    editingId, surveys, currentUser, selectedProgramId, namaKegiatan, desaKelurahan,
+    editingId, surveys, currentUser, selectedProgramId, namaKegiatan, desaKelurahan, tanggal, surveyor,
     uraianTemuan, kategori, kecamatan, detailLokasi, koordinat, kondisi, volume,
     luasVolume, tipeKonstruksi, estimasiBiaya, tingkatUrgensi,
     rekomendasi, kontakPendamping, status, photoFile,

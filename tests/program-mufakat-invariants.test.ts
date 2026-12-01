@@ -64,6 +64,10 @@ describe("program mufakat target, dimensi, nullable dan jadwal", () => {
     expect(normalizeProgramMutation({ ...create, satuan: "m3" })).toMatchObject({ target: 0 });
     expect(() => normalizeProgramMutation({ ...create, satuan: "m3", target: 2 })).toThrow(/dimensi/);
   });
+  it.each([parseCreateProgramInput, parseUpsertProgramInput])("menolak baseline positif tanpa dimensi walau target berjalan nol", (parse) => {
+    const input = parse({ ...create, satuan: "m3", target: 0, targetAwal: 24 });
+    expect(() => normalizeProgramMutation(input)).toThrow(/dimensi/);
+  });
   it("mengisi baseline draft awal tanpa mengubah baseline historis pada revisi target", () => {
     expect(normalizeProgramMutation({ satuan: "m3", panjang: 4, lebarJalan: 3, tinggi: 2, target: 24 }, row({
       target: 0, targetAwal: 0, realisasi: 0, panjang: null, lebarJalan: null, tinggi: null,
