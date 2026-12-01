@@ -14,9 +14,19 @@ import {
   X,
   MapPin,
   Compass,
+  ImageIcon,
 } from "lucide-react";
 import { FieldSurvey, Program } from "../../../types";
 import { currency } from "../../../utils/helpers";
+import { surveyApi } from "@/lib/api";
+import { PhotoLightbox, PhotoLightboxData } from "../../PhotoLightbox";
+
+interface SurveyPhotoLink {
+  id: string;
+  originalName: string | null;
+  previewUrl: string;
+  downloadUrl: string;
+}
 
 interface AdminSurveyDetailSectionProps {
   detailSurvey: FieldSurvey | null;
@@ -59,6 +69,47 @@ export function AdminSurveyDetailSection({
   onRequestRevision,
   onOpenConversionModal,
 }: AdminSurveyDetailSectionProps) {
+  const [photoLinks, setPhotoLinks] = React.useState<SurveyPhotoLink[]>([]);
+  const [photosLoading, setPhotosLoading] = React.useState(false);
+  const [photoViewer, setPhotoViewer] = React.useState<PhotoLightboxData | null>(null);
+  const surveyId = detailSurvey?.id;
+
+  React.useEffect(() => {
+    setPhotoLinks([]);
+    if (!surveyId) return;
+    let cancelled = false;
+    setPhotosLoading(true);
+    void (async () => {
+      try {
+        const response = await surveyApi.photos(String(surveyId));
+        const photos = (response.data || []) as Array<{ id: string; originalName: string | null }>;
+        const links = await Promise.all(
+          photos.map(async (photo) => {
+            try {
+              const download = await surveyApi.photoDownload(photo.id);
+              return {
+                id: photo.id,
+                originalName: photo.originalName,
+                previewUrl: download.data.downloadUrl,
+                downloadUrl: download.data.downloadUrl,
+              } as SurveyPhotoLink;
+            } catch {
+              return null;
+            }
+          }),
+        );
+        if (!cancelled) setPhotoLinks(links.filter((l): l is SurveyPhotoLink => l !== null));
+      } catch {
+        // Biarkan kosong; UI menampilkan status foto tidak tersedia.
+      } finally {
+        if (!cancelled) setPhotosLoading(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [surveyId]);
+
   if (!detailSurvey) return null;
 
   return (
@@ -326,6 +377,54 @@ export function AdminSurveyDetailSection({
           </div>
         </div>
 
+        <div className="space-y-2 pt-2 border-t border-[#EAF0F4]">
+          <strong className="block text-xs font-bold text-[#35536F] uppercase tracking-wider">
+            Foto Hasil Survey dari Operator ({photoLinks.length} foto)
+          </strong>
+          {photoLinks.length === 0 ? (
+            <p className="text-xs text-[#65778B]">
+              {photosLoading ? "Memuat foto..." : "Belum ada foto survey yang diunggah operator."}
+            </p>
+          ) : (
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+              {photoLinks.map((photo, index) => (
+                <button
+                  key={photo.id}
+                  type="button"
+                  onClick={() =>
+                    setPhotoViewer({
+                      title: detailSurvey.namaKegiatan,
+                      tahap: "Dokumentasi Survey",
+                      tanggal: detailSurvey.tanggal,
+                      keterangan: detailSurvey.uraianTemuan,
+                      penginput: detailSurvey.surveyor,
+                      status: detailSurvey.status,
+                      photos: photoLinks.map((p) => p.previewUrl),
+                      downloadUrls: photoLinks.map((p) => p.downloadUrl),
+                    })
+                  }
+                  className="relative rounded-xl overflow-hidden border border-[#DCE5ED] aspect-video bg-black/5 group"
+                  title="Klik untuk melihat foto"
+                >
+                  <img
+                    src={photo.previewUrl}
+                    alt={`Foto ${photo.originalName || "Survey"} ${index + 1}`}
+                    className="w-full h-full object-cover"
+                  />
+                  <span className="absolute inset-0 flex items-center justify-center bg-black/0 group-hover:bg-black/30 transition">
+                    <ImageIcon className="w-5 h-5 text-white opacity-0 group-hover:opacity-100 transition" />
+                  </span>
+                  {photo.originalName && (
+                    <span className="absolute bottom-1 left-1 bg-black/70 text-white text-[9px] px-1 py-0.5 rounded">
+                      {photo.originalName}
+                    </span>
+                  )}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+
         {detailSurvey.fotoUrl && (
           <div className="space-y-2 pt-2 border-t border-[#EAF0F4]">
             <strong className="block text-xs font-bold text-[#35536F] uppercase tracking-wider">
@@ -350,6 +449,10 @@ export function AdminSurveyDetailSection({
           </button>
         </div>
       </section>
+
+      {photoViewer && (
+        <PhotoLightbox data={photoViewer} onClose={() => setPhotoViewer(null)} />
+      )}
     </div>
   );
 }
