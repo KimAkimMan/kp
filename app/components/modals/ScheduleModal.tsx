@@ -27,6 +27,21 @@ interface ScheduleModalProps {
   onSave: (data: Partial<Program>) => void;
 }
 
+const BULAN_PERIODE = [
+  "Januari", "Februari", "Maret", "April", "Mei", "Juni",
+  "Juli", "Agustus", "September", "Oktober", "November", "Desember",
+];
+
+/** Contoh: 2027-01-01 s/d 2027-02-28 => "Januari–Februari 2027" (tahun mengikuti tanggal akhir). */
+const buildPeriodeLabel = (mulai: string, selesai: string): string => {
+  const [, mm] = mulai.split("-").map(Number);
+  const [yy, sm] = selesai.split("-").map(Number);
+  if (!mm || !sm || !yy) return "";
+  const awal = BULAN_PERIODE[mm - 1];
+  const akhir = BULAN_PERIODE[sm - 1];
+  return `${awal === akhir ? awal : `${awal}–${akhir}`} ${yy}`;
+};
+
 export const ScheduleModal: React.FC<ScheduleModalProps> = ({
   program,
   sourceSurvey = null,
@@ -74,7 +89,6 @@ export const ScheduleModal: React.FC<ScheduleModalProps> = ({
       : ""
   );
   const [noKontrak, setNoKontrak] = useState(program.noKontrak || "");
-  const [periode, setPeriode] = useState(program.periode || "");
 
   const [tanggalMulai, setTanggalMulai] = useState(
     formatForDateOnly(program.tanggalMulai) || "2026-01-01"
@@ -82,6 +96,9 @@ export const ScheduleModal: React.FC<ScheduleModalProps> = ({
   const [tanggalSelesai, setTanggalSelesai] = useState(
     formatForDateOnly(program.tanggalSelesai) || "2026-12-31"
   );
+
+  // Periode otomatis dari tanggal awal s/d akhir pelaksanaan.
+  const periode = buildPeriodeLabel(tanggalMulai, tanggalSelesai);
 
   const [kondisiJalan, setKondisiJalan] = useState<string>(
     (fromSurvey && sourceSurvey.kondisi) || program.kondisiJalan || KONDISI_JALAN_OPTIONS[0]
@@ -356,13 +373,13 @@ export const ScheduleModal: React.FC<ScheduleModalProps> = ({
             <input
               type="text"
               value={periode}
-              onChange={(e) => setPeriode(e.target.value)}
-              className="w-full border border-[#CCD9E4] rounded-xl px-3 py-2 text-sm bg-white font-medium"
-              placeholder="Contoh: Januari–Desember 2027"
+              readOnly
+              className="w-full border border-[#CCD9E4] rounded-xl px-3 py-2 text-sm bg-[#F4F7FA] text-[#35536F] font-medium cursor-not-allowed"
+              placeholder="Otomatis dari tanggal pelaksanaan"
               required
             />
             <span className="text-[10px] text-[#65778B] mt-0.5 block">
-              Diisi Operator saat melengkapi data kegiatan.
+              Otomatis dari tanggal awal s/d akhir pelaksanaan.
             </span>
           </div>
           <div>

@@ -5,6 +5,7 @@ import { Download } from "lucide-react";
 import { Program } from "../types";
 import { HorizontalPercentageBarChart, HorizontalBarItem } from "./Charts";
 import { formatUnitSymbol } from "../utils/helpers";
+import { downloadAchievementExcel } from "../utils/achievement-export";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -162,30 +163,8 @@ function overallPct(stats: CategoryStat[]): number {
 
 // ─── CSV Export ───────────────────────────────────────────────────────────────
 
-function exportCSV(stats: CategoryStat[], periodeLabel: string) {
-  const header = "Kategori;Satuan;Target;Realisasi;Sisa;Capaian (%);Status\n";
-  const rows = stats
-    .map((s) =>
-      [
-        s.kategori,
-        s.satuan,
-        s.target.toLocaleString("id-ID", { maximumFractionDigits: 2 }),
-        s.realisasi.toLocaleString("id-ID", { maximumFractionDigits: 2 }),
-        s.sisa.toLocaleString("id-ID", { maximumFractionDigits: 2 }),
-        s.persentase < 0 ? "-" : s.persentase.toLocaleString("id-ID", { minimumFractionDigits: 1, maximumFractionDigits: 1 }),
-        s.status,
-      ].join(";")
-    )
-    .join("\n");
-
-  const bom = "\uFEFF";
-  const blob = new Blob([bom + header + rows], { type: "text/csv;charset=utf-8;" });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = `Capaian_Program_${periodeLabel.replace(/\s/g, "_")}.csv`;
-  a.click();
-  URL.revokeObjectURL(url);
+function exportExcel(stats: CategoryStat[], periodeTitle: string, periodeLabel: string) {
+  void downloadAchievementExcel(stats, periodeTitle, periodeLabel);
 }
 
 
@@ -261,11 +240,11 @@ export const PimpinanAchievementSection: React.FC<Props> = ({ programs }) => {
         </div>
 
         <button
-          onClick={() => exportCSV(stats, periodeLabel)}
+          onClick={() => exportExcel(stats, periodeTitle, periodeLabel)}
           className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold bg-white text-[#1E4E8C] border border-[#C5DCEB] hover:bg-[#E8F2F8] transition shadow-xs shrink-0"
         >
           <Download className="w-3.5 h-3.5" />
-          Ekspor CSV
+          Ekspor Excel
         </button>
       </div>
 
