@@ -25,46 +25,15 @@ export const surveyProgramLinkRepository = {
     });
   },
 
-  async create(input: SurveyProgramLinkInput) {
-    const survey = await prisma.fieldSurvey.findFirst({
-      where: { id: input.programId.toString(), deletedAt: null },
-    });
-    // Cek survey exists by surveyId (dipanggil dari route dengan surveyId terpisah)
-    // programId adalah program yang akan di-link
-
-    const program = await prisma.program.findFirst({
-      where: { id: input.programId, deletedAt: null },
-    });
-    if (!program) throw new ApiError("PROGRAM_NOT_FOUND", "Program tidak ditemukan.", 404);
-
-    // Cek apakah sudah ada link
-    const existing = await prisma.surveyProgramLink.findFirst({
-      where: {
-        surveyId: "", // Akan di-override oleh caller
-        programId: input.programId,
-      },
-    });
-
-    return prisma.surveyProgramLink.create({
-      data: {
-        surveyId: "", // Placeholder, akan diisi oleh caller
-        programId: input.programId,
-        linkedById: input.linkedById,
-        relationType: input.relationType ?? "LINKED",
-        linkedAt: new Date(),
-      },
-      include: {
-        program: true,
-        linkedBy: { select: { id: true, nama: true, role: true } },
-      },
-    });
-  },
 
   async delete(linkId: string) {
     const link = await prisma.surveyProgramLink.findUnique({
       where: { id: linkId },
     });
     if (!link) throw new ApiError("LINK_NOT_FOUND", "Link tidak ditemukan.", 404);
+    if (link.relationType === "CONVERTED_TO_PROGRAM") {
+      throw new ApiError("SURVEY_LOCKED", "Riwayat relasi konversi formal tidak dapat dihapus.", 409);
+    }
 
     return prisma.surveyProgramLink.delete({ where: { id: linkId } });
   },
@@ -77,6 +46,9 @@ export const surveyProgramLinkRepositoryWithSurvey = {
   },
 
   async create(surveyId: string, input: SurveyProgramLinkInput) {
+    if (input.relationType?.trim().toUpperCase() === "CONVERTED_TO_PROGRAM") {
+      throw new ApiError("SURVEY_PROGRAM_RESERVED", "Relasi konversi hanya dibuat oleh aksi konversi formal.", 400);
+    }
     return prisma.$transaction(async (tx) => {
       const locked = await tx.$queryRawUnsafe<Array<{ id: string }>>(
         `SELECT id FROM FieldSurvey WHERE id = ? FOR UPDATE`,
@@ -85,6 +57,8 @@ export const surveyProgramLinkRepositoryWithSurvey = {
       if (!locked || locked.length === 0) {
         throw new ApiError("SURVEY_NOT_FOUND", "Survey tidak ditemukan.", 404);
       }
+      const survey = await tx.fieldSurvey.findFirst({ where: { id: surveyId, deletedAt: null } });
+      if (!survey) throw new ApiError("SURVEY_NOT_FOUND", "Survey tidak ditemukan.", 404);
       const program = await tx.program.findFirst({
         where: { id: input.programId, deletedAt: null },
       });

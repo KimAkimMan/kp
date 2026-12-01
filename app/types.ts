@@ -78,6 +78,10 @@ export interface Program {
   targetAwal: number;
   target: number;
   targetVolume?: number;
+  /** Alasan revisi dari form; disimpan ke riwayat, bukan kolom Program. */
+  targetChangeReason?: string;
+  /** Alasan alih penugasan Admin dari form. */
+  assignmentNotes?: string;
   realisasi: number;
   realisasiVolume?: number;
   status: "Belum Dikerjakan" | "Sedang Dikerjakan" | "Selesai Dikerjakan";

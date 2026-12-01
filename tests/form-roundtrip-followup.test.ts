@@ -71,7 +71,7 @@ describe("form roundtrip follow-up", () => {
 
   it.each(["Drainase/TPT", "Konstruksi Lainnya", "Jalan Lingkungan"])("submits dimensions for m3 in %s", (kategori) => {
     const onSave = vi.fn();
-    submit(scheduleTree({ program: { ...program, kategori }, onClose: vi.fn(), onSave }));
+    submit(scheduleTree({ program: { ...program, kategori, targetAwal: 0 }, onClose: vi.fn(), onSave }));
     expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ panjang: 4, lebarJalan: 3, tinggi: 2, targetAwal: 24 }));
   });
 
@@ -91,13 +91,13 @@ describe("form roundtrip follow-up", () => {
 
   it("preserves source-survey dimensions for non-road schedules", () => {
     const onSave = vi.fn();
-    submit(scheduleTree({ program, sourceSurvey: { ...survey, satuan: "m3", panjang: 5, lebar: 4, tinggi: 3 }, onClose: vi.fn(), onSave }));
+    submit(scheduleTree({ program: { ...program, targetAwal: 0 }, sourceSurvey: { ...survey, satuan: "m3", panjang: 5, lebar: 4, tinggi: 3 }, onClose: vi.fn(), onSave }));
     expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ panjang: 5, lebarJalan: 4, tinggi: 3, targetAwal: 60 }));
   });
 
   it.each(["panjang", "lebarJalan", "tinggi"] as const)("still rejects missing required m3 dimension %s", (dimension) => {
     const onSave = vi.fn();
-    submit(scheduleTree({ program: { ...program, [dimension]: undefined }, onClose: vi.fn(), onSave }));
+    submit(scheduleTree({ program: { ...program, targetAwal: 0, [dimension]: undefined }, onClose: vi.fn(), onSave }));
     expect(onSave).not.toHaveBeenCalled();
   });
 
@@ -112,11 +112,11 @@ describe("form roundtrip follow-up", () => {
   it("shows survey-owned conversion category and location read-only and submits their source values", () => {
     const onConfirm = vi.fn();
     const tree = AdminSurveyConversionModal({
-      convertingSurvey: survey, operators: [], convertedNama: "Nama baru", setConvertedNama: vi.fn(),
+      convertingSurvey: { ...survey, workflowStatus: "DIVERIFIKASI" }, operators: [], convertedNama: "Nama baru", setConvertedNama: vi.fn(),
       convertedKategori: "Stale category", setConvertedKategori: vi.fn(), convertedPagu: "1000", setConvertedPagu: vi.fn(),
       convertedTarget: 24, setConvertedTarget: vi.fn(), convertedSatuan: "m3", setConvertedSatuan: vi.fn(),
       convertedKecamatan: "Stale district", setConvertedKecamatan: vi.fn(), convertedDesa: "Stale village", setConvertedDesa: vi.fn(),
-      convertedDetailLokasi: "Stale location", setConvertedDetailLokasi: vi.fn(), convertedOperatorId: "", setConvertedOperatorId: vi.fn(),
+      convertedDetailLokasi: "Stale location", setConvertedDetailLokasi: vi.fn(), convertedOperatorId: "unassigned", setConvertedOperatorId: vi.fn(),
       onClose: vi.fn(), onConfirm,
     });
     for (const value of [survey.kategori, survey.kecamatan, survey.desaKelurahan, survey.detailLokasi]) {

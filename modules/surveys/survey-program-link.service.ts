@@ -30,6 +30,17 @@ export const surveyProgramLinkService = {
     if (user.role !== "ADMIN" && user.role !== "OPERATOR") {
       throw new ApiError("FORBIDDEN", "Hanya Admin dan Operator yang dapat link survey ke program.", 403);
     }
+    if (input.relationType?.trim().toUpperCase() === "CONVERTED_TO_PROGRAM") {
+      throw new ApiError("SURVEY_PROGRAM_RESERVED", "Relasi hasil konversi hanya dapat dibuat melalui aksi konversi formal.", 400);
+    }
+    const program = await prisma.program.findFirst({
+      where: { id: input.programId, deletedAt: null },
+      select: { id: true, operatorPengelolaId: true },
+    });
+    if (!program) throw new ApiError("PROGRAM_NOT_FOUND", "Program tidak ditemukan.", 404);
+    if (user.role === "OPERATOR" && program.operatorPengelolaId !== user.id) {
+      throw new ApiError("FORBIDDEN", "Anda tidak dapat mengaitkan survey dengan kegiatan operator lain.", 403);
+    }
     // Operator hanya dapat membuat link untuk survey yang dia kelola.
     if (user.role === "OPERATOR") {
       const survey = await prisma.fieldSurvey.findFirst({

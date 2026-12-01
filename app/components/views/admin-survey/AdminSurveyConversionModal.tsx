@@ -11,6 +11,7 @@ import { FieldSurvey, User } from "../../../types";
 import { Select, Input } from "@/app/components/ui/Input";
 import { CurrencyInput } from "@/app/components/ui/CurrencyInput";
 import { parseRupiah } from "../../../utils/money";
+import { getSurveyWorkflow } from "@/app/utils/survey-workflow";
 
 interface AdminSurveyConversionModalProps {
   convertingSurvey: FieldSurvey | null;
@@ -67,25 +68,25 @@ export function AdminSurveyConversionModal({
   onClose,
   onConfirm,
 }: AdminSurveyConversionModalProps) {
-  if (!convertingSurvey) return null;
+  if (!convertingSurvey || !getSurveyWorkflow(convertingSurvey).isVerified || getSurveyWorkflow(convertingSurvey).isConverted || convertingSurvey.programId != null) return null;
 
   const operatorOptions = operators.filter((u) => u.role === "Operator");
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (typeof convertedTarget !== "number" || !Number.isFinite(convertedTarget) || convertedTarget <= 0) return;
     const selectedOperator = operatorOptions.find(
       (op) => String(op.id) === convertedOperatorId
     );
+    if (convertedOperatorId !== "unassigned" && !selectedOperator) return;
 
     onConfirm({
       nama: convertedNama.trim() || convertingSurvey.namaKegiatan,
       namaKegiatan: convertedNama.trim() || convertingSurvey.namaKegiatan,
       kategori: convertingSurvey.kategori,
       pagu: parseRupiah(convertedPagu) ?? 0,
-      target:
-        typeof convertedTarget === "number" ? convertedTarget : 1,
-      targetVolume:
-        typeof convertedTarget === "number" ? convertedTarget : 1,
+      target: convertedTarget,
+      targetVolume: convertedTarget,
       satuan: convertedSatuan,
       kecamatan: convertingSurvey.kecamatan,
       desaKelurahan: convertingSurvey.desaKelurahan,
@@ -133,6 +134,7 @@ export function AdminSurveyConversionModal({
             <span>
               Kategori dan lokasi mengikuti survey terverifikasi (baca-saja).
               Data teknis dan estimasi biaya diisikan dari hasil survey.
+              Periode kegiatan ditentukan operator saat melengkapi data kegiatan.
             </span>
           </div>
 
@@ -195,6 +197,8 @@ export function AdminSurveyConversionModal({
               label="Target Volume & Satuan"
               type="number"
               step="0.01"
+              min="0.01"
+              required
               value={convertedTarget}
               onChange={(e) =>
                 setConvertedTarget(
@@ -223,6 +227,7 @@ export function AdminSurveyConversionModal({
               required
             >
               <option value="">Pilih Operator Pengelola</option>
+              <option value="unassigned">Belum ditugaskan</option>
               {operatorOptions.map((op) => (
                 <option key={op.id} value={String(op.id)}>
                   {op.nama}

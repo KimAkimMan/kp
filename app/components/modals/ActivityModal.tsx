@@ -8,6 +8,7 @@ import { CurrencyInput } from "../ui/CurrencyInput";
 import { parseRupiah, validateRupiah } from "../../utils/money";
 import { LAINNYA_UNIT, VOLUME_UNITS } from "../../utils/volume";
 import { ModalFrame } from "./ModalFrame";
+import { Input } from "../ui/Input";
 
 interface ActivityModalProps {
   activity?: Program | null;
@@ -24,7 +25,7 @@ export const ActivityModal: React.FC<ActivityModalProps> = ({
 }) => {
   const [kategori, setKategori] = useState(activity?.kategori || "");
   const [nama, setNama] = useState(activity?.nama || "");
-  const [satuan, setSatuan] = useState(activity?.satuan || "Unit");
+  const [satuan, setSatuan] = useState(activity?.satuan || "");
   const [pagu, setPagu] = useState<string>(
     activity?.pagu !== undefined ? String(activity.pagu) : "0"
   );
@@ -39,6 +40,8 @@ export const ActivityModal: React.FC<ActivityModalProps> = ({
       ? String(activity.operatorPengelolaId)
       : ""
   );
+  const [assignmentReason, setAssignmentReason] = useState("");
+  const ownerChanged = !!activity && operatorId !== String(activity.operatorPengelolaId ?? "");
   const [error, setError] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -53,6 +56,14 @@ export const ActivityModal: React.FC<ActivityModalProps> = ({
       setError("Nama kegiatan wajib diisi.");
       return;
     }
+    if (!satuan.trim()) {
+      setError("Satuan pengukuran wajib dipilih.");
+      return;
+    }
+    if (ownerChanged && !assignmentReason.trim()) {
+      setError("Alasan alih penugasan wajib diisi.");
+      return;
+    }
     const paguError = validateRupiah(pagu);
     if (paguError) {
       setError(`Nilai pagu anggaran: ${paguError}`);
@@ -65,6 +76,10 @@ export const ActivityModal: React.FC<ActivityModalProps> = ({
       .join(", ");
 
     const assignedOp = operators.find((u) => String(u.id) === operatorId);
+    if (operatorId && (!assignedOp || assignedOp.role !== "Operator")) {
+      setError("Operator yang dipilih tidak tersedia. Muat ulang daftar operator atau pilih belum ditugaskan.");
+      return;
+    }
 
     setIsSubmitting(true);
     try {
@@ -80,6 +95,7 @@ export const ActivityModal: React.FC<ActivityModalProps> = ({
         lokasi: fullLocation || activity?.lokasi || "Kabupaten Kuningan",
         operatorPengelola: assignedOp ? assignedOp.nama : null,
         operatorPengelolaId: assignedOp ? assignedOp.id : null,
+        ...(ownerChanged ? { assignmentNotes: assignmentReason.trim() } : {}),
       });
     } finally {
       setIsSubmitting(false);
@@ -205,7 +221,7 @@ export const ActivityModal: React.FC<ActivityModalProps> = ({
 
         <div>
           <label className="block text-xs font-bold text-[#35536F] uppercase tracking-wider mb-1">
-            Tugaskan Operator Pelaksana (Opsional)
+            {activity ? "Alihkan Penugasan Operator" : "Tugaskan Operator Pelaksana (Opsional)"}
           </label>
           <select
             value={operatorId}
@@ -213,7 +229,7 @@ export const ActivityModal: React.FC<ActivityModalProps> = ({
             className="w-full border border-[#CCD9E4] rounded-xl px-3 py-2 text-sm bg-white font-medium text-[#143965]"
           >
             <option value="">
-              -- Belum Ditugaskan (Dapat Diambil & Diedit oleh Semua Operator) --
+              -- Belum Ditugaskan (Operator harus mengambil kegiatan terlebih dahulu) --
             </option>
             {operators
               .filter((u) => u.role === "Operator")
@@ -227,6 +243,13 @@ export const ActivityModal: React.FC<ActivityModalProps> = ({
             Kegiatan yang belum ditugaskan akan langsung muncul di akun Operator untuk diambil dan dilengkapi.
           </span>
         </div>
+
+        {ownerChanged && (
+          <div>
+            <label className="block text-xs font-bold text-[#35536F] mb-1" htmlFor="assignment-reason">Alasan alih penugasan *</label>
+            <Input id="assignment-reason" value={assignmentReason} onChange={(event) => setAssignmentReason(event.target.value)} required />
+          </div>
+        )}
 
         {error && (
           <div className="flex items-center gap-1.5 text-xs text-[#C44C3B] font-semibold">

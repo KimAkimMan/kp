@@ -33,7 +33,7 @@ export const authService = {
       userId: user.id,
       tokenHash: hashSessionToken(accessToken),
       expiresAt,
-    });
+    }, user.passwordHash);
     await authRepository.updateLastLoginAt(user.id);
 
     return {
@@ -96,7 +96,6 @@ export const authService = {
     if (!account || !(await verifyPassword(currentPassword, account.passwordHash))) {
       throw new ApiError("INVALID_CREDENTIALS", "Password saat ini tidak sesuai.", 401);
     }
-    await authRepository.updatePassword(user.id, await hashPassword(newPassword));
-    await authRepository.deleteOtherSessions(user.id, user.sessionId);
+    await authRepository.updatePassword(user.id, await hashPassword(newPassword), account.passwordHash, user.sessionId);
   },
 };

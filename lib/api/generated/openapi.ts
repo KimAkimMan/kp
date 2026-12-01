@@ -1447,7 +1447,9 @@ export interface paths {
         parameters: {
             query?: never;
             header?: never;
-            path?: never;
+            path: {
+                id: components["parameters"]["StringId"];
+            };
             cookie?: never;
         };
         get?: never;
@@ -1456,13 +1458,36 @@ export interface paths {
             parameters: {
                 query?: never;
                 header?: never;
-                path?: never;
+                path: {
+                    id: components["parameters"]["StringId"];
+                };
                 cookie?: never;
             };
-            requestBody?: never;
+            requestBody: {
+                content: {
+                    "application/json": {
+                        kode: string;
+                        nama?: string;
+                        /** @description Boleh kosong/absen. Operator mengisi periode saat melengkapi kegiatan. */
+                        periode?: string;
+                        satuan: string;
+                        target: number;
+                        pagu?: number;
+                        /** @description ID operator aktif, atau null untuk sengaja belum ditugaskan. Absen mempertahankan fallback surveyor untuk klien lama. */
+                        operatorPengelolaId?: number | null;
+                    };
+                };
+            };
             responses: {
                 /** @description Survey menjadi program */
                 201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Survey terkunci, belum diverifikasi, atau memiliki relasi konversi lama */
+                409: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -2154,6 +2179,7 @@ export interface paths {
                     "application/json": {
                         /** @enum {string} */
                         decision: "DISETUJUI" | "DITOLAK" | "PERLU_REVISI";
+                        /** @description Alasan wajib dan tidak boleh kosong untuk DITOLAK atau PERLU_REVISI. */
                         notes?: string;
                     };
                 };
@@ -2520,7 +2546,12 @@ export interface components {
             periode: string;
             satuan: string;
             target: number;
-            pagu: number;
+            pagu?: number;
+            /** @description Baseline historis; immutable setelah positif. */
+            targetAwal?: number;
+            /** @description Alias target kanonis; nilainya harus sama bila keduanya dikirim. */
+            targetVolume?: number;
+            operatorPengelolaId?: number | null;
         };
         ProgramUpdateInput: {
             nama?: string;
@@ -2530,8 +2561,27 @@ export interface components {
             satuan?: string;
             target?: number;
             pagu?: number;
-            /** @enum {string} */
-            status?: "BELUM_DIKERJAKAN" | "SEDANG_DIKERJAKAN" | "SELESAI_DIKERJAKAN";
+            /** @description Alias target kanonis. */
+            targetVolume?: number;
+            /** @description Hanya penetapan awal; baseline positif tidak dapat diubah. */
+            targetAwal?: number;
+            /** @description Wajib untuk perubahan target positif yang telah ditetapkan; dicatat di riwayat. */
+            targetChangeReason?: string;
+            /** @description Hanya Admin; perubahan owner eksplisit. */
+            operatorPengelolaId?: number | null;
+            /** @description Alasan alih penugasan; wajib saat mengganti/melepas owner yang ada. */
+            assignmentNotes?: string;
+            nilaiKontrak?: number | null;
+            penyedia?: string | null;
+            direktur?: string | null;
+            noKontrak?: string | null;
+            /** Format: date */
+            tanggalMulai?: string | null;
+            /** Format: date */
+            tanggalSelesai?: string | null;
+            panjang?: number | null;
+            lebarJalan?: number | null;
+            tinggi?: number | null;
         };
         SurveyInput: {
             kodeSurvey: string;
@@ -2549,16 +2599,26 @@ export interface components {
             tingkatUrgensi: "RENDAH" | "SEDANG" | "TINGGI_MENDESAK";
             uraianTemuan: string;
             rekomendasi: string;
+            panjang?: number | null;
+            lebar?: number | null;
+            tinggi?: number | null;
+            luasVolume?: number | null;
+            satuan?: string | null;
             /** @enum {string} */
-            status: "DRAFT" | "SELESAI_SURVEY" | "MENUNGGU_VERIFIKASI" | "PERLU_REVISI" | "DIVERIFIKASI" | "DIKONVERSI";
+            status: "DRAFT" | "SELESAI_SURVEY" | "MENUNGGU_VERIFIKASI";
         };
         SurveyUpdateInput: {
             kodeSurvey?: string;
             /** Format: date */
             tanggal?: string;
             surveyor?: string;
+            panjang?: number | null;
+            lebar?: number | null;
+            tinggi?: number | null;
+            luasVolume?: number | null;
+            satuan?: string | null;
             /** @enum {string} */
-            status?: "DRAFT" | "SELESAI_SURVEY" | "MENUNGGU_VERIFIKASI" | "PERLU_REVISI" | "DIVERIFIKASI" | "DIKONVERSI";
+            status?: "DRAFT" | "SELESAI_SURVEY" | "MENUNGGU_VERIFIKASI";
         };
         AdviceInput: {
             idKegiatan: number;

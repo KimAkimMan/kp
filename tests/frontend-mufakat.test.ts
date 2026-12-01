@@ -1,0 +1,153 @@
+import React, { type ReactElement, type ReactNode } from "react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { FieldSurvey, Program, User } from "@/app/types";
+
+const state = vi.hoisted(() => ({ index: 0, values: new Map<number, unknown>(), updates: new Map<number, ReturnType<typeof vi.fn>>() }));
+const api = vi.hoisted(() => ({
+  programs: { list: vi.fn(), update: vi.fn(), claim: vi.fn(), create: vi.fn() },
+  surveys: { list: vi.fn(), create: vi.fn(), update: vi.fn(), convert: vi.fn() },
+  excel: vi.fn(), pdf: vi.fn(),
+}));
+vi.mock("react", async (original) => ({
+  ...await original<typeof import("react")>(),
+  useState: (initial: unknown) => {
+    const index = state.index++;
+    const value = state.values.has(index) ? state.values.get(index) : typeof initial === "function" ? initial() : initial;
+    const setter = vi.fn(); state.updates.set(index, setter);
+    return [value, setter];
+  },
+  useEffect: vi.fn(), useCallback: (fn: unknown) => fn, useRef: (value: unknown) => ({ current: value }),
+}));
+vi.mock("@/lib/api", async (original) => ({
+  ...await original<typeof import("@/lib/api")>(), programApi: api.programs, surveyApi: api.surveys,
+}));
+vi.mock("@/app/utils/report-export", () => ({ downloadReportExcel: api.excel, downloadReportPdf: api.pdf }));
+import { ReportsView } from "@/app/components/views/ReportsView";
+import { ScheduleModal } from "@/app/components/modals/ScheduleModal";
+import { ActivityModal } from "@/app/components/modals/ActivityModal";
+import { useAppState } from "@/app/hooks/useAppState";
+import { ApiClientError } from "@/lib/api/client";
+import { currency } from "@/app/utils/helpers";
+
+type Props = { children?: ReactNode; onSubmit?: (event: unknown) => void; onClick?: () => Promise<void>; value?: unknown; type?: string; readOnly?: boolean; targetLabel?: string };
+function elements(node: ReactNode | Promise<ReactNode>): ReactElement<Props>[] {
+  if (Array.isArray(node)) return node.flatMap(elements);
+  if (!React.isValidElement<Props>(node)) return [];
+  return [node, ...elements(node.props.children)];
+}
+function text(node: ReactNode | Promise<ReactNode>): string {
+  if (Array.isArray(node)) return node.map(text).join(" ");
+  if (React.isValidElement<Props>(node)) return text(node.props.children);
+  return typeof node === "string" || typeof node === "number" ? String(node) : "";
+}
+const operator = { id: 7, nama: "Operator uji", role: "Operator" } as User;
+const program = { id: 1, kode: "P-1", nama: "Drainase", kategori: "Drainase/TPT", lokasi: "Desa", periode: "2028", satuan: "m3", targetAwal: 24, target: 24, realisasi: 0, status: "Belum Dikerjakan", update: "", sumber: "", catatan: "", pagu: 1000, penggunaan: 0, panjang: 4, lebarJalan: 3, tinggi: 2, histories: [], costs: [], operatorPengelolaId: 7 } as Program;
+const survey = { id: "s-1", kodeSurvey: "S-1", tanggal: "2028-01-01", surveyor: "Operator uji", surveyorId: 7, namaKegiatan: "Drainase", kategori: "Drainase/TPT", kecamatan: "Kecamatan", desaKelurahan: "Desa", detailLokasi: "Lokasi", kondisi: "Baik", tingkatUrgensi: "Rendah", uraianTemuan: "Temuan", rekomendasi: "Saran", status: "Data Lengkap", createdAt: "2028-01-01", panjang: 4, lebar: 3, tinggi: 2, luasVolume: 24, satuan: "m3" } as FieldSurvey;
+beforeEach(() => {
+  vi.clearAllMocks(); state.index = 0; state.values.clear(); state.updates.clear();
+  api.programs.list.mockResolvedValue({ data: [], meta: { totalPages: 1 } });
+  api.surveys.list.mockResolvedValue({ data: [], meta: { totalPages: 1 } });
+  api.surveys.create.mockResolvedValue({ data: { id: "s-1" } });
+  api.programs.update.mockResolvedValue({ data: {} });
+});
+function useTestApp() {
+  state.values.set(6, operator); state.values.set(8, [program]); state.values.set(17, program);
+  return useAppState();
+}
+function submit(node: ReactNode | Promise<ReactNode>) {
+  return elements(node).find((e) => e.type === "form")!.props.onSubmit!({ preventDefault: vi.fn() });
+}
+
+describe("Mufakat frontend roundtrips", () => {
+  it("forwards an explicit reassignment reason and does not drop the edited unit", async () => {
+    state.values.set(15, program);
+    await useTestApp().handleSaveActivity({ operatorPengelolaId: null, assignmentNotes: "Menunggu penanggung jawab baru", satuan: "m3" });
+    expect(api.programs.update).toHaveBeenCalledWith(1, expect.objectContaining({ operatorPengelolaId: null, assignmentNotes: "Menunggu penanggung jawab baru", satuan: "m3" }));
+  });
+  it("keeps new master period unset and preserves the selected unit", async () => {
+    await useTestApp().handleSaveActivity({ nama: "Drainase", satuan: "m3" });
+    expect(api.programs.create).toHaveBeenCalledWith(expect.objectContaining({ periode: "", satuan: "m3", kode: expect.stringMatching(/^PKP-[a-f0-9-]{36}$/) }), expect.any(Object));
+  });
+  it("requires an explicit reassignment reason in the master form", async () => {
+    state.values.set(7, "99");
+    const save = vi.fn();
+    await submit(ActivityModal({ activity: program, operators: [operator, { ...operator, id: 99 }], onSave: save, onClose: vi.fn() }));
+    expect(save).not.toHaveBeenCalled();
+  });
+  it("submits a named reassignment with its reason", async () => {
+    state.values.set(7, "99"); state.values.set(8, "Alih tugas wilayah");
+    const save = vi.fn();
+    await submit(ActivityModal({ activity: program, operators: [operator, { ...operator, id: 99 }], onSave: save, onClose: vi.fn() }));
+    expect(save).toHaveBeenCalledWith(expect.objectContaining({ operatorPengelolaId: 99, assignmentNotes: "Alih tugas wilayah" }));
+  });
+  it("does not silently clear a selected operator missing from the loaded options", async () => {
+    const save = vi.fn();
+    await submit(ActivityModal({ activity: program, operators: [], onSave: save, onClose: vi.fn() }));
+    expect(save).not.toHaveBeenCalled();
+  });
+  it("forwards cubic survey height in both create and update calls", async () => {
+    await useTestApp().handleSaveSurvey(survey);
+    expect(api.surveys.create).toHaveBeenCalledWith(expect.objectContaining({ tinggi: 2, status: "SELESAI_SURVEY" }));
+    state.index = 0; state.values.set(10, [survey]);
+    await useTestApp().handleSaveSurvey(survey);
+    expect(api.surveys.update).toHaveBeenCalledWith("s-1", expect.objectContaining({ tinggi: 2 }));
+  });
+  it("does not assign a calendar period or a year-based code during conversion", async () => {
+    await useTestApp().handleCreateProgramFromSurvey({ ...survey, workflowStatus: "DIVERIFIKASI" }, { operatorPengelolaId: null });
+    expect(api.surveys.convert).toHaveBeenCalledWith("s-1", expect.objectContaining({ periode: "", kode: expect.stringMatching(/^PKP-[a-f0-9-]{36}$/), operatorPengelolaId: null }));
+  });
+  it("forwards the operator period and explicit target revision reason", async () => {
+    await useTestApp().handleSaveSchedule({ periode: "2029", target: 30, targetChangeReason: "Lingkup bertambah" });
+    expect(api.programs.update).toHaveBeenCalledWith(1, expect.objectContaining({ periode: "2029", target: 30, targetChangeReason: "Lingkup bertambah" }));
+  });
+  it("does not attempt to claim an already owned activity after an unrelated conflict", async () => {
+    api.programs.update.mockRejectedValueOnce(new ApiClientError(409, { message: "Target invalid", code: "TARGET_INVALID" }));
+    await useTestApp().handleSaveSchedule({ periode: "2029" });
+    expect(api.programs.claim).not.toHaveBeenCalled();
+  });
+  it("preserves the original baseline on a normal schedule save", () => {
+    const save = vi.fn(); submit(ScheduleModal({ program, onSave: save, onClose: vi.fn() }));
+    expect(save).toHaveBeenCalledOnce();
+    expect(save.mock.calls[0][0]).not.toHaveProperty("targetAwal");
+    expect(save.mock.calls[0][0]).toMatchObject({ target: 24, targetVolume: 24, tanggalMulai: "2028-01-01", tanggalSelesai: "2028-12-31" });
+  });
+  it("blocks an explicit target change without a reason", () => {
+    state.values.set(1, true); state.values.set(2, ""); state.values.set(3, "30");
+    const save = vi.fn(); submit(ScheduleModal({ program, onSave: save, onClose: vi.fn() }));
+    expect(save).not.toHaveBeenCalled();
+  });
+  it("submits the reason only for an explicit changed target", () => {
+    state.values.set(1, true); state.values.set(2, "Lingkup bertambah"); state.values.set(3, "30");
+    const save = vi.fn(); submit(ScheduleModal({ program, onSave: save, onClose: vi.fn() }));
+    expect(save).toHaveBeenCalledWith(expect.objectContaining({ target: 30, targetVolume: 30, targetChangeReason: "Lingkup bertambah" }));
+    expect(save.mock.calls[0][0]).not.toHaveProperty("targetAwal");
+  });
+  it("does not invent execution dates when the period is unset", () => {
+    const tree = ScheduleModal({ program: { ...program, periode: "" }, onSave: vi.fn(), onClose: vi.fn() });
+    const dates = elements(tree).filter((e) => e.props.type === "date");
+    expect(dates.map((e) => e.props.value)).toEqual(["", ""]);
+  });
+});
+
+describe("A30 report dataset parity", () => {
+  it("uses exactly the searched/year/category dataset for cards and Excel export", async () => {
+    state.values.set(0, "Drainase"); state.values.set(1, "2028"); state.values.set(2, "Drainase/TPT");
+    const rows = [program, { ...program, id: 2, nama: "Jalan", kategori: "Jalan Lingkungan", pagu: 9000 }, { ...program, id: 3, periode: "2027", pagu: 5000 }];
+    const tree = ReportsView({ currentUser: { ...operator, role: "Admin" }, programs: rows, onNotify: vi.fn() });
+    const content = text(tree);
+    expect(content).toContain(currency(1000)); expect(content).not.toContain(currency(15000));
+    const button = elements(tree).find((e) => e.type === "button" && text(e).includes("Unduh Laporan"))!;
+    await button.props.onClick!();
+    expect(api.excel).toHaveBeenCalledWith(expect.objectContaining({ programs: [program], yearFilter: "2028", categoryFilter: "Drainase/TPT" }));
+  });
+  it("excludes unassigned and other-owner activities from an operator report", async () => {
+    const tree = ReportsView({ currentUser: operator, programs: [program, { ...program, id: 2, operatorPengelolaId: null }, { ...program, id: 3, operatorPengelolaId: 99 }], onNotify: vi.fn() });
+    await elements(tree).find((e) => e.type === "button" && text(e).includes("Unduh Laporan"))!.props.onClick!();
+    expect(api.excel).toHaveBeenCalledWith(expect.objectContaining({ programs: [program] }));
+  });
+  it("renders true zero totals after a filter has no matches", () => {
+    state.values.set(0, "Tidak ada");
+    const tree = ReportsView({ currentUser: operator, programs: [program], onNotify: vi.fn() });
+    expect(text(tree)).toContain(currency(0)); expect(text(tree)).not.toContain(currency(1000));
+  });
+});

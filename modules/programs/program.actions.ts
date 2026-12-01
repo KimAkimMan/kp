@@ -5,6 +5,7 @@ import { sanitizeInputObject } from "./input-sanitizer";
 import { fromDbLabel, PROGRAM_STATUS_FROM_DB } from "@/lib/db-status";
 import { programActionSelect } from "./program-action.dto";
 import { resolveProgressUploads } from "./progress-upload.guard";
+import { assertLockedProgramEditor, canonicalUnit } from "./program-mutation.guard";
 
 export type CreateProgressInput = {
   tanggal: string;
@@ -34,7 +35,8 @@ function parseDate(value: string): Date {
 }
 
 export const programActions = {
-  async addProgress(programId: number, input: CreateProgressInput, userId: number, userName: string) {
+  async addProgress(programId: number, input: CreateProgressInput, userId: number, _userName: string) {
+    void _userName; // Display names are resolved from the current active actor under lock.
     const date = parseDate(input.tanggal);
     // Sanitasi input teks dari client untuk mencegah XSS/injection.
     sanitizeInputObject(input as Record<string, unknown>);
@@ -50,14 +52,19 @@ export const programActions = {
       }
       const program = await tx.program.findFirst({ where: { id: programId, deletedAt: null } });
       if (!program) throw new ApiError("PROGRAM_NOT_FOUND", "Program tidak ditemukan.", 404);
+      const actor = await assertLockedProgramEditor(tx, program, userId);
       if (fromDbLabel(PROGRAM_STATUS_FROM_DB, locked[0].status) === ProgramStatus.SELESAI_DIKERJAKAN) {
         throw new ApiError("PROGRAM_COMPLETED", "Program yang sudah selesai tidak dapat diubah.", 409);
       }
       // Validasi kumulatif: realisasi saat ini + nilai baru <= target
       const totalCurrent = Number(program.realisasi ?? 0);
-      const requested = Number(input.nilai);
+      const requested = Math.round(Number(input.nilai) * 1000) / 1000;
       const target = Number(program.target ?? 0);
-      if (target > 0 && totalCurrent + requested > target) {
+      if (target <= 0) throw new ApiError("TARGET_BELUM_DITETAPKAN", "Tetapkan target positif sebelum melaporkan progres.", 409);
+      if (!Number.isFinite(requested) || requested < 0) throw new ApiError("VALIDATION_ERROR", "Nilai progres harus berupa angka nol atau lebih.", 400);
+      if (canonicalUnit(input.satuan) !== canonicalUnit(program.satuan)) throw new ApiError("VALIDATION_ERROR", "Satuan progres harus sama dengan satuan kegiatan.", 400);
+      const cumulative = Math.round((totalCurrent + requested) * 1000) / 1000;
+      if (cumulative > target) {
         throw new ApiError(
           "PROGRESS_EXCEEDS_TARGET",
           `Realisasi kumulatif (${totalCurrent + requested}) melebihi target program (${target}).`,
@@ -83,13 +90,13 @@ export const programActions = {
           programId,
           tanggal: date,
           tahap: input.tahap,
-          nilai: input.nilai,
+          nilai: requested,
           satuan: input.satuan,
           keterangan: input.keterangan,
           foto: input.foto ?? false,
           storageKey,
           originalName,
-          penginput: userName,
+          penginput: actor.nama,
           inputById: userId,
           status: progressStatus,
         },
@@ -104,7 +111,7 @@ export const programActions = {
           data: {
             tanggal: date,
             tahap: input.tahap,
-            volume: input.nilai,
+            volume: requested,
             satuan: input.satuan,
             persentase: Number(program.target) > 0
               ? Math.min(100, (input.nilai / Number(program.target)) * 100)
@@ -134,7 +141,7 @@ export const programActions = {
             programId,
             tanggal: date,
             tahap: input.tahap,
-            volume: input.nilai,
+            volume: requested,
             satuan: input.satuan,
             persentase:
               Number(program.target) > 0
@@ -158,8 +165,8 @@ export const programActions = {
           // Realisasi diperbarui segera saat progres diajukan (langsung DIVERIFIKASI)
           // agar operator melihat capaian secara real-time. Verifikasi admin
           // hanya menyetujui atau menolak, realisasi sudah tercatat.
-          realisasi: Number(program.realisasi ?? 0) + Number(input.nilai),
-          realisasiVolume: Number(program.realisasiVolume ?? 0) + Number(input.nilai),
+          realisasi: cumulative,
+          realisasiVolume: cumulative,
           ...(program.status === ProgramStatus.BELUM_DIKERJAKAN
             ? { status: ProgramStatus.SEDANG_DIKERJAKAN }
             : {}),
@@ -170,7 +177,8 @@ export const programActions = {
     });
   },
 
-  async addCost(programId: number, input: CreateCostInput, userId: number, userName: string) {
+  async addCost(programId: number, input: CreateCostInput, userId: number, _userName: string) {
+    void _userName; // Display names are resolved from the current active actor under lock.
     const date = parseDate(input.tanggal);
     // Sanitasi input teks dari client untuk mencegah XSS/injection.
     sanitizeInputObject(input as Record<string, unknown>);
@@ -185,11 +193,14 @@ export const programActions = {
       }
       const program = await tx.program.findFirst({ where: { id: programId, deletedAt: null } });
       if (!program) throw new ApiError("PROGRAM_NOT_FOUND", "Program tidak ditemukan.", 404);
+      const actor = await assertLockedProgramEditor(tx, program, userId);
       if (fromDbLabel(PROGRAM_STATUS_FROM_DB, locked[0].status) === ProgramStatus.SELESAI_DIKERJAKAN) {
         throw new ApiError("PROGRAM_COMPLETED", "Program yang sudah selesai tidak dapat diubah.", 409);
       }
-      const nextUsage = Number(locked[0].penggunaan ?? 0) + input.nominal;
-      if (Number(locked[0].pagu ?? 0) > 0 && nextUsage > Number(locked[0].pagu)) {
+      if (Number(program.pagu) <= 0) throw new ApiError("PAGU_BELUM_DITETAPKAN", "Tetapkan pagu anggaran sebelum mengajukan biaya.", 409);
+      if (!Number.isFinite(input.nominal) || input.nominal < 0) throw new ApiError("VALIDATION_ERROR", "Nominal biaya harus berupa angka nol atau lebih.", 400);
+      const nextUsage = Number(program.penggunaan ?? 0) + input.nominal;
+      if (nextUsage > Number(program.pagu)) {
         throw new ApiError("COST_EXCEEDS_BUDGET", "Penggunaan biaya melebihi pagu program.", 400);
       }
       const cost = await tx.programCost.create({
@@ -198,7 +209,7 @@ export const programActions = {
           tanggal: date,
           uraian: input.uraian,
           nominal: input.nominal,
-          input: userName,
+          input: actor.nama,
           inputById: userId,
           bukti: input.bukti ?? false,
         },
@@ -209,7 +220,8 @@ export const programActions = {
     });
   },
 
-  async markComplete(programId: number, userId: number, userName: string, foto = false) {
+  async markComplete(programId: number, userId: number, _userName: string, foto = false) {
+    void _userName;
     return prisma.$transaction(async (tx) => {
       const locked = await tx.$queryRawUnsafe<Array<{
         id: number;
@@ -228,6 +240,7 @@ export const programActions = {
         where: { id: programId, deletedAt: null },
       });
       if (!program) throw new ApiError("PROGRAM_NOT_FOUND", "Program tidak ditemukan.", 404);
+      const actor = await assertLockedProgramEditor(tx, program, userId);
       if (fromDbLabel(PROGRAM_STATUS_FROM_DB, locked[0].status) === ProgramStatus.SELESAI_DIKERJAKAN) {
         throw new ApiError("PROGRAM_COMPLETED", "Program sudah selesai.", 409);
       }
@@ -239,11 +252,12 @@ export const programActions = {
           409,
         );
       }
-      if (Number(locked[0].target) > 0 && Number(locked[0].realisasi) < Number(locked[0].target)) {
+      if (Number(program.target) <= 0) throw new ApiError("TARGET_BELUM_DITETAPKAN", "Tetapkan target positif sebelum menyelesaikan kegiatan.", 409);
+      if (Number(program.realisasi) < Number(program.target)) {
         throw new ApiError("PROGRAM_NOT_READY_TO_COMPLETE", "Realisasi belum mencapai target.", 409);
       }
       const date = new Date();
-      const history = await tx.programHistory.create({
+      await tx.programHistory.create({
         data: {
           programId,
           tanggal: date,
@@ -252,7 +266,7 @@ export const programActions = {
           satuan: program.satuan,
           keterangan: "Kegiatan ditandai selesai. Pagu anggaran terpakai penuh.",
           foto,
-          penginput: userName,
+          penginput: actor.nama,
           inputById: userId,
           status: ProgramStatus.SELESAI_DIKERJAKAN,
         },

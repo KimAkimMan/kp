@@ -4,6 +4,12 @@ import { ProgramAssignmentStatus } from "@/generated/prisma/client";
 import type { CreateProgramInput } from "./program.types";
 import type { ProgramListFilters, UpdateProgramInput } from "./program.types";
 import { publicUserSelect } from "../auth/auth.repository";
+import { lockProgram, requireActiveProgramActor, assertLockedProgramEditor, normalizeProgramMutation, recordTargetChange, assertProgramPatchFields } from "./program-mutation.guard";
+import { assignProgramOwner, inspectActiveAssignments } from "./program-ownership";
+
+function programWriteData<T extends object, K extends keyof T>(input: T, omitted: readonly K[]): Omit<T, K> {
+  return Object.fromEntries(Object.entries(input).filter(([key, value]) => value !== undefined && !omitted.includes(key as K))) as Omit<T, K>;
+}
 
 export const programRepository = {
   async findMany(filters: ProgramListFilters = {}) {
@@ -99,383 +105,143 @@ export const programRepository = {
   },
 
   async create(input: CreateProgramInput) {
-    const createdById = input.createdById ?? 0;
-    // Pagu dan nilaiKontrak ditentukan oleh operator bersama CV,
-    // bukan admin saat inisiasi. Default pagu 0, nilaiKontrak null.
-    const paguValue = Number(input.pagu ?? 0);
-    const nilaiKontrakValue = input.nilaiKontrak ?? null;
-
-    // Validasi operatorPengelolaId harus merupakan user aktif dengan role OPERATOR.
-    let operatorPengelolaNama: string | null = null;
-    if (input.operatorPengelolaId !== null && input.operatorPengelolaId !== undefined) {
-      const operator = await prisma.user.findUnique({
-        where: { id: input.operatorPengelolaId, isActive: true, deletedAt: null },
-        select: { id: true, nama: true, role: true },
-      });
-      if (!operator || operator.role !== "OPERATOR") {
-        throw new ApiError(
-          "VALIDATION_ERROR",
-          "Operator pengelola harus berupa user aktif dengan role Operator.",
-          400,
-        );
-      }
-      operatorPengelolaNama = operator.nama;
-    }
-
-    const recentDuplicate = await prisma.program.findFirst({
-      where: {
-        deletedAt: null,
-        createdById,
-        nama: input.nama,
-        kategori: input.kategori,
-        lokasi: input.lokasi,
-        periode: input.periode,
-        satuan: input.satuan,
-        target: input.target,
-        pagu: paguValue,
-        createdAt: { gte: new Date(Date.now() - 300_000) },
-      },
-      orderBy: { createdAt: "desc" },
-    });
-    if (recentDuplicate) return { program: recentDuplicate, isDuplicate: true };
-
+    const createdById = input.createdById;
+    if (!createdById) throw new ApiError("FORBIDDEN", "Pelaku pembuatan kegiatan wajib diketahui.", 403);
     return prisma.$transaction(async (tx) => {
-      const program = await tx.program.create({
-        data: {
-          ...input,
-          createdById,
-          namaKegiatan: input.namaKegiatan ?? input.nama,
-          targetAwal: input.targetAwal ?? input.target,
-          targetVolume: input.targetVolume ?? input.target,
-          realisasi: input.realisasi ?? 0,
-          realisasiVolume: input.realisasiVolume ?? 0,
-          status: input.status ?? "BELUM_DIKERJAKAN",
-          update: input.update ?? "Belum ada pembaruan",
-          sumber: input.sumber ?? "Input API",
-          catatan: input.catatan ?? "",
-          penggunaan: input.penggunaan ?? 0,
-          penggunaanBiaya: input.penggunaanBiaya ?? 0,
-          pagu: paguValue,
-          nilaiKontrak: nilaiKontrakValue,
-          // Sinkronkan string nama operator saat ID disediakan (B-08).
-          ...(operatorPengelolaNama !== null
-            ? { operatorPengelola: operatorPengelolaNama }
-            : {}),
-        },
-      });
-
-      // Buat penugasan operator dalam transaksi yang sama jika operatorPengelolaId disediakan.
-      if (input.operatorPengelolaId !== null && input.operatorPengelolaId !== undefined) {
-        await tx.programAssignment.create({
-          data: {
-            programId: program.id,
-            operatorId: input.operatorPengelolaId,
-            assignedById: createdById,
-            status: "DITUGASKAN",
-            notes: input.catatan ?? null,
-            assignedAt: new Date(),
-          },
-        });
-      }
-
+      await requireActiveProgramActor(tx, createdById, ["ADMIN"]);
+      const normalized = normalizeProgramMutation(input);
+      const data = programWriteData(normalized, ["targetChangeReason"] as const);
+      const operator = input.operatorPengelolaId == null ? null
+        : await requireActiveProgramActor(tx, input.operatorPengelolaId, ["OPERATOR"]);
+      const recentDuplicate = await tx.program.findFirst({ where: {
+        deletedAt: null, createdById, nama: input.nama, kategori: input.kategori,
+        lokasi: input.lokasi, periode: input.periode, satuan: input.satuan,
+        target: normalized.target, pagu: input.pagu ?? 0,
+        createdAt: { gte: new Date(Date.now() - 300_000) },
+      }, orderBy: { createdAt: "desc" } });
+      if (recentDuplicate) return { program: recentDuplicate, isDuplicate: true };
+      const program = await tx.program.create({ data: {
+        ...data, createdById, namaKegiatan: input.namaKegiatan ?? input.nama,
+        operatorPengelolaId: operator?.id ?? null, operatorPengelola: operator?.nama ?? null,
+        targetAwal: normalized.targetAwal ?? normalized.target, targetVolume: normalized.target,
+        realisasi: 0, realisasiVolume: 0, penggunaan: 0, penggunaanBiaya: 0,
+        status: "BELUM_DIKERJAKAN", pagu: input.pagu ?? 0, nilaiKontrak: input.nilaiKontrak ?? null,
+        update: input.update ?? "Belum ada pembaruan", sumber: input.sumber ?? "Input API", catatan: input.catatan ?? "",
+      } });
+      if (operator) await tx.programAssignment.create({ data: {
+        programId: program.id, operatorId: operator.id, assignedById: createdById,
+        status: "DITUGASKAN", notes: input.catatan ?? null, assignedAt: new Date(),
+      } });
+      if (operator) await tx.auditLog.create({ data: {
+        userId: createdById, action: "ASSIGN", entity: "Program", entityId: String(program.id),
+        details: { oldOwnerId: null, newOwnerId: operator.id, reason: input.catatan ?? null },
+      } });
       return { program, isDuplicate: false };
     });
   },
 
   async upsertByKode(input: CreateProgramInput, createdById: number) {
-    // Pagu dan nilaiKontrak ditentukan oleh operator bersama CV,
-    // bukan admin saat inisiasi. Default pagu 0, nilaiKontrak null.
-    const paguValue = Number(input.pagu ?? 0);
-    const nilaiKontrakValue = input.nilaiKontrak ?? null;
-
-    // Validasi operatorPengelolaId harus merupakan user aktif dengan role OPERATOR.
-    let operatorPengelolaNama: string | null = null;
-    if (input.operatorPengelolaId !== null && input.operatorPengelolaId !== undefined) {
-      const operator = await prisma.user.findUnique({
-        where: { id: input.operatorPengelolaId, isActive: true, deletedAt: null },
-        select: { id: true, nama: true, role: true },
-      });
-      if (!operator || operator.role !== "OPERATOR") {
-        throw new ApiError(
-          "VALIDATION_ERROR",
-          "Operator pengelola harus berupa user aktif dengan role Operator.",
-          400,
-        );
-      }
-      operatorPengelolaNama = operator.nama;
-    }
-
     return prisma.$transaction(async (tx) => {
-      const existing = await tx.program.findFirst({
-        where: { kode: input.kode, deletedAt: null },
-      });
-
-      const data = {
-        nama: input.nama,
-        kategori: input.kategori,
-        lokasi: input.lokasi,
-        periode: input.periode,
-        satuan: input.satuan,
-        target: input.target,
-        pagu: paguValue,
-        nilaiKontrak: nilaiKontrakValue,
-        namaKegiatan: input.namaKegiatan ?? input.nama,
-        kecamatan: input.kecamatan,
-        desaKelurahan: input.desaKelurahan,
-        detailLokasi: input.detailLokasi,
-        operatorPengelola: input.operatorPengelola ?? operatorPengelolaNama,
-        operatorPengelolaId: input.operatorPengelolaId,
-        targetAwal: input.targetAwal ?? input.target,
-        targetVolume: input.targetVolume ?? input.target,
-        realisasi: input.realisasi ?? 0,
-        realisasiVolume: input.realisasiVolume ?? 0,
-        status: input.status ?? "BELUM_DIKERJAKAN",
-        update: input.update ?? "Belum ada pembaruan",
-        sumber: input.sumber ?? "Input API",
-        catatan: input.catatan ?? "",
-        penggunaan: input.penggunaan ?? 0,
-        penggunaanBiaya: input.penggunaanBiaya ?? 0,
-      };
-
+      // Locate and lock by the unique code before reading any mutable program state.
+      await tx.$queryRawUnsafe(`SELECT id FROM Program WHERE kode = ? FOR UPDATE`, input.kode);
+      const existing = await tx.program.findFirst({ where: { kode: input.kode, deletedAt: null } });
+      const actor = await requireActiveProgramActor(tx, createdById, ["ADMIN"]);
       if (existing) {
-        // Jalur PUT existing tidak menyinkronkan assignment. Tolak pergantian
-        // owner; gunakan PATCH yang sudah memiliki sinkronisasi tersebut.
-        if (input.operatorPengelolaId !== undefined &&
-            input.operatorPengelolaId !== existing.operatorPengelolaId) {
-          throw new ApiError("USE_PROGRAM_UPDATE",
-            "Perubahan operator kegiatan harus melalui pembaruan kegiatan agar penugasan tetap sinkron.", 409);
+        await assertLockedProgramEditor(tx, existing, actor.id);
+        if (input.operatorPengelolaId !== undefined && input.operatorPengelolaId !== existing.operatorPengelolaId) {
+          throw new ApiError("USE_PROGRAM_UPDATE", "Alih penugasan harus melalui pembaruan kegiatan dengan alasan atau endpoint penugasan.", 409);
         }
-        // Samakan guard PATCH; aturan target nol tetap tidak diubah (A16 ditunda).
-        const currentRealisasi = Number(existing.realisasi ?? existing.realisasiVolume ?? 0);
-        if (input.target > 0 && currentRealisasi > input.target) {
-          throw new ApiError("TARGET_BELOW_REALISASI",
-            `Target (${input.target}) tidak boleh lebih kecil dari realisasi (${currentRealisasi}).`, 400);
-        }
-        if (input.targetVolume !== undefined && input.targetVolume !== null &&
-            input.targetVolume > 0 && currentRealisasi > input.targetVolume) {
-          throw new ApiError("TARGET_BELOW_REALISASI",
-            `Target volume (${input.targetVolume}) tidak boleh lebih kecil dari realisasi (${currentRealisasi}).`, 400);
-        }
-        const nextPagu = input.pagu !== undefined ? Number(input.pagu) : Number(existing.pagu ?? 0);
-        const currentPenggunaan = Number(existing.penggunaan ?? existing.penggunaanBiaya ?? 0);
-        if (nextPagu < currentPenggunaan) {
-          throw new ApiError("PAGU_BELOW_USAGE",
-            `Pagu (${nextPagu}) tidak boleh lebih kecil dari penggunaan biaya (${currentPenggunaan}).`, 400);
-        }
-        // Saat update existing program, jangan overwrite field yang tidak
-        // secara eksplisit dikirim (realisasi, penggunaan, status, dll).
-        const updateData: Record<string, unknown> = {};
-        const explicitlySet = (k: string, v: unknown) => {
-          if (v !== undefined && v !== null) updateData[k] = v;
-        };
-        explicitlySet("nama", data.nama);
-        explicitlySet("kategori", data.kategori);
-        explicitlySet("lokasi", data.lokasi);
-        explicitlySet("periode", data.periode);
-        explicitlySet("satuan", data.satuan);
-        explicitlySet("target", data.target);
-        // Pagu dan nilaiKontrak hanya di-overwrite jika admin/operator
-        // secara eksplisit mengirimnya dalam update (bukan default 0 dari inisiasi).
-        if (input.pagu !== undefined) explicitlySet("pagu", data.pagu);
-        if (input.nilaiKontrak !== undefined) explicitlySet("nilaiKontrak", data.nilaiKontrak);
-        explicitlySet("namaKegiatan", data.namaKegiatan);
-        explicitlySet("kecamatan", data.kecamatan);
-        explicitlySet("desaKelurahan", data.desaKelurahan);
-        explicitlySet("detailLokasi", data.detailLokasi);
-        explicitlySet("operatorPengelola", data.operatorPengelola);
-        explicitlySet("operatorPengelolaId", data.operatorPengelolaId);
-        if (input.targetAwal !== undefined) explicitlySet("targetAwal", input.targetAwal);
-        if (input.targetVolume !== undefined) explicitlySet("targetVolume", input.targetVolume);
-        // Hanya overwrite realisasi/penggunaan/status jika secara eksplisit dikirim
-        if (input.realisasi !== undefined) explicitlySet("realisasi", input.realisasi);
-        if (input.realisasiVolume !== undefined) explicitlySet("realisasiVolume", input.realisasiVolume);
-        if (input.status !== undefined) explicitlySet("status", input.status);
-        if (input.penggunaan !== undefined) explicitlySet("penggunaan", input.penggunaan);
-        if (input.penggunaanBiaya !== undefined) explicitlySet("penggunaanBiaya", input.penggunaanBiaya);
-        explicitlySet("update", data.update);
-        explicitlySet("sumber", data.sumber);
-        explicitlySet("catatan", data.catatan);
-
-        const updated = await tx.program.update({
-          where: { id: existing.id },
-          data: updateData,
-        });
-        return { program: updated, created: false };
+        const normalized = normalizeProgramMutation(input, existing);
+        const data = programWriteData(normalized, ["targetChangeReason", "operatorPengelolaId", "operatorPengelola", "createdById",
+          "realisasi", "realisasiVolume", "penggunaan", "penggunaanBiaya", "status"] as const);
+        const program = await tx.program.update({ where: { id: existing.id, deletedAt: null }, data });
+        await recordTargetChange(tx, existing, normalized, actor.id, actor.nama);
+        return { program, created: false };
       }
-
-      const program = await tx.program.create({
-        data: { ...data, kode: input.kode, createdById },
-      });
-
-      if (input.operatorPengelolaId !== null && input.operatorPengelolaId !== undefined) {
-        await tx.programAssignment.create({
-          data: {
-            programId: program.id,
-            operatorId: input.operatorPengelolaId,
-            assignedById: createdById,
-            status: "DITUGASKAN",
-            notes: input.catatan ?? null,
-            assignedAt: new Date(),
-          },
-        });
-      }
-
+      const normalized = normalizeProgramMutation(input);
+      const data = programWriteData(normalized, ["targetChangeReason"] as const);
+      const operator = input.operatorPengelolaId == null ? null
+        : await requireActiveProgramActor(tx, input.operatorPengelolaId, ["OPERATOR"]);
+      const program = await tx.program.create({ data: {
+        ...data, createdById, namaKegiatan: input.namaKegiatan ?? input.nama,
+        operatorPengelolaId: operator?.id ?? null, operatorPengelola: operator?.nama ?? null,
+        targetAwal: normalized.targetAwal ?? normalized.target, targetVolume: normalized.target,
+        pagu: input.pagu ?? 0, nilaiKontrak: input.nilaiKontrak ?? null,
+        realisasi: 0, realisasiVolume: 0, penggunaan: 0, penggunaanBiaya: 0, status: "BELUM_DIKERJAKAN",
+        update: input.update ?? "Belum ada pembaruan", sumber: input.sumber ?? "Input API", catatan: input.catatan ?? "",
+      } });
+      if (operator) await tx.programAssignment.create({ data: {
+        programId: program.id, operatorId: operator.id, assignedById: createdById,
+        status: "DITUGASKAN", notes: input.catatan ?? null, assignedAt: new Date(),
+      } });
+      if (operator) await tx.auditLog.create({ data: {
+        userId: createdById, action: "ASSIGN", entity: "Program", entityId: String(program.id),
+        details: { oldOwnerId: null, newOwnerId: operator.id, reason: input.catatan ?? null },
+      } });
       return { program, created: true };
     });
   },
 
-  async claim(id: number, operatorId: number, operatorName: string, assignedById: number) {
+  async claim(id: number, operatorId: number, _operatorName: string, assignedById: number) {
     return prisma.$transaction(async (tx) => {
-      // Atomic claim: update only if unassigned (operatorPengelolaId = null)
-      // This is atomic at DB level - only one transaction can succeed
-      const claimed = await tx.program.updateMany({
-        where: { id, deletedAt: null, operatorPengelolaId: null },
-        data: {
-          operatorPengelolaId: operatorId,
-          operatorPengelola: operatorName,
-        },
-      });
-
-      if (claimed.count === 0) {
-        // No rows updated - either not found, deleted, or already assigned
-        // Check which case for proper return value
-        const program = await tx.program.findFirst({ where: { id, deletedAt: null } });
-        if (!program) return null; // Not found or deleted
-        if (program.operatorPengelolaId === operatorId) {
-          // Already assigned to this operator - idempotent: ensure assignment exists
-          const existingAssignment = await tx.programAssignment.findFirst({
-            where: {
-              programId: id,
-              operatorId,
-              status: { in: ["DITUGASKAN", "DITERIMA"] },
-            },
-          });
-          if (!existingAssignment) {
-            await tx.programAssignment.create({
-              data: {
-                programId: id,
-                operatorId,
-                assignedById,
-                status: ProgramAssignmentStatus.DITERIMA,
-                acceptedAt: new Date(),
-              },
-            });
-          }
-          return tx.program.findUnique({
-            where: { id },
-            include: { operator: { select: publicUserSelect }, histories: true, progressEntries: true, costs: true, assignments: true },
-          });
-        }
-        // Assigned to someone else
-        return false;
+      await tx.$queryRawUnsafe(`SELECT id FROM Program WHERE id = ? FOR UPDATE`, id);
+      const program = await tx.program.findFirst({ where: { id, deletedAt: null } });
+      if (!program) return null;
+      const operator = await requireActiveProgramActor(tx, operatorId, ["OPERATOR"]);
+      if (program.status === "SELESAI_DIKERJAKAN") throw new ApiError("PROGRAM_COMPLETED", "Kegiatan sudah selesai.", 409);
+      if (program.operatorPengelolaId !== null && program.operatorPengelolaId !== operatorId) return false;
+      const active = await inspectActiveAssignments(tx, program);
+      const oldOwnerId = program.operatorPengelolaId;
+      if (assignedById !== operatorId) throw new ApiError("FORBIDDEN", "Operator tidak dapat mengambil kegiatan atas nama pengguna lain.", 403);
+      if (oldOwnerId === null) {
+        const claimed = await tx.program.updateMany({
+          where: { id, deletedAt: null, operatorPengelolaId: null },
+          data: { operatorPengelolaId: operatorId, operatorPengelola: operator.nama },
+        });
+        if (claimed.count !== 1) return false;
       }
-
-      // Claim succeeded - create assignment record within same transaction
-      await tx.programAssignment.create({
-        data: {
-          programId: id,
-          operatorId,
-          assignedById,
-          status: ProgramAssignmentStatus.DITERIMA,
-          acceptedAt: new Date(),
-        },
-      });
-
-      return tx.program.findUnique({
-        where: { id },
-        include: { operator: { select: publicUserSelect }, histories: true, progressEntries: true, costs: true, assignments: true },
-      });
+      if (!active.length) await tx.programAssignment.create({ data: {
+        programId: id, operatorId, assignedById, status: ProgramAssignmentStatus.DITERIMA, acceptedAt: new Date(),
+      } });
+      if (oldOwnerId === null || !active.length) await tx.auditLog.create({ data: {
+        userId: operatorId, action: "CLAIM", entity: "Program", entityId: String(id),
+        details: { oldOwnerId, newOwnerId: operatorId, reason: "Pengambilan kegiatan oleh operator" },
+      } });
+      // An existing DITUGASKAN remains DITUGASKAN; explicit accept acknowledges it.
+      return tx.program.findUnique({ where: { id }, include: {
+        operator: { select: publicUserSelect }, histories: true, progressEntries: true, costs: true, assignments: true,
+      } });
     });
   },
 
-  async update(id: number, input: UpdateProgramInput) {
+  async update(id: number, input: UpdateProgramInput, actorId: number) {
     return prisma.$transaction(async (tx) => {
-      // Lock program row untuk mencegah race condition pada sinkronisasi assignment.
-      const locked = await tx.$queryRawUnsafe<Array<{ id: number; deletedAt: unknown }>>(
-        `SELECT id, deletedAt FROM Program WHERE id = ? FOR UPDATE`,
-        id,
-      );
-      if (!locked || locked.length === 0) return null;
-      const existing = await tx.program.findFirst({
-        where: { id, deletedAt: null },
-        select: { operatorPengelolaId: true },
-      });
-      if (!existing) return null;
-
-      // Jika operatorPengelolaId berubah, sinkronkan operatorPengelola string
-      let operatorPengelola: string | null | undefined = undefined;
-      if (input.operatorPengelolaId !== undefined && input.operatorPengelolaId !== existing.operatorPengelolaId) {
-        if (input.operatorPengelolaId !== null) {
-          const user = await tx.user.findUnique({
-            where: { id: input.operatorPengelolaId, isActive: true, deletedAt: null },
-            select: { nama: true, role: true },
-          });
-          if (!user || user.role !== "OPERATOR") {
-            throw new ApiError(
-              "VALIDATION_ERROR",
-              "Operator pengelola harus berupa user aktif dengan role Operator.",
-              400,
-            );
-          }
-          operatorPengelola = user.nama;
-        } else {
-          operatorPengelola = null;
-        }
+      const existing = await lockProgram(tx, id);
+      const actor = await assertLockedProgramEditor(tx, existing, actorId);
+      const normalized = normalizeProgramMutation(input, existing);
+      const { assignmentNotes, operatorPengelolaId } = normalized;
+      const data = programWriteData(normalized, ["targetChangeReason", "assignmentNotes", "operatorPengelolaId", "operatorPengelola", "createdById"] as const);
+      assertProgramPatchFields(input, actor.role);
+      if (operatorPengelolaId !== undefined && operatorPengelolaId !== existing.operatorPengelolaId) {
+        await assignProgramOwner(tx, existing, operatorPengelolaId, actor.id, assignmentNotes);
       }
-
-      const program = await tx.program.update({
-        where: { id, deletedAt: null },
-        data: {
-          ...input,
-          ...(operatorPengelola !== undefined ? { operatorPengelola } : {}),
-          ...(input.tanggalMulai === undefined ? {} : { tanggalMulai: input.tanggalMulai ? new Date(input.tanggalMulai) : null }),
-          ...(input.tanggalSelesai === undefined ? {} : { tanggalSelesai: input.tanggalSelesai ? new Date(input.tanggalSelesai) : null }),
-        },
-        include: { operator: { select: publicUserSelect }, histories: true, costs: true },
-      });
-
-      if (input.operatorPengelolaId !== undefined) {
-        await tx.programAssignment.updateMany({
-          where: {
-            programId: id,
-            status: { in: ["DITUGASKAN", "DITERIMA"] },
-            ...(existing.operatorPengelolaId === null
-              ? {}
-              : { operatorId: { not: input.operatorPengelolaId ?? -1 } }),
-          },
-          data: { status: "DILEPAS", releasedAt: new Date() },
-        });
-
-        if (input.operatorPengelolaId !== null) {
-          const activeAssignment = await tx.programAssignment.findFirst({
-            where: {
-              programId: id,
-              operatorId: input.operatorPengelolaId,
-              status: { in: ["DITUGASKAN", "DITERIMA"] },
-            },
-          });
-          if (!activeAssignment) {
-            await tx.programAssignment.create({
-              data: {
-                programId: id,
-                operatorId: input.operatorPengelolaId,
-                assignedById: null,
-                status: "DITUGASKAN",
-              },
-            });
-          }
-        }
-      }
-
+      const program = await tx.program.update({ where: { id, deletedAt: null }, data: {
+        ...data,
+        ...(input.tanggalMulai === undefined ? {} : { tanggalMulai: input.tanggalMulai ? new Date(input.tanggalMulai) : null }),
+        ...(input.tanggalSelesai === undefined ? {} : { tanggalSelesai: input.tanggalSelesai ? new Date(input.tanggalSelesai) : null }),
+      }, include: { operator: { select: publicUserSelect }, histories: true, costs: true } });
+      await recordTargetChange(tx, existing, normalized, actor.id, actor.nama);
       return program;
     });
   },
 
-  delete(id: number, deletedById: number) {
-    return prisma.program.update({
-      where: { id },
-      data: { deletedAt: new Date(), deletedById },
-      select: { id: true, deletedAt: true },
+  async delete(id: number, deletedById: number) {
+    return prisma.$transaction(async (tx) => {
+      await lockProgram(tx, id);
+      await requireActiveProgramActor(tx, deletedById, ["ADMIN"]);
+      // Soft deletion preserves survey conversion metadata, links, and all histories (K07).
+      return tx.program.update({ where: { id, deletedAt: null }, data: { deletedAt: new Date(), deletedById },
+        select: { id: true, deletedAt: true } });
     });
   },
 

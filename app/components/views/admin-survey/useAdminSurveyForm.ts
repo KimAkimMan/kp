@@ -138,6 +138,8 @@ export function useAdminSurveyForm({
   const handleOpenConversionModal = useCallback(
     (srv: FieldSurvey, e?: React.MouseEvent) => {
       if (e) e.stopPropagation();
+      const workflow = getSurveyWorkflow(srv);
+      if (!workflow.isVerified || workflow.isConverted || srv.programId != null) return;
       setConvertingSurvey(srv);
       setConvertedNama(srv.namaKegiatan);
       setConvertedKategori(srv.kategori || "Jalan Lingkungan");
@@ -153,12 +155,10 @@ export function useAdminSurveyForm({
       setConvertedKecamatan(srv.kecamatan);
       setConvertedDesa(srv.desaKelurahan);
       setConvertedDetailLokasi(srv.detailLokasi);
-      const surveyorOp = operatorOptions.find(
-        (op) => op.nama === srv.surveyor || op.email === srv.surveyor
-      );
-      setConvertedOperatorId(surveyorOp ? String(surveyorOp.id) : "");
+      // Admin explicitly confirms either an operator or "Belum ditugaskan".
+      setConvertedOperatorId("");
     },
-    [operatorOptions]
+    []
   );
 
   const handleConfirmConversion = useCallback(

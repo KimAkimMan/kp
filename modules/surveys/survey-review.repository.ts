@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { ApiError } from "@/lib/http/api-error";
+import { canReviewSurvey } from "./survey-workflow";
 
 export const surveyReviewRepository = {
   async review(
@@ -21,7 +22,7 @@ export const surveyReviewRepository = {
       if (["DIVERIFIKASI", "DIKONVERSI"].includes(survey.status)) {
         throw new ApiError("SURVEY_LOCKED", "Survey yang telah diverifikasi tidak dapat ditinjau ulang.", 409);
       }
-      const canReviewSubmitted = ["SELESAI_SURVEY", "MENUNGGU_VERIFIKASI"].includes(survey.status);
+      const canReviewSubmitted = canReviewSurvey(survey.status);
       if (!canReviewSubmitted) {
         throw new ApiError("SURVEY_NOT_READY_FOR_REVIEW", "Survey belum siap untuk keputusan review ini.", 409);
       }

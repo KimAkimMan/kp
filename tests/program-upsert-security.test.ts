@@ -11,7 +11,7 @@ import { parseUpsertProgramInput } from "@/modules/programs/program.schema";
 const existing = {
   id: 1, kode: "K-1", target: 10, targetAwal: 12, targetVolume: 10,
   realisasi: 8, realisasiVolume: 8, pagu: 100, penggunaan: 50, penggunaanBiaya: 50,
-  operatorPengelolaId: 7, operatorPengelola: "Operator 7", deletedAt: null,
+  operatorPengelolaId: 7, operatorPengelola: "Operator 7", deletedAt: null, satuan: "Unit", status: "SEDANG_DIKERJAKAN",
 };
 const body = {
   kode: "K-1", nama: "Kegiatan", kategori: "Jalan", lokasi: "Lokasi",
@@ -20,6 +20,11 @@ const body = {
 
 function setup(row: typeof existing | null = existing) {
   const tx = {
+    $queryRawUnsafe: vi.fn().mockResolvedValue(row ? [{ id: row.id }] : []),
+    user: { findFirst: vi.fn().mockImplementation(async ({ where }) => ({
+      id: where.id, nama: `Operator ${where.id}`, role: where.id === 1 ? "ADMIN" : "OPERATOR",
+    })) },
+    programHistory: { create: vi.fn() }, auditLog: { create: vi.fn() },
     program: {
       findFirst: vi.fn().mockResolvedValue(row),
       update: vi.fn().mockImplementation(({ data }) => ({ ...row, ...data })),
@@ -42,12 +47,12 @@ describe("A12 upsert invariants", () => {
     expect(tx.program.update).not.toHaveBeenCalled();
   });
 
-  it("mempertahankan target awal dan target volume ketika tidak dikirim", async () => {
+  it("mempertahankan target awal tetapi sinkronkan alias target volume saat target berubah", async () => {
     const tx = setup();
-    const result = await programRepository.upsertByKode(parseUpsertProgramInput({ ...body, target: 11 }), 1);
-    expect(result.program).toMatchObject({ target: 11, targetAwal: 12, targetVolume: 10 });
+    const result = await programRepository.upsertByKode(parseUpsertProgramInput({ ...body, target: 11, targetChangeReason: "Perubahan lingkup" }), 1);
+    expect(result.program).toMatchObject({ target: 11, targetAwal: 12, targetVolume: 11 });
     expect(tx.program.update.mock.calls[0][0].data).not.toHaveProperty("targetAwal");
-    expect(tx.program.update.mock.calls[0][0].data).not.toHaveProperty("targetVolume");
+    expect(tx.program.update.mock.calls[0][0].data).toHaveProperty("targetVolume", 11);
   });
 
   it("parser PUT membedakan owner tidak dikirim dari permintaan mengosongkan owner", () => {
@@ -70,17 +75,17 @@ describe("A12 upsert invariants", () => {
     expect(tx.program.update).not.toHaveBeenCalled();
   });
 
-  it("menolak targetVolume eksplisit di bawah realisasi", async () => {
+  it("menolak targetVolume eksplisit yang berbeda dari target kanonis", async () => {
     const tx = setup();
     await expect(programRepository.upsertByKode(parseUpsertProgramInput({ ...body, targetVolume: 7 }), 1))
-      .rejects.toMatchObject({ code: "TARGET_BELOW_REALISASI", status: 400 });
+      .rejects.toMatchObject({ code: "VALIDATION_ERROR", status: 400 });
     expect(tx.program.update).not.toHaveBeenCalled();
   });
 
   it("menerima nilai batas dan mempertahankan penggunaan/realisasi", async () => {
     setup();
     const result = await programRepository.upsertByKode(parseUpsertProgramInput({
-      ...body, target: 8, targetVolume: 8, pagu: 50,
+      ...body, target: 8, targetVolume: 8, pagu: 50, targetChangeReason: "Koreksi lingkup",
     }), 1);
     expect(result.program).toMatchObject({ target: 8, pagu: 50, realisasi: 8, penggunaan: 50, targetAwal: 12 });
   });
@@ -102,16 +107,16 @@ describe("A12 upsert invariants", () => {
     expect(tx.programAssignment.updateMany).not.toHaveBeenCalled();
   });
 
-  it("hanya memperbarui baseline ketika targetAwal eksplisit", async () => {
+  it("baseline historis tidak dapat ditimpa meskipun targetAwal eksplisit", async () => {
     setup();
     await expect(programRepository.upsertByKode(parseUpsertProgramInput({ ...body, targetAwal: 13 }), 1))
-      .resolves.toMatchObject({ program: { targetAwal: 13, targetVolume: 10 } });
+      .rejects.toMatchObject({ code: "VALIDATION_ERROR", status: 400 });
   });
 
-  it("tidak mengubah kebijakan target nol PATCH yang ditunda", async () => {
+  it("menolak target nol jika sudah ada realisasi, sama dengan PATCH", async () => {
     setup();
     await expect(programRepository.upsertByKode(parseUpsertProgramInput({ ...body, target: 0 }), 1))
-      .resolves.toMatchObject({ program: { target: 0, targetAwal: 12 } });
+      .rejects.toMatchObject({ code: "TARGET_BELOW_REALISASI", status: 400 });
   });
 
   it("create melalui PUT tetap menggunakan default lama dan membuat assignment", async () => {

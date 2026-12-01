@@ -18,6 +18,7 @@ import {
   volumeStateToDimensions,
 } from "../../utils/volume";
 import { ModalFrame } from "./ModalFrame";
+import { Input } from "../ui/Input";
 
 interface ScheduleModalProps {
   program: Program;
@@ -72,7 +73,10 @@ export const ScheduleModal: React.FC<ScheduleModalProps> = ({
     manual: program.targetAwal && program.targetAwal > 0 ? String(program.targetAwal) : "",
   });
   const satuan = volume.satuan;
-  const targetAwal = resolveVolumeState(volume);
+  const hasBaseline = program.targetAwal > 0;
+  const targetAwal = hasBaseline ? program.targetAwal : resolveVolumeState(volume);
+  const [adjustTarget, setAdjustTarget] = useState(false);
+  const [targetChangeReason, setTargetChangeReason] = useState("");
   const [targetVolume, setTargetVolume] = useState<string>(
     program.target && program.target > 0 ? String(program.target) : ""
   );
@@ -89,12 +93,14 @@ export const ScheduleModal: React.FC<ScheduleModalProps> = ({
       : ""
   );
   const [noKontrak, setNoKontrak] = useState(program.noKontrak || "");
+  const [periode, setPeriode] = useState(program.periode || "");
+  const periodYear = program.periode?.match(/\b(?:19|20)\d{2}\b/)?.[0];
 
   const [tanggalMulai, setTanggalMulai] = useState(
-    formatForDateOnly(program.tanggalMulai) || "2026-01-01"
+    formatForDateOnly(program.tanggalMulai) || (periodYear ? `${periodYear}-01-01` : "")
   );
   const [tanggalSelesai, setTanggalSelesai] = useState(
-    formatForDateOnly(program.tanggalSelesai) || "2026-12-31"
+    formatForDateOnly(program.tanggalSelesai) || (periodYear ? `${periodYear}-12-31` : "")
   );
 
   // Periode otomatis dari tanggal awal s/d akhir pelaksanaan.
@@ -118,7 +124,7 @@ export const ScheduleModal: React.FC<ScheduleModalProps> = ({
     e.preventDefault();
 
     const tAwal = targetAwal ?? 0;
-    const tVol = Number(targetVolume);
+    const tVol = adjustTarget ? Number(targetVolume) : (program.target > 0 ? program.target : tAwal);
 
     if (!Number.isFinite(tAwal) || tAwal <= 0) {
       setError("Target Awal wajib berupa angka lebih besar dari 0.");
@@ -132,6 +138,10 @@ export const ScheduleModal: React.FC<ScheduleModalProps> = ({
       setError(
         "Target berjalan tidak boleh lebih kecil dari realisasi yang sudah tercatat."
       );
+      return;
+    }
+    if (adjustTarget && tVol !== program.target && !targetChangeReason.trim()) {
+      setError("Alasan penyesuaian target wajib diisi.");
       return;
     }
     if (!tanggalMulai) {
@@ -181,9 +191,10 @@ export const ScheduleModal: React.FC<ScheduleModalProps> = ({
     const volumeDims = volumeStateToDimensions(volume);
     onSave({
       satuan,
-      targetAwal: tAwal,
+      ...(!hasBaseline ? { targetAwal: tAwal } : {}),
       target: tVol,
       targetVolume: tVol,
+      ...(adjustTarget && tVol !== program.target ? { targetChangeReason: targetChangeReason.trim() } : {}),
       penyedia: penyedia.trim(),
       direktur: direktur.trim(),
       nilaiKontrak: parseRupiah(nilaiKontrak),
@@ -337,9 +348,12 @@ export const ScheduleModal: React.FC<ScheduleModalProps> = ({
           <VolumeFields
             value={volume}
             onChange={setVolume}
-            targetLabel="Target Awal"
-            readOnly={fromSurvey}
+            targetLabel="Target Pekerjaan"
+            readOnly={fromSurvey || hasBaseline}
           />
+          {hasBaseline && (
+            <p className="text-xs text-[#65778B]">Target awal {program.targetAwal} {formatUnitLabel(satuan)} disimpan sebagai riwayat dan tidak ditimpa saat menyimpan jadwal.</p>
+          )}
 
           {isRoad &&
             (fromSurvey ? (
@@ -384,20 +398,37 @@ export const ScheduleModal: React.FC<ScheduleModalProps> = ({
           </div>
           <div>
             <label className="block text-xs font-bold text-[#35536F] uppercase tracking-wider mb-1">
-              Target Volume Berjalan ({formatUnitLabel(satuan)}) *
+              Target Berjalan ({formatUnitLabel(satuan)})
             </label>
             <input
               type="number"
               step="any"
               min={program.realisasi}
-              value={targetVolume}
+              value={adjustTarget ? targetVolume : (program.target > 0 ? String(program.target) : String(targetAwal ?? ""))}
               onChange={(e) => setTargetVolume(e.target.value)}
+              readOnly={!adjustTarget}
               className="w-full border border-[#CCD9E4] rounded-xl px-3 py-2 text-sm bg-white font-semibold text-[#148B87]"
-              required
+              required={adjustTarget}
             />
             <span className="text-[10px] text-[#65778B] mt-0.5 block">
-              Tidak boleh kurang dari realisasi ({program.realisasi})
+              Mengikuti target pekerjaan. Tidak boleh kurang dari realisasi ({program.realisasi}).
             </span>
+            {program.target > 0 && (
+              <label className="flex items-center gap-2 text-xs mt-2 text-[#35536F]">
+                <input type="checkbox" checked={adjustTarget} onChange={(event) => setAdjustTarget(event.target.checked)} />
+                Sesuaikan Target
+              </label>
+            )}
+            {adjustTarget && (
+              <Input
+                aria-label="Alasan penyesuaian target"
+                value={targetChangeReason}
+                onChange={(event) => setTargetChangeReason(event.target.value)}
+                placeholder="Alasan penyesuaian target (wajib)"
+                required
+                className="w-full border border-[#CCD9E4] rounded-xl px-3 py-2 mt-2 text-sm"
+              />
+            )}
           </div>
         </div>
 

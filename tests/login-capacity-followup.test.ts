@@ -5,10 +5,13 @@ const request = (ip: string) => new NextRequest("http://localhost/api/auth/login
   headers: { "x-forwarded-for": ip },
 });
 
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => { vi.restoreAllMocks(); vi.unstubAllEnvs(); });
 
 async function freshLimiter() {
   vi.resetModules();
+  // Simulate an ingress that overwrites XFF with one validated client IP.
+  // Separate security-mufakat tests cover the safe untrusted-header default.
+  vi.stubEnv("TRUSTED_CLIENT_IP_HEADER", "x-forwarded-for");
   vi.spyOn(Date, "now").mockReturnValue(1_800_000_000_000);
   return (await import("@/modules/auth/rate-limit")).loginRateLimiter;
 }

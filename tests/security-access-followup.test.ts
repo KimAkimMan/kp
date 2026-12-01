@@ -40,6 +40,7 @@ const assignment = { id: 2, programId: 1, operatorId: 7, status: "DITERIMA" };
 function assignmentTx(owner: number | null = 7, other: { operatorId: number; operator: { nama: string } } | null = null) {
   const tx = {
     $queryRawUnsafe: vi.fn().mockResolvedValue([{ id: 1 }]),
+    user: { findFirst: vi.fn().mockImplementation(async ({ where }) => ({ id: where.id, nama: "Admin", role: "ADMIN" })) },
     program: { findFirst: vi.fn().mockResolvedValue({ id: 1, operatorPengelolaId: owner }), update: vi.fn() },
     programAssignment: { findUnique: vi.fn().mockResolvedValue(assignment),
       findFirst: vi.fn().mockResolvedValue(other), delete: vi.fn().mockResolvedValue(assignment) },
@@ -101,20 +102,18 @@ describe("A14 assignment delete sync follows release", () => {
   it("mengosongkan owner terakhir dan mencatat admin asli dalam transaksi sebelum delete", async () => {
     const tx = assignmentTx();
     await programAssignmentService.delete(2, { ...user("ADMIN"), id: 42 }, 1);
-    expect(tx.program.update).toHaveBeenCalledWith({ where: { id: 1 }, data: { operatorPengelolaId: null, operatorPengelola: null } });
+    expect(tx.program.update).toHaveBeenCalledWith({ where: { id: 1, deletedAt: null }, data: { operatorPengelolaId: null, operatorPengelola: null } });
     expect(tx.auditLog.create).toHaveBeenCalledWith({ data: {
-      userId: 42, action: "DELETE", entity: "ProgramAssignment", entityId: "2", details: { programId: 1, operatorId: 7 },
+      userId: 42, action: "DELETE", entity: "ProgramAssignment", entityId: "2", details: { programId: 1, operatorId: 7, oldOwnerId: 7, newOwnerId: null, reason: "Hapus penugasan" },
     } });
     expect(tx.$queryRawUnsafe.mock.invocationCallOrder[0]).toBeLessThan(tx.programAssignment.findUnique.mock.invocationCallOrder[0]);
     expect(tx.auditLog.create.mock.invocationCallOrder[0]).toBeLessThan(tx.programAssignment.delete.mock.invocationCallOrder[0]);
   });
-  it.each(["DITUGASKAN", "DITERIMA"])("memindahkan owner ke assignment aktif (%s)", async () => {
+  it.each(["DITUGASKAN", "DITERIMA"])("tidak memindahkan owner ke assignment legacy lain (%s)", async () => {
     const tx = assignmentTx(7, { operatorId: 9, operator: { nama: "Operator Lain" } });
     await programAssignmentService.delete(2, user("ADMIN"), 1);
-    expect(tx.programAssignment.findFirst).toHaveBeenCalledWith(expect.objectContaining({ where: {
-      programId: 1, id: { not: 2 }, status: { in: ["DITUGASKAN", "DITERIMA"] },
-    } }));
-    expect(tx.program.update).toHaveBeenCalledWith({ where: { id: 1 }, data: { operatorPengelolaId: 9, operatorPengelola: "Operator Lain" } });
+    expect(tx.programAssignment.findFirst).not.toHaveBeenCalled();
+    expect(tx.program.update).toHaveBeenCalledWith({ where: { id: 1, deletedAt: null }, data: { operatorPengelolaId: null, operatorPengelola: null } });
   });
   it("tidak mengubah owner yang berbeda dari assignment terhapus", async () => {
     const tx = assignmentTx(99);

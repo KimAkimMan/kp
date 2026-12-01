@@ -238,6 +238,7 @@ export function useAppState(): UseAppStateReturn {
       kondisi: kondisiMap[survey.kondisi],
       panjang: survey.panjang,
       lebar: survey.lebar,
+      tinggi: survey.tinggi,
       luasVolume: survey.luasVolume,
       satuan: survey.satuan,
       tipeKonstruksi: survey.tipeKonstruksi,
@@ -453,6 +454,8 @@ export function useAppState(): UseAppStateReturn {
           desaKelurahan: data.desaKelurahan,
           detailLokasi: data.detailLokasi,
           pagu: data.pagu,
+          satuan: data.satuan,
+          assignmentNotes: data.assignmentNotes,
           operatorPengelola: data.operatorPengelola,
           operatorPengelolaId: data.operatorPengelolaId === null
             ? null
@@ -463,8 +466,7 @@ export function useAppState(): UseAppStateReturn {
         await refreshPrograms();
         showToast("Master kegiatan berhasil diperbarui.");
       } else {
-        const uniqueSuffix = Math.random().toString(36).slice(-6);
-        const kode = `PKP-2026-${uniqueSuffix}`;
+        const kode = `PKP-${crypto.randomUUID()}`;
         const idempotencyKey = `activity-create-${kode}-${data.nama?.trim().toLowerCase()}`;
         await programApi.create({
           kode,
@@ -477,8 +479,8 @@ export function useAppState(): UseAppStateReturn {
           detailLokasi: data.detailLokasi ?? null,
           operatorPengelola: data.operatorPengelola ?? null,
           operatorPengelolaId: data.operatorPengelolaId ? Number(data.operatorPengelolaId) : null,
-          periode: "Januari–Desember 2026",
-          satuan: "Unit",
+          periode: data.periode?.trim() ?? "",
+          satuan: data.satuan || "Unit",
           target: data.target ?? 0,
           ...(data.pagu !== undefined && data.pagu !== null ? { pagu: data.pagu } : {}),
         }, { idempotencyKey });
@@ -540,12 +542,13 @@ export function useAppState(): UseAppStateReturn {
       showToast("Survey harus sudah diverifikasi dan belum dikonversi sebelum dijadikan kegiatan.", "error");
       return;
     }
-    const newKode = `PKP-2026-${String(Date.now()).slice(-6)}`;
+    const newKode = `PKP-${crypto.randomUUID()}`;
     try {
       await surveyApi.convert(survey.id, {
         kode: newKode,
         nama: customData?.nama || survey.namaKegiatan,
-        periode: "Januari–Desember 2026",
+        // Periode diisi operator; kode tetap stabil saat periode dikoreksi.
+        periode: customData?.periode?.trim() ?? "",
         satuan: customData?.satuan || survey.satuan || "m2",
         target: customData?.target ?? survey.luasVolume ?? survey.panjang ?? 1,
         pagu: customData?.pagu ?? survey.estimasiBiaya ?? 0,
@@ -574,6 +577,7 @@ export function useAppState(): UseAppStateReturn {
         target: data.target,
         targetAwal: data.targetAwal,
         targetVolume: data.targetVolume,
+        targetChangeReason: data.targetChangeReason,
         pagu: data.pagu,
         penyedia: data.penyedia,
         direktur: data.direktur,
@@ -598,12 +602,12 @@ export function useAppState(): UseAppStateReturn {
       if (
         currentUser?.role === "Operator" &&
         (apiErr.status === 403 || apiErr.status === 409) &&
-        targetProgramForSchedule
+        !operatorAssignment(targetProgramForSchedule)
       ) {
         try {
           await programApi.claim(targetProgramForSchedule.id);
           await refreshPrograms();
-          showToast("Kegiatan berhasil diambil. Data kegiatan dan target berhasil disimpan.");
+
           // Coba ulang update setelah klaim
           await programApi.update(targetProgramForSchedule.id, {
             nama: data.nama,
@@ -617,6 +621,7 @@ export function useAppState(): UseAppStateReturn {
             target: data.target,
             targetAwal: data.targetAwal,
             targetVolume: data.targetVolume,
+            targetChangeReason: data.targetChangeReason,
             pagu: data.pagu,
             penyedia: data.penyedia,
             direktur: data.direktur,

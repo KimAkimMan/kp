@@ -6,6 +6,8 @@ import { surveyPhotoService } from "@/modules/surveys/survey-photo.service";
 import type { AuthenticatedUser } from "@/modules/auth/auth.types";
 import { ApiError } from "@/lib/http/api-error";
 import { operationRateLimiter } from "@/modules/auth/rate-limit";
+import { readBoundedFormData } from "@/lib/http/body-limit";
+import { MAX_FILE_SIZE } from "@/lib/storage";
 
 type Context = { params: Promise<{ id: string }> };
 
@@ -26,7 +28,10 @@ export async function POST(request: NextRequest, context: Context) {
         throw new ApiError("RATE_LIMITED", "Terlalu banyak request. Coba lagi nanti.", 429);
       }
       const surveyId = (await context.params).id;
-      const formData = await request.formData();
+      await surveyPhotoService.assertCanManage(surveyId, user as AuthenticatedUser);
+      // One file (10 MiB) plus bounded multipart headers/text overhead. Count
+      // actual streamed bytes before formData, not just Content-Length.
+      const formData = await readBoundedFormData(request, MAX_FILE_SIZE + 64 * 1024);
       const file = formData.get("file");
       const caption = formData.get("caption") as string | null;
       const latitude = formData.get("latitude") ? Number(formData.get("latitude")) : undefined;

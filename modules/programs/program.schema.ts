@@ -8,6 +8,21 @@ import { ApiError } from "@/lib/http/api-error";
 import type { CreateProgramInput } from "./program.types";
 import type { ProgramListFilters, UpdateProgramInput } from "./program.types";
 
+function parseProgramDimensionsAndDates(input: Record<string, unknown>) {
+  const result: Pick<CreateProgramInput, "panjang" | "lebarJalan" | "tinggi" | "tanggalMulai" | "tanggalSelesai"> = {};
+  for (const field of ["panjang", "lebarJalan", "tinggi"] as const) {
+    if (input[field] !== undefined) result[field] = input[field] === null ? null : nonNegativeNumber(input, field);
+  }
+  for (const field of ["tanggalMulai", "tanggalSelesai"] as const) {
+    if (input[field] !== undefined) {
+      const value = optionalString(input, field);
+      if (value && Number.isNaN(Date.parse(value))) throw new ApiError("VALIDATION_ERROR", `Field ${field} harus berupa tanggal valid.`, 400);
+      result[field] = value || null;
+    }
+  }
+  return result;
+}
+
 export function parseCreateProgramInput(body: unknown): CreateProgramInput {
   const input = parseJsonObject(body);
   // Field yang hanya boleh diubah melalui action khusus (bukan create biasa).
@@ -28,9 +43,11 @@ export function parseCreateProgramInput(body: unknown): CreateProgramInput {
     nama: requiredString(input, "nama"),
     kategori: requiredString(input, "kategori"),
     lokasi: requiredString(input, "lokasi"),
-    periode: requiredString(input, "periode"),
+    periode: input.periode === "" ? "" : requiredString(input, "periode"),
     satuan: requiredString(input, "satuan"),
     target: nonNegativeNumber(input, "target") as number,
+    targetChangeReason: input.targetChangeReason !== undefined ? requiredString(input, "targetChangeReason") : undefined,
+    ...parseProgramDimensionsAndDates(input),
     // Pagu dan nilaiKontrak ditetapkan oleh operator bersama CV,
     // bukan oleh admin saat inisiasi. Default 0 / null.
     pagu:
@@ -67,7 +84,7 @@ export function parseUpsertProgramInput(body: unknown): CreateProgramInput {
   const raw = parseJsonObject(body);
   const input = parseCreateProgramInput(raw);
   // PUT existing tidak boleh menganggap field absen sebagai perintah reset.
-  for (const field of ["operatorPengelolaId", "targetVolume"] as const) {
+  for (const field of ["operatorPengelolaId", "targetVolume", "nilaiKontrak"] as const) {
     if (raw[field] === undefined) delete input[field];
   }
   return input;
@@ -98,7 +115,11 @@ export function parseUpdateProgramInput(body: unknown): UpdateProgramInput {
   ] as const;
   for (const field of numbers) {
     if (input[field] !== undefined) {
-      result[field] = nonNegativeNumber(input, field, false) as never;
+      if (input[field] === null && ["nilaiKontrak", "lebarJalan", "panjang", "tinggi"].includes(field)) {
+        result[field] = null as never;
+      } else {
+        result[field] = nonNegativeNumber(input, field) as never;
+      }
     }
   }
   if (input.operatorPengelolaId !== undefined) {
@@ -114,7 +135,7 @@ export function parseUpdateProgramInput(body: unknown): UpdateProgramInput {
       if (value && Number.isNaN(Date.parse(value))) {
         throw new ApiError("VALIDATION_ERROR", `Field ${field} harus berupa tanggal valid.`, 400);
       }
-      result[field] = value ?? null;
+      result[field] = value || null;
     }
   }
   if (input.status !== undefined) {
@@ -123,6 +144,9 @@ export function parseUpdateProgramInput(body: unknown): UpdateProgramInput {
       throw new ApiError("VALIDATION_ERROR", "Status program tidak valid.", 400);
     }
     result.status = status as UpdateProgramInput["status"];
+  }
+  for (const field of ["targetChangeReason", "assignmentNotes"] as const) {
+    if (input[field] !== undefined) result[field] = requiredString(input, field);
   }
   if (Object.keys(result).length === 0) {
     throw new ApiError("VALIDATION_ERROR", "Tidak ada data yang diubah.", 400);

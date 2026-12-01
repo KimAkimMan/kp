@@ -1,6 +1,8 @@
 # Bahan Mufakat Alur dan Logic Aplikasi
 
-Status: usulan keputusan, belum persetujuan implementasi.
+Status: rekomendasi telah dijadikan kontrak implementasi berdasarkan permintaan pengguna untuk melanjutkan seluruh mufakat/audit. Ini bukan lembar tanda tangan formal. Hasil kode, matriks aksi, tes, dan batas deployment terbaru ada di [IMPLEMENTASI_MUFAKAT_DAN_AUDIT.md](IMPLEMENTASI_MUFAKAT_DAN_AUDIT.md).
+
+Bagian kondisi aktual/rekomendasi di bawah mencatat audit awal `c26b781`, bukan seluruh perilaku working tree terbaru. Pengecualian rekomendasi K02: **periode ditentukan operator saat melengkapi kegiatan**. K06: Admin dapat meminta revisi atau menolak hasil survei dengan alasan jelas. Angka verifikasi lama dipertahankan sebagai riwayat, bukan hasil akhir terbaru.
 
 ## 1. Tujuan dan batas pembahasan
 
@@ -343,14 +345,14 @@ Tes ini belum membuktikan seluruh alur browser → API → database/storage → 
 
 | Kode | Keputusan final | Disetujui oleh | Catatan/pengecualian |
 | --- | --- | --- | --- |
-| K01 | Belum diputuskan | — | — |
-| K02 | Belum diputuskan | — | — |
-| K03 | Belum diputuskan | — | — |
-| K04 | Belum diputuskan | — | — |
-| K05 | Belum diputuskan | — | — |
-| K06 | Belum diputuskan | — | — |
-| K07 | Belum diputuskan | — | — |
-| O01 | Belum diputuskan | — | — |
+| K01 | Satu owner; alih tugas Admin eksplisit dengan alasan; release/delete owner menjadi kosong | Default rekomendasi pada arahan implementasi pengguna | DITUGASKAN sudah memberi ownership; konflik data lama tidak dibersihkan massal. |
+| K02 | Operator menentukan periode saat melengkapi kegiatan | Catatan pengguna pada mufakat | Master/konversi boleh kosong sementara; kode UUID tidak terikat tahun. |
+| K03 | Kategori/lokasi mengikuti survei terverifikasi | Default rekomendasi pada arahan implementasi pengguna | Sumber terkunci tidak dapat dioverride diam-diam. |
+| K04 | Pilih operator aktif atau belum ditugaskan secara eksplisit | Default rekomendasi pada arahan implementasi pengguna | null tidak fallback; field absen mempertahankan kompatibilitas klien lama. |
+| K05 | Pisahkan link asosiasi dan konversi formal | Default rekomendasi pada arahan implementasi pengguna | programId hanya konversi; relasi legacy ambigu ditahan dengan pesan khusus. |
+| K06 | Setujui/revisi/tolak; revisi/tolak wajib alasan; revisi diajukan ulang | Catatan pengguna dan default rekomendasi | SELESAI_SURVEY tetap kandidat review kompatibel. |
+| K07 | Riwayat konversi tetap setelah soft-delete kegiatan; tidak membuka konversi ulang | Default rekomendasi pada arahan implementasi pengguna | Tidak menambahkan aksi restore/penggantian atau mengubah data lama otomatis. |
+| O01 | Header IP tidak dipercaya secara default; store limiter terabstraksi | Default teknis defensif | Bukti ingress aktual, ambang kantor dan store multi-instance masih prasyarat deployment. |
 
 ## 14. Di luar scope persetujuan dokumen ini
 

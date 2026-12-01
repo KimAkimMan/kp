@@ -192,10 +192,10 @@ export type CreateCostInput = {
 export type ConvertSurveyInput = {
   kode: string;
   nama?: string;
-  periode: string;
+  periode?: string;
   satuan: string;
   target: number;
-  pagu: number;
+  pagu?: number;
   operatorPengelolaId?: number | null;
 };
 

@@ -23,6 +23,12 @@ function enumField<T extends string>(input: Record<string, unknown>, field: stri
 
 export function parseSurveyInput(body: unknown, partial = false): SurveyInput {
   const input = parseJsonObject(body);
+  if (input.programId !== undefined && (partial || input.programId !== null)) {
+    throw new ApiError("SURVEY_PROGRAM_RESERVED", "programId hanya diisi oleh konversi formal. Gunakan link survey-kegiatan untuk asosiasi biasa; relasi lama tidak diubah.", 400);
+  }
+  if (input.status === "PERLU_REVISI") {
+    throw new ApiError("VALIDATION_ERROR", "Gunakan aksi review dengan alasan untuk meminta revisi survey.", 400);
+  }
   const required = (field: string) => requiredString(input, field);
   const dateValue = input.tanggal === undefined ? undefined : required("tanggal");
   if (dateValue && Number.isNaN(Date.parse(dateValue))) {
@@ -69,7 +75,7 @@ export function parseSurveyInput(body: unknown, partial = false): SurveyInput {
     tanggal: dateValue as string,
     surveyor: required("surveyor"),
     surveyorId: optionalNumber("surveyorId"),
-    programId: optionalNumber("programId"),
+    programId: null,
     namaKegiatan: required("namaKegiatan"),
     kategori: required("kategori"),
     kecamatan: required("kecamatan"),

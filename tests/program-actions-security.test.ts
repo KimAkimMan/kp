@@ -12,12 +12,13 @@ import { publicUserSelect } from "@/modules/auth/auth.repository";
 
 const program = {
   id: 1, target: 10, realisasi: 10, realisasiVolume: 10, pagu: 100,
-  satuan: "Unit", status: "SEDANG_DIKERJAKAN", deletedAt: null,
+  satuan: "Unit", status: "SEDANG_DIKERJAKAN", deletedAt: null, operatorPengelolaId: 7,
 };
 
 function transaction() {
   return {
     $queryRawUnsafe: vi.fn().mockResolvedValue([program]),
+    user: { findFirst: vi.fn().mockResolvedValue({ id: 7, nama: "Operator", role: "OPERATOR" }) },
     program: { findFirst: vi.fn().mockResolvedValue(program), update: mocks.update },
     programHistory: { create: vi.fn().mockResolvedValue({ id: 1 }) },
     programProgress: { create: vi.fn().mockResolvedValue({ id: 2 }) },

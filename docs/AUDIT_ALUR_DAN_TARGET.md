@@ -1,5 +1,7 @@
 # Audit alur aplikasi dan penyederhanaan target operator
 
+> Laporan temuan awal di bawah dipertahankan sebagai riwayat, bukan status bug terbaru. Implementasi lanjutan A01–A32, kontrak K01–K07/O01, hasil tes/build dan batas integrasi/deployment dicatat di [IMPLEMENTASI_MUFAKAT_DAN_AUDIT.md](IMPLEMENTASI_MUFAKAT_DAN_AUDIT.md). Keberhasilan tes mock tidak dianggap sebagai bukti concurrency database atau seluruh alur browser terautentikasi.
+
 ## Ruang lingkup dan batas bukti
 
 Audit kode saat ini: autentikasi/sesi, users, hak akses, survei/review/konversi, kegiatan/assignment, target/dimensi, progres/foto, biaya, publikasi dokumentasi, dan laporan. Audit ini tidak menjamin seluruh bug sudah ditemukan.

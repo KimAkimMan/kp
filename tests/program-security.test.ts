@@ -191,6 +191,6 @@ describe("program security invariants", () => {
       { periode: "Januari–Desember 2027" },
       authenticatedUser(7, "Operator 7", "op7@example.com", "OPERATOR"),
     )).resolves.toBeTruthy();
-    expect(mocks.updateProgram).toHaveBeenCalledWith(1, { periode: "Januari–Desember 2027" });
+    expect(mocks.updateProgram).toHaveBeenCalledWith(1, { periode: "Januari–Desember 2027" }, 7);
   });
 });

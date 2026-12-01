@@ -122,7 +122,11 @@ export function AdminSurveyDetailSection({
   ) => {
     const reason = window.prompt(prompt);
     if (reason === null) return;
-    action(detailSurvey, reason);
+    if (!reason.trim()) {
+      window.alert("Alasan penolakan atau revisi wajib diisi.");
+      return;
+    }
+    action(detailSurvey, reason.trim());
   };
 
   return (
@@ -157,6 +161,7 @@ export function AdminSurveyDetailSection({
                 </h4>
                 <p className="text-xs text-[#2F6746] mt-0.5">
                   Data survey ini telah terintegrasi dalam database kegiatan dinas.
+                  {!connectedProgram && " Kegiatan tidak tersedia pada daftar aktif. Riwayat konversi tetap tersimpan dan survey tidak dapat dikonversi ulang."}
                   {connectedProgram && (
                     <>
                       {" "}
@@ -180,7 +185,9 @@ export function AdminSurveyDetailSection({
               <Sparkles className="w-5 h-5 text-[#E78A31] shrink-0 mt-0.5" />
               <div>
                 <h4 className="text-sm font-bold text-[#BD6C1E]">
-                  {isVerified
+                  {isVerified && detailSurvey.programId != null
+                    ? "Relasi Kegiatan Lama Perlu Ditinjau"
+                    : isVerified
                     ? "Hasil Survey Siap Dikonversi"
                     : canVerify
                     ? "Survey Siap Diverifikasi"
@@ -189,7 +196,9 @@ export function AdminSurveyDetailSection({
                     : "Survey Belum Lengkap (Perlu Dilengkapi)"}
                 </h4>
                 <p className="text-xs text-[#7A4B1A] mt-0.5">
-                  {isVerified
+                  {isVerified && detailSurvey.programId != null
+                    ? "Asosiasi lama bukan bukti konversi formal. Relasi dan riwayat tetap dipertahankan untuk ditinjau Admin."
+                    : isVerified
                     ? "Survey telah diverifikasi dan dapat dijadikan kegiatan resmi."
                     : canVerify
                     ? "Survey lengkap dan siap diverifikasi Admin sebelum dapat dikonversi menjadi kegiatan."
@@ -199,7 +208,11 @@ export function AdminSurveyDetailSection({
                 </p>
               </div>
             </div>
-            {isVerified ? (
+            {isVerified && detailSurvey.programId != null ? (
+              <p className="text-xs text-[#BD6C1E] max-w-xs">
+                Relasi kegiatan lama dipertahankan. Admin perlu meninjau riwayat relasi sebelum konversi formal; relasi ini bukan bukti konversi.
+              </p>
+            ) : isVerified ? (
               <button
                 type="button"
                 onClick={() => onOpenConversionModal(detailSurvey)}
@@ -322,7 +335,7 @@ export function AdminSurveyDetailSection({
             </span>
             <strong className="text-sm text-[#143965] block mt-1">
               {detailSurvey.panjang
-                ? `${detailSurvey.panjang}m × ${detailSurvey.lebar || 0}m`
+                ? `${detailSurvey.panjang}m${detailSurvey.lebar != null ? ` × ${detailSurvey.lebar}m` : ""}${detailSurvey.tinggi != null ? ` × ${detailSurvey.tinggi}m` : ""}`
                 : "—"}
             </strong>
           </div>
