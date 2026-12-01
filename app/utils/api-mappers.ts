@@ -138,6 +138,7 @@ export function mapApiSurveyToSurvey(s: Record<string, unknown>): FieldSurvey {
   const statusKey = String(s.status || "").toUpperCase();
   const status: FieldSurvey["status"] =
     statusKey === "SELESAI_SURVEY" ||
+    statusKey === "MENUNGGU_VERIFIKASI" ||
     statusKey === "DIVERIFIKASI" ||
     statusKey === "DIKONVERSI" ||
     s.status === "Selesai Survey" ||

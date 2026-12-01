@@ -7,7 +7,7 @@ import {
   CheckCircle2,
   X,
 } from "lucide-react";
-import { FieldSurvey, Program, User } from "../../../types";
+import { FieldSurvey, User } from "../../../types";
 import { Select, Input } from "@/app/components/ui/Input";
 import { CurrencyInput } from "@/app/components/ui/CurrencyInput";
 import { parseRupiah } from "../../../utils/money";
@@ -56,20 +56,12 @@ export function AdminSurveyConversionModal({
   operators,
   convertedNama,
   setConvertedNama,
-  convertedKategori,
-  setConvertedKategori,
   convertedPagu,
   setConvertedPagu,
   convertedTarget,
   setConvertedTarget,
   convertedSatuan,
   setConvertedSatuan,
-  convertedKecamatan,
-  setConvertedKecamatan,
-  convertedDesa,
-  setConvertedDesa,
-  convertedDetailLokasi,
-  setConvertedDetailLokasi,
   convertedOperatorId,
   setConvertedOperatorId,
   onClose,
@@ -88,20 +80,20 @@ export function AdminSurveyConversionModal({
     onConfirm({
       nama: convertedNama.trim() || convertingSurvey.namaKegiatan,
       namaKegiatan: convertedNama.trim() || convertingSurvey.namaKegiatan,
-      kategori: convertedKategori,
+      kategori: convertingSurvey.kategori,
       pagu: parseRupiah(convertedPagu) ?? 0,
       target:
         typeof convertedTarget === "number" ? convertedTarget : 1,
       targetVolume:
         typeof convertedTarget === "number" ? convertedTarget : 1,
       satuan: convertedSatuan,
-      kecamatan: convertedKecamatan,
-      desaKelurahan: convertedDesa,
-      detailLokasi: convertedDetailLokasi,
+      kecamatan: convertingSurvey.kecamatan,
+      desaKelurahan: convertingSurvey.desaKelurahan,
+      detailLokasi: convertingSurvey.detailLokasi,
       lokasi: [
-        convertedDetailLokasi,
-        convertedDesa,
-        convertedKecamatan,
+        convertingSurvey.detailLokasi,
+        convertingSurvey.desaKelurahan,
+        convertingSurvey.kecamatan,
       ]
         .filter(Boolean)
         .join(", "),
@@ -139,22 +131,13 @@ export function AdminSurveyConversionModal({
           <div className="p-3.5 rounded-xl bg-[#F0F7FD] border border-[#CDE1F3] text-xs text-[#1E4E8C] flex items-start gap-2.5">
             <Sparkles className="w-4 h-4 shrink-0 mt-0.5" />
             <span>
-              Data teknis, lokasi, dan estimasi biaya dari hasil survey telah
-              diisikan secara otomatis ke Master Kegiatan.
+              Kategori dan lokasi mengikuti survey terverifikasi (baca-saja).
+              Data teknis dan estimasi biaya diisikan dari hasil survey.
             </span>
           </div>
 
           <div>
-            <Select
-              label="Kategori Kegiatan *"
-              value={convertedKategori}
-              onChange={(e) => setConvertedKategori(e.target.value)}
-              required
-            >
-              <option value="Jalan Lingkungan">Jalan Lingkungan</option>
-              <option value="Drainase/TPT">Drainase/TPT</option>
-              <option value="Konstruksi Lainnya">Konstruksi Lainnya</option>
-            </Select>
+            <Input label="Kategori Kegiatan (mengikuti survey)" value={convertingSurvey.kategori} readOnly />
           </div>
 
           <div>
@@ -172,16 +155,16 @@ export function AdminSurveyConversionModal({
               <Input
                 label="Kecamatan"
                 type="text"
-                value={convertedKecamatan}
-                onChange={(e) => setConvertedKecamatan(e.target.value)}
+                value={convertingSurvey.kecamatan}
+                readOnly
               />
             </div>
             <div>
               <Input
                 label="Desa / Kelurahan"
                 type="text"
-                value={convertedDesa}
-                onChange={(e) => setConvertedDesa(e.target.value)}
+                value={convertingSurvey.desaKelurahan}
+                readOnly
               />
             </div>
           </div>
@@ -190,8 +173,8 @@ export function AdminSurveyConversionModal({
             <Input
               label="Detail Lokasi / Ruas Jalan"
               type="text"
-              value={convertedDetailLokasi}
-              onChange={(e) => setConvertedDetailLokasi(e.target.value)}
+              value={convertingSurvey.detailLokasi}
+              readOnly
             />
           </div>
 

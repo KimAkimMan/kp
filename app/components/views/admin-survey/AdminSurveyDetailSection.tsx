@@ -120,6 +120,8 @@ export function AdminSurveyDetailSection({
                     ? "Hasil Survey Siap Dikonversi"
                     : canVerify
                     ? "Survey Siap Diverifikasi"
+                    : detailSurvey.workflowStatus === "PERLU_REVISI"
+                    ? "Survey Perlu Revisi"
                     : "Survey Belum Lengkap (Perlu Dilengkapi)"}
                 </h4>
                 <p className="text-xs text-[#7A4B1A] mt-0.5">
@@ -127,6 +129,8 @@ export function AdminSurveyDetailSection({
                     ? "Survey telah diverifikasi dan dapat dijadikan kegiatan resmi."
                     : canVerify
                     ? "Survey lengkap dan siap diverifikasi Admin sebelum dapat dikonversi menjadi kegiatan."
+                    : detailSurvey.workflowStatus === "PERLU_REVISI"
+                    ? "Survey berstatus perlu revisi. Periksa catatan review sebelum memperbarui data."
                     : "Survey masih belum lengkap. Silakan lengkapi data terlebih dahulu sebelum diverifikasi."}
                 </p>
               </div>
@@ -155,7 +159,9 @@ export function AdminSurveyDetailSection({
             ) : (
               <div className="px-4 py-2 rounded-xl text-xs font-bold text-[#65778B] bg-[#F1F5F9] flex items-center gap-1.5 shrink-0">
                 <AlertTriangle className="w-4 h-4" />
-                Belum Dapat Diverifikasi (Data Belum Lengkap)
+                {detailSurvey.workflowStatus === "PERLU_REVISI"
+                  ? "Status: Perlu Revisi"
+                  : "Belum Dapat Diverifikasi (Data Belum Lengkap)"}
               </div>
             )}
           </div>

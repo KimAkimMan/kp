@@ -137,21 +137,48 @@ export const programAssignmentRepository = {
     });
   },
 
-  async delete(id: number, programId?: number) {
-    const assignment = await this.findById(id);
-    if (programId !== undefined && assignment.programId !== programId) {
+  async delete(id: number, actorId: number, programId?: number) {
+    const existing = await this.findById(id);
+    if (programId !== undefined && existing.programId !== programId) {
       throw new ApiError("ASSIGNMENT_NOT_FOUND", "Assignment tidak milik program ini.", 404);
     }
-    await prisma.auditLog.create({
-      data: {
-        userId: 0,
-        action: "DELETE",
-        entity: "ProgramAssignment",
-        entityId: String(id),
-        details: { programId: assignment.programId, operatorId: assignment.operatorId },
-      },
+    return prisma.$transaction(async (tx) => {
+      // Serialisasi penghapusan penugasan pada program yang sama.
+      await tx.$queryRawUnsafe(`SELECT id FROM Program WHERE id = ? FOR UPDATE`, existing.programId);
+      const assignment = await tx.programAssignment.findUnique({ where: { id } });
+      if (!assignment || assignment.programId !== existing.programId) {
+        throw new ApiError("ASSIGNMENT_NOT_FOUND", "Assignment tidak ditemukan.", 404);
+      }
+      const program = await tx.program.findFirst({ where: { id: assignment.programId, deletedAt: null } });
+      if (program && program.operatorPengelolaId === assignment.operatorId) {
+        // Ikuti kebijakan release: pindahkan ke assignment aktif lain, atau kosongkan.
+        const otherActiveAssignment = await tx.programAssignment.findFirst({
+          where: {
+            programId: assignment.programId,
+            id: { not: id },
+            status: { in: [ProgramAssignmentStatus.DITUGASKAN, ProgramAssignmentStatus.DITERIMA] },
+          },
+          include: { operator: { select: { nama: true } } },
+        });
+        await tx.program.update({
+          where: { id: assignment.programId },
+          data: {
+            operatorPengelolaId: otherActiveAssignment?.operatorId ?? null,
+            operatorPengelola: otherActiveAssignment?.operator.nama ?? null,
+          },
+        });
+      }
+      await tx.auditLog.create({
+        data: {
+          userId: actorId,
+          action: "DELETE",
+          entity: "ProgramAssignment",
+          entityId: String(id),
+          details: { programId: assignment.programId, operatorId: assignment.operatorId },
+        },
+      });
+      return tx.programAssignment.delete({ where: { id } });
     });
-    return prisma.programAssignment.delete({ where: { id } });
   },
 
   async accept(assignmentId: number, operatorId: number) {

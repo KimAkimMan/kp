@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { unstable_rethrow } from "next/navigation";
 import { Prisma } from "@/generated/prisma/client";
 import { serializePrismaValue } from "@/lib/serializers";
 import { isApiError } from "./api-error";
@@ -20,6 +21,8 @@ export function paginatedResponse<T>(
 }
 
 export function errorResponse(error: unknown, requestId?: string) {
+  // Redirect/prerender bailout adalah kontrol alur Next, bukan API error.
+  unstable_rethrow(error);
   const withRequestId = (body: Record<string, unknown>) => ({
     ...body,
     error: {

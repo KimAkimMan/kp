@@ -128,8 +128,9 @@ export const programApi = {
 
     return apiClient.post<ApiResponse<unknown>>(`/programs/${id}/progress`, {
       ...input,
-      storageKey: storageKeys.length > 0 ? storageKeys.join(",") : null,
-      originalName: originalNames.length > 0 ? originalNames.join(",") : null,
+      ...(storageKeys.length > 0
+        ? { storageKey: storageKeys.join(","), originalName: originalNames.join(",") }
+        : {}),
     });
   },
   /** Menambahkan biaya pada program. */

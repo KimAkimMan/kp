@@ -1,5 +1,6 @@
 import { errorResponse } from "./api-response";
 import { headers } from "next/headers";
+import { unstable_rethrow } from "next/navigation";
 import { randomUUID } from "node:crypto";
 import { ApiError } from "./api-error";
 import { getSessionToken } from "@/modules/auth/auth.context";
@@ -19,7 +20,8 @@ async function getIdempotencyKey(): Promise<string | null> {
   try {
     const h = await headers();
     return h.get("Idempotency-Key") ?? null;
-  } catch {
+  } catch (error) {
+    unstable_rethrow(error);
     return null;
   }
 }
@@ -48,14 +50,16 @@ export async function handleRoute(
   let reservedIdempotencyKey: string | null = null;
   try {
     requestId = (await headers()).get("x-request-id") ?? requestId;
-  } catch {
+  } catch (error) {
+    unstable_rethrow(error);
     // Route unit tests can run without a Next request context.
   }
 
   let sessionToken: string | null = null;
   try {
     sessionToken = await getSessionToken();
-  } catch {
+  } catch (error) {
+    unstable_rethrow(error);
     // Tidak ada konteks request (unit tests).
   }
 

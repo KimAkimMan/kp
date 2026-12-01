@@ -46,6 +46,6 @@ export const programAssignmentService = {
     if (user.role !== "ADMIN") {
       throw new ApiError("FORBIDDEN", "Hanya Admin yang dapat menghapus assignment.", 403);
     }
-    return programAssignmentRepository.delete(assignmentId, programId);
+    return programAssignmentRepository.delete(assignmentId, user.id, programId);
   },
 };

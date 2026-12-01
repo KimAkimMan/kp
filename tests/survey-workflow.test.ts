@@ -18,8 +18,21 @@ describe("getSurveyWorkflow", () => {
     });
   });
 
-  it("survei yang sudah punya programId dianggap sudah dikonversi", () => {
+  it("tautan program saja bukan bukti verifikasi atau konversi formal", () => {
     expect(getSurveyWorkflow({ workflowStatus: "SELESAI_SURVEY", programId: 6 })).toEqual({
+      isConverted: false,
+      isVerified: false,
+      canVerify: true,
+    });
+    expect(getSurveyWorkflow({ workflowStatus: "DRAFT", programId: 6 })).toEqual({
+      isConverted: false,
+      isVerified: false,
+      canVerify: false,
+    });
+  });
+
+  it("status konversi tetap berlaku tanpa program aktif", () => {
+    expect(getSurveyWorkflow({ workflowStatus: "DIKONVERSI", programId: null })).toEqual({
       isConverted: true,
       isVerified: true,
       canVerify: false,

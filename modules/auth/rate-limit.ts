@@ -6,13 +6,18 @@ const MAX_TRACKED_KEYS = 10_000;
 const CLEANUP_INTERVAL_MS = 60_000;
 const SATURATED_RETRY_AFTER_SECONDS = 60;
 const entries = new Map<string, Entry>();
+const LOGIN_IP_WINDOW_MS = 60_000;
+const LOGIN_IP_MAX_ATTEMPTS = 60;
+const loginIpAttempts = new Map<string, Entry>();
 let lastCleanupAt = 0;
-let saturatedUntil = 0;
 
 function cleanupExpired(now: number) {
   if (now - lastCleanupAt < CLEANUP_INTERVAL_MS) return;
   for (const [key, entry] of entries) {
     if (now >= entry.resetAt) entries.delete(key);
+  }
+  for (const [key, entry] of loginIpAttempts) {
+    if (now >= entry.resetAt) loginIpAttempts.delete(key);
   }
   lastCleanupAt = now;
 }
@@ -22,28 +27,36 @@ function cleanupExpired(now: number) {
 // sudah menyaring/menimpa x-forwarded-for dengan IP socket sebenarnya.
 // Jika berjalan langsung di internet tanpa proxy tepercaya, gunakan IP socket
 // asli daripada header ini.
+function loginIp(request: NextRequest): string {
+  return request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
+}
+
 function key(request: NextRequest, email: string): string {
-  const forwarded = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "unknown";
-  return `${forwarded}:${email.trim().toLowerCase()}`;
+  return `${loginIp(request)}:${email.trim().toLowerCase()}`;
 }
 
 export const loginRateLimiter = {
   async check(request: NextRequest, email: string) {
     const now = Date.now();
     cleanupExpired(now);
+    const ip = loginIp(request);
+    let attempts = loginIpAttempts.get(ip);
+    if (!attempts || attempts.resetAt <= now) {
+      if (!attempts && loginIpAttempts.size >= MAX_TRACKED_KEYS) {
+        const oldest = loginIpAttempts.keys().next().value;
+        if (oldest !== undefined) loginIpAttempts.delete(oldest);
+      }
+      attempts = { failures: 0, resetAt: now + LOGIN_IP_WINDOW_MS };
+      loginIpAttempts.set(ip, attempts);
+    }
+    if (attempts.failures >= LOGIN_IP_MAX_ATTEMPTS) {
+      return { allowed: false, retryAfterSeconds: Math.max(1, Math.ceil((attempts.resetAt - now) / 1000)) };
+    }
+    // Hitung semua percobaan sebelum validasi password, bukan hanya kegagalan.
+    attempts.failures += 1;
     const entry = entries.get(key(request, email));
     if (!entry || entry.resetAt <= now) {
       if (entry) entries.delete(key(request, email));
-      if (saturatedUntil > now || entries.size >= MAX_TRACKED_KEYS) {
-        saturatedUntil = Math.max(saturatedUntil, now + SATURATED_RETRY_AFTER_SECONDS * 1000);
-        return {
-          allowed: false,
-          retryAfterSeconds: Math.max(
-            1,
-            Math.ceil((saturatedUntil - now) / 1000),
-          ),
-        };
-      }
       return { allowed: true, retryAfterSeconds: 0 };
     }
     return {
@@ -57,8 +70,10 @@ export const loginRateLimiter = {
     const rateLimitKey = key(request, email);
     const current = entries.get(rateLimitKey);
     if (!current && entries.size >= MAX_TRACKED_KEYS) {
-      saturatedUntil = Math.max(saturatedUntil, now + SATURATED_RETRY_AFTER_SECONDS * 1000);
-      return;
+      // Kapasitas penuh tidak boleh mengunci semua pengguna baru. Buang entri
+      // tertua; limiter per-IP tetap membatasi pembanjiran alamat email.
+      const oldest = entries.keys().next().value;
+      if (oldest !== undefined) entries.delete(oldest);
     }
     const entry = !current || current.resetAt <= now
       ? { failures: 1, resetAt: now + WINDOW_MS }

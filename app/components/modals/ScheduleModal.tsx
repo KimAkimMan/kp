@@ -82,15 +82,6 @@ export const ScheduleModal: React.FC<ScheduleModalProps> = ({
     formatForDateOnly(program.tanggalSelesai) || "2026-12-31"
   );
 
-  const extractYear = (p?: string) => {
-    if (!p) return new Date().getFullYear();
-    const match = p.match(/\b(20\d{2})\b/);
-    return match ? Number(match[1]) : new Date().getFullYear();
-  };
-  const [periodeTahun, setPeriodeTahun] = useState<number | string>(
-    extractYear(program.periode)
-  );
-
   const [kondisiJalan, setKondisiJalan] = useState<string>(
     (fromSurvey && sourceSurvey.kondisi) || program.kondisiJalan || KONDISI_JALAN_OPTIONS[0]
   );
@@ -139,12 +130,6 @@ export const ScheduleModal: React.FC<ScheduleModalProps> = ({
       );
       return;
     }
-    if (!periodeTahun || isNaN(Number(periodeTahun))) {
-      setError(
-        "Periode tahun pelaksanaan wajib diisi angka tahun yang valid."
-      );
-      return;
-    }
 
     const paguError = validateRupiah(pagu, { required: true });
     if (paguError) {
@@ -155,18 +140,6 @@ export const ScheduleModal: React.FC<ScheduleModalProps> = ({
     if (nilaiKontrakError) {
       setError(`Nilai Kontrak: ${nilaiKontrakError}`);
       return;
-    }
-
-    const lebar = Number(volume.lebar);
-    if (isRoad) {
-      if (!getVolumeUnit(satuan)?.dimensions.includes("lebar")) {
-        setError("Untuk jalan, pilih satuan yang memiliki dimensi lebar (mis. m2).");
-        return;
-      }
-      if (!Number.isFinite(lebar) || lebar <= 0) {
-        setError("Lebar jalan wajib diisi dengan angka lebih besar dari 0.");
-        return;
-      }
     }
 
     const formatIndoDate = (dateStr: string) => {
@@ -197,15 +170,14 @@ export const ScheduleModal: React.FC<ScheduleModalProps> = ({
       tanggalMulai,
       tanggalSelesai,
       jadwal: jadwalLabel,
-      periode: String(periodeTahun),
-      ...(isRoad
-        ? {
-            lebarJalan: lebar,
-            panjang: volumeDims.panjang ?? undefined,
-            tinggi: volumeDims.tinggi ?? undefined,
-            kondisiJalan,
-          }
-        : {}),
+      // Dimensi mengikuti satuan, bukan kategori kegiatan.
+      ...(getVolumeUnit(satuan)?.dimensions.includes("panjang")
+        ? { panjang: volumeDims.panjang ?? undefined } : {}),
+      ...(getVolumeUnit(satuan)?.dimensions.includes("lebar")
+        ? { lebarJalan: volumeDims.lebar ?? undefined } : {}),
+      ...(getVolumeUnit(satuan)?.dimensions.includes("tinggi")
+        ? { tinggi: volumeDims.tinggi ?? undefined } : {}),
+      ...(isRoad ? { kondisiJalan } : {}),
     });
   };
 
@@ -372,21 +344,9 @@ export const ScheduleModal: React.FC<ScheduleModalProps> = ({
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
-            <label className="block text-xs font-bold text-[#35536F] uppercase tracking-wider mb-1">
-              Periode (Tahun) *
-            </label>
-            <input
-              type="number"
-              min="2020"
-              max="2035"
-              value={periodeTahun}
-              onChange={(e) => setPeriodeTahun(e.target.value)}
-              className="w-full border border-[#CCD9E4] rounded-xl px-3 py-2 text-sm bg-white font-semibold text-[#143965]"
-              placeholder="Contoh: 2026"
-              required
-            />
+            <ReadonlyValue label="Periode" value={program.periode} />
             <span className="text-[10px] text-[#65778B] mt-0.5 block">
-              Tahun anggaran pelaksanaan
+              Mengikuti master kegiatan; tidak diubah melalui pengisian jadwal.
             </span>
           </div>
           <div>

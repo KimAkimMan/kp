@@ -59,9 +59,7 @@ export interface UseAdminSurveyFormReturn {
 }
 
 export function useAdminSurveyForm({
-  currentUser,
   surveys,
-  programs,
   operators,
 }: {
   currentUser: User;
@@ -101,14 +99,8 @@ export function useAdminSurveyForm({
     ? surveys.find((s) => s.id === selectedSurveyId) ?? null
     : null;
 
-  const getConnectedProgram = (srv: FieldSurvey): Program | undefined => {
-    if (!srv.programId) return undefined;
-    return programs.find((p) => p.id === srv.programId);
-  };
-
   const filteredSurveys = surveys.filter((s) => {
-    const connected = getConnectedProgram(s);
-    const isConverted = !!connected || getSurveyWorkflow(s).isConverted;
+    const { isConverted } = getSurveyWorkflow(s);
 
     if (filterStatusKonversi === "unconverted" && isConverted) return false;
     if (filterStatusKonversi === "converted" && !isConverted) return false;
@@ -134,13 +126,13 @@ export function useAdminSurveyForm({
 
   const totalSurveys = surveys.length;
   const unconvertedCount = surveys.filter(
-    (s) => !getConnectedProgram(s)
+    (s) => !getSurveyWorkflow(s).isConverted
   ).length;
   const convertedCount = surveys.filter(
-    (s) => !!getConnectedProgram(s)
+    (s) => getSurveyWorkflow(s).isConverted
   ).length;
   const totalEstimasiUnconverted = surveys
-    .filter((s) => !getConnectedProgram(s))
+    .filter((s) => !getSurveyWorkflow(s).isConverted)
     .reduce((acc, curr) => acc + (curr.estimasiBiaya || 0), 0);
 
   const handleOpenConversionModal = useCallback(

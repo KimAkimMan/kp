@@ -16,14 +16,17 @@ export const surveyReviewRepository = {
       if (["DIVERIFIKASI", "DIKONVERSI"].includes(survey.status)) {
         throw new ApiError("SURVEY_LOCKED", "Survey yang telah diverifikasi tidak dapat ditinjau ulang.", 409);
       }
-      if (survey.status !== "MENUNGGU_VERIFIKASI") {
-        throw new ApiError("SURVEY_NOT_READY_FOR_REVIEW", "Survey belum dalam status menunggu verifikasi. Tidak dapat direview.", 409);
+      // Persetujuan mengikuti kelayakan verifikasi survei yang sudah diajukan.
+      // Transisi revisi/penolakan dan PERLU_REVISI tetap memakai aturan semula.
+      const canApproveSubmitted = decision === "DISETUJUI" && survey.status === "SELESAI_SURVEY";
+      if (survey.status !== "MENUNGGU_VERIFIKASI" && !canApproveSubmitted) {
+        throw new ApiError("SURVEY_NOT_READY_FOR_REVIEW", "Survey belum siap untuk keputusan review ini.", 409);
       }
 
       const targetStatus =
         decision === "DISETUJUI" ? "DIVERIFIKASI" : decision === "PERLU_REVISI" ? "PERLU_REVISI" : "DRAFT";
       const transition = await tx.fieldSurvey.updateMany({
-        where: { id: surveyId, status: "MENUNGGU_VERIFIKASI", deletedAt: null },
+        where: { id: surveyId, status: survey.status, deletedAt: null },
         data: {
           status: targetStatus,
           ...(decision === "DISETUJUI"
@@ -48,7 +51,7 @@ export const surveyReviewRepository = {
       await tx.surveyStatusHistory.create({
         data: {
           surveyId,
-          fromStatus: "MENUNGGU_VERIFIKASI",
+          fromStatus: survey.status,
           toStatus: targetStatus,
           changedById: reviewerId,
           reason: typeof notes === "string" ? notes : null,

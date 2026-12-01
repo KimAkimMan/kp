@@ -183,10 +183,16 @@ export const surveyService = {
       }
       // Gunakan operatorPengelolaId dari input jika disediakan, fallback ke survey.surveyorId
       const targetOperatorId = input.operatorPengelolaId ?? survey.surveyorId;
-      const targetOperatorName = targetOperatorId
-        ? await tx.user.findUnique({ where: { id: targetOperatorId }, select: { nama: true } })
-            .then(u => u?.nama ?? null)
+      const targetOperator = targetOperatorId !== null
+        ? await tx.user.findFirst({
+            where: { id: targetOperatorId, role: "OPERATOR", isActive: true, deletedAt: null },
+            select: { nama: true },
+          })
         : null;
+      if (targetOperatorId !== null && !targetOperator) {
+        throw new ApiError("OPERATOR_NOT_FOUND", "Operator tidak ditemukan atau tidak aktif.", 404);
+      }
+      const targetOperatorName = targetOperator?.nama ?? null;
 
       // Pagu default dari estimasiBiaya survey, bisa di-override oleh input.pagu.
       const paguValue = input.pagu ?? survey.estimasiBiaya ?? 0;

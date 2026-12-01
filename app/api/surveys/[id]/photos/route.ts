@@ -27,12 +27,12 @@ export async function POST(request: NextRequest, context: Context) {
       }
       const surveyId = (await context.params).id;
       const formData = await request.formData();
-      const file = formData.get("file") as File | null;
+      const file = formData.get("file");
       const caption = formData.get("caption") as string | null;
       const latitude = formData.get("latitude") ? Number(formData.get("latitude")) : undefined;
       const longitude = formData.get("longitude") ? Number(formData.get("longitude")) : undefined;
 
-      if (!file) {
+      if (!file || typeof file === "string") {
         throw new ApiError("VALIDATION_ERROR", "File tidak ditemukan.", 400);
       }
 

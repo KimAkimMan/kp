@@ -1,0 +1,140 @@
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { mapApiSurveyToSurvey } from "@/app/utils/api-mappers";
+import { getSurveyWorkflow } from "@/app/utils/survey-workflow";
+import { AdminSurveyDetailSection } from "@/app/components/views/admin-survey/AdminSurveyDetailSection";
+import { useAdminSurveyForm, type UseAdminSurveyFormReturn } from "@/app/components/views/admin-survey/useAdminSurveyForm";
+import type { FieldSurvey, Program } from "@/app/types";
+
+const db = vi.hoisted(() => ({
+  findFirst: vi.fn(),
+  updateMany: vi.fn(),
+  findUnique: vi.fn(),
+  createReview: vi.fn(),
+  createHistory: vi.fn(),
+}));
+vi.mock("@/lib/prisma", () => ({
+  prisma: {
+    $transaction: async (run: (tx: unknown) => unknown) => run({
+      fieldSurvey: { findFirst: db.findFirst, updateMany: db.updateMany, findUnique: db.findUnique },
+      surveyReview: { create: db.createReview },
+      surveyStatusHistory: { create: db.createHistory },
+    }),
+  },
+}));
+import { surveyReviewRepository } from "@/modules/surveys/survey-review.repository";
+
+function renderForm(
+  surveys: FieldSurvey[],
+  programs: Program[] = [],
+  filter: "all" | "converted" | "unconverted" = "all",
+) {
+  let result: UseAdminSurveyFormReturn | undefined;
+  function Probe() {
+    result = useAdminSurveyForm({
+      currentUser: { id: 1, nama: "Admin", email: "admin@example.test", role: "Admin" },
+      surveys,
+      programs,
+      operators: [],
+    });
+    if (result.filterStatusKonversi !== filter) result.setFilterStatusKonversi(filter);
+    return null;
+  }
+  renderToStaticMarkup(createElement(Probe));
+  return result!;
+}
+
+describe("submitted survey approval", () => {
+  beforeEach(() => {
+    vi.resetAllMocks();
+    db.updateMany.mockResolvedValue({ count: 1 });
+  });
+
+  it.each(["SELESAI_SURVEY", "MENUNGGU_VERIFIKASI"])("approves %s and records its actual prior status", async (status) => {
+    db.findFirst.mockResolvedValue({ id: "s1", status });
+    db.findUnique.mockResolvedValue({ id: "s1", status: "DIVERIFIKASI" });
+    await expect(surveyReviewRepository.review("s1", "DISETUJUI", "Diperiksa", 1))
+      .resolves.toEqual({ id: "s1", status: "DIVERIFIKASI" });
+    expect(db.updateMany).toHaveBeenCalledWith({
+      where: { id: "s1", status, deletedAt: null },
+      data: { status: "DIVERIFIKASI", verifiedById: 1, verifiedAt: expect.any(Date) },
+    });
+    expect(db.createHistory).toHaveBeenCalledWith({ data: {
+      surveyId: "s1", fromStatus: status, toStatus: "DIVERIFIKASI", changedById: 1, reason: "Diperiksa",
+    } });
+    expect(db.createReview).toHaveBeenCalledWith({ data: {
+      surveyId: "s1", reviewerId: 1, decision: "DISETUJUI", notes: "Diperiksa",
+    } });
+  });
+
+  it("does not record a review when the conditional transition loses a race", async () => {
+    db.findFirst.mockResolvedValue({ id: "s1", status: "SELESAI_SURVEY" });
+    db.updateMany.mockResolvedValue({ count: 0 });
+    await expect(surveyReviewRepository.review("s1", "DISETUJUI", null, 1))
+      .rejects.toMatchObject({ code: "SURVEY_ALREADY_REVIEWED" });
+    expect(db.createReview).not.toHaveBeenCalled();
+    expect(db.createHistory).not.toHaveBeenCalled();
+  });
+
+  it.each(["DITOLAK", "PERLU_REVISI"] as const)("does not invent a %s transition for SELESAI_SURVEY", async (decision) => {
+    db.findFirst.mockResolvedValue({ id: "s1", status: "SELESAI_SURVEY" });
+    await expect(surveyReviewRepository.review("s1", decision, null, 1))
+      .rejects.toMatchObject({ code: "SURVEY_NOT_READY_FOR_REVIEW" });
+    expect(db.updateMany).not.toHaveBeenCalled();
+  });
+
+  it.each(["DRAFT", "PERLU_REVISI", "DIVERIFIKASI", "DIKONVERSI"])("does not expand review approval to %s", async (status) => {
+    db.findFirst.mockResolvedValue({ id: "s1", status });
+    await expect(surveyReviewRepository.review("s1", "DISETUJUI", null, 1)).rejects.toThrow();
+    expect(db.updateMany).not.toHaveBeenCalled();
+  });
+});
+
+describe("survey detail representation", () => {
+  it("describes PERLU_REVISI without misrepresenting it as missing data or enabling verification", () => {
+    const survey = mapApiSurveyToSurvey({ id: "revision", status: "PERLU_REVISI" });
+    const html = renderToStaticMarkup(createElement(AdminSurveyDetailSection, {
+      detailSurvey: survey, connectedProgram: undefined, ...getSurveyWorkflow(survey),
+      onClose: vi.fn(), onVerifySurvey: vi.fn(), onRejectSurvey: vi.fn(),
+      onRequestRevision: vi.fn(), onOpenConversionModal: vi.fn(),
+    }));
+    expect(html).toContain("Survey Perlu Revisi");
+    expect(html).not.toContain("Data Belum Lengkap");
+    expect(html).not.toContain("Verifikasi Survey");
+  });
+});
+
+describe("survey status mapping", () => {
+  it("shows a pending submission as complete without changing its workflow status", () => {
+    const survey = mapApiSurveyToSurvey({ id: "pending", status: "MENUNGGU_VERIFIKASI" });
+    expect(survey.status).toBe("Data Lengkap");
+    expect(survey.workflowStatus).toBe("MENUNGGU_VERIFIKASI");
+    expect(getSurveyWorkflow(survey)).toEqual({ isConverted: false, isVerified: false, canVerify: true });
+  });
+});
+
+describe("survey conversion representation", () => {
+  it("uses the workflow indicator for totals and estimates without an active program", () => {
+    const surveys = [
+      mapApiSurveyToSurvey({ id: "converted", status: "DIKONVERSI", programId: 8, estimasiBiaya: 100 }),
+      mapApiSurveyToSurvey({ id: "linked", status: "DRAFT", programId: 9, estimasiBiaya: 200 }),
+      mapApiSurveyToSurvey({ id: "submitted", status: "SELESAI_SURVEY", estimasiBiaya: 300 }),
+    ];
+    // The linked draft even has an active program; that is not a formal conversion.
+    const activePrograms = [{ id: 9 }] as Program[];
+    for (const programs of [[], activePrograms]) {
+      const form = renderForm(surveys, programs);
+      expect(form.totalSurveys).toBe(3);
+      expect(form.convertedCount).toBe(1);
+      expect(form.unconvertedCount).toBe(2);
+      expect(form.totalEstimasiUnconverted).toBe(500);
+      expect(form.filteredSurveys.filter((s) => getSurveyWorkflow(s).isConverted).map((s) => s.id))
+        .toEqual(["converted"]);
+      expect(renderForm(surveys, programs, "converted").filteredSurveys.map((s) => s.id))
+        .toEqual(["converted"]);
+      expect(renderForm(surveys, programs, "unconverted").filteredSurveys.map((s) => s.id))
+        .toEqual(["linked", "submitted"]);
+    }
+  });
+});

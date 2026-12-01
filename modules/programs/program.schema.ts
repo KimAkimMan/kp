@@ -78,12 +78,19 @@ export function parseUpdateProgramInput(body: unknown): UpdateProgramInput {
   const result: UpdateProgramInput = {};
   const strings = [
     "kode", "nama", "kategori", "lokasi", "periode", "satuan",
-    "namaKegiatan", "kecamatan", "desaKelurahan", "detailLokasi", "operatorPengelola",
-    "penanggungJawabDinas", "jadwal", "update", "sumber", "catatan", "penyedia",
-    "direktur", "noKontrak", "kondisiJalan",
+    "update", "sumber", "catatan",
   ] as const;
   for (const field of strings) {
     if (input[field] !== undefined) result[field] = requiredString(input, field) as never;
+  }
+  // Hanya kolom teks nullable di Program yang dapat dikosongkan lewat PATCH.
+  // Field absen tetap absen; field wajib dan allowlist otorisasi tidak berubah.
+  const nullableStrings = [
+    "namaKegiatan", "kecamatan", "desaKelurahan", "detailLokasi", "operatorPengelola",
+    "penanggungJawabDinas", "jadwal", "penyedia", "direktur", "noKontrak", "kondisiJalan",
+  ] as const;
+  for (const field of nullableStrings) {
+    if (input[field] !== undefined) result[field] = (optionalString(input, field) || null) as never;
   }
   const numbers = [
     "target", "pagu", "targetAwal", "targetVolume", "realisasi", "realisasiVolume",
