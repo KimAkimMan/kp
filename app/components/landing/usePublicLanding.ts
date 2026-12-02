@@ -4,23 +4,13 @@ import { useCallback, useEffect, useState } from "react";
 import {
   programApi,
   type DocumentationPhoto,
+  type PublicAchievement,
   type PublicProgram,
+  type PublicProgramSummary,
 } from "@/lib/api";
 import { mapPublicProgramToProgram } from "../../utils/api-mappers";
-import {
-  calculateSummary,
-  statusCount,
-  currency,
-  quantity,
-  getProgramYear,
-  getProgramDesa,
-  getProgramKecamatan,
-} from "../../utils/helpers";
 import { PROGRAM_STATUS_LABELS } from "../../utils/api-mappers";
 import { Program } from "../../types";
-import { ActivityFilters } from "../views/ActivityFilters";
-
-const PUBLIC_PROGRAMS_PAGE_SIZE = 100;
 
 export interface UsePublicLandingReturn {
   landingYearFilter: string;
@@ -49,13 +39,17 @@ export interface UsePublicLandingReturn {
   }>;
   availableYears: string[];
   availableCategories: string[];
-  filteredProjects: ReturnType<typeof mapPublicProgramToProgram>[];
-  summary: ReturnType<typeof calculateSummary>;
+  filteredProjects: Program[];
+  achievements: PublicAchievement[];
+  totalCount: number;
+  summary: { pagu: number; penggunaan: number };
   activeCount: number;
   doneCount: number;
   paguBelumDitetapkan: boolean;
   triggerRefresh: () => void;
 }
+
+const DEFAULT_YEARS = ["2026", "2025", "2024"];
 
 export function usePublicLanding({
   onSelectProgram,
@@ -65,6 +59,8 @@ export function usePublicLanding({
   const [landingYearFilter, setLandingYearFilter] = useState("");
   const [landingCategoryFilter, setLandingCategoryFilter] = useState("");
   const [programs, setPrograms] = useState<PublicProgram[]>([]);
+  const [stats, setStats] = useState<PublicProgramSummary | null>(null);
+  const [achievements, setAchievements] = useState<PublicAchievement[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [refreshKey, setRefreshKey] = useState(0);
@@ -95,9 +91,9 @@ export function usePublicLanding({
           const prog = photo.program;
           return {
             key: photo.id,
-            src: photo.downloadUrl,
-            alt: photo.caption ?? photo.originalName,
-            title: prog?.nama ?? photo.originalName,
+            src: photo.imageUrl,
+            alt: photo.caption ?? prog?.nama ?? "Foto dokumentasi kegiatan",
+            title: prog?.nama ?? "Dokumentasi kegiatan",
             location: prog?.lokasi ?? "Kabupaten Kuningan",
             year: new Date(photo.createdAt).getFullYear().toString(),
             status: statusLabel,
@@ -107,30 +103,35 @@ export function usePublicLanding({
         })
       : [];
 
-  const fetchPrograms = useCallback(async () => {
+  const fetchLanding = useCallback(async () => {
     setLoading(true);
     setError(null);
+    const filters = {
+      tahun: landingYearFilter || undefined,
+      kategori: landingCategoryFilter || undefined,
+    };
     try {
-      const firstPage = await programApi.public({
-        page: 1,
-        pageSize: PUBLIC_PROGRAMS_PAGE_SIZE,
-      });
-      const items: PublicProgram[] = [...firstPage.data];
-      for (let page = 2; page <= firstPage.meta.totalPages; page += 1) {
-        const nextPage = await programApi.public({
-          page,
-          pageSize: PUBLIC_PROGRAMS_PAGE_SIZE,
-        });
-        items.push(...nextPage.data);
-      }
-      setPrograms(items);
+      const [list, summary, achievementRows] = await Promise.all([
+        programApi.public({ page: 1, pageSize: 6, ...filters }),
+        programApi.publicSummary(filters),
+        programApi.publicAchievements(),
+      ]);
+      setPrograms(list.data);
+      setStats(summary.data);
+      setAchievements(
+        achievementRows.data.filter(
+          (row) =>
+            (!landingCategoryFilter || row.kategori === landingCategoryFilter) &&
+            (!landingYearFilter || row.periode.includes(landingYearFilter)),
+        ),
+      );
     } catch (err) {
       setError("Gagal memuat data kegiatan dari server.");
       console.error(err);
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [landingYearFilter, landingCategoryFilter]);
 
   const fetchDocumentationPhotos = useCallback(async () => {
     try {
@@ -143,49 +144,25 @@ export function usePublicLanding({
 
   useEffect(() => {
     const load = async () => {
-      await fetchPrograms();
+      await fetchLanding();
       await fetchDocumentationPhotos();
     };
 
     load();
     const interval = setInterval(() => {
-      void fetchPrograms();
+      void fetchLanding();
       void fetchDocumentationPhotos();
     }, 30000);
     return () => clearInterval(interval);
-  }, [fetchPrograms, fetchDocumentationPhotos, refreshKey]);
+  }, [fetchLanding, fetchDocumentationPhotos, refreshKey]);
 
   const triggerRefresh = () => {
     setRefreshKey((k) => k + 1);
   };
 
   const availableYears = Array.from(
-    new Set([
-      "2026",
-      "2025",
-      "2024",
-      ...displayPrograms.map((p) => getProgramYear(p)),
-    ])
+    new Set([...DEFAULT_YEARS, ...(stats?.years ?? [])]),
   ).sort((a, b) => b.localeCompare(a));
-
-  const availableCategories = Array.from(
-    new Set([...displayPrograms.map((p) => p.kategori).filter(Boolean)])
-  );
-
-  const filteredProjects = displayPrograms.filter((p) => {
-    if (landingYearFilter && getProgramYear(p) !== landingYearFilter)
-      return false;
-    if (landingCategoryFilter && p.kategori !== landingCategoryFilter)
-      return false;
-    return true;
-  });
-
-  const summary = calculateSummary(filteredProjects);
-  const activeCount = statusCount(filteredProjects, "Sedang Dikerjakan");
-  const doneCount = statusCount(filteredProjects, "Selesai Dikerjakan");
-  const paguBelumDitetapkan =
-    filteredProjects.length > 0 &&
-    filteredProjects.every((p) => (p.pagu ?? 0) <= 0);
 
   return {
     landingYearFilter,
@@ -203,12 +180,17 @@ export function usePublicLanding({
     displayPrograms,
     documentationCards,
     availableYears,
-    availableCategories,
-    filteredProjects,
-    summary,
-    activeCount,
-    doneCount,
-    paguBelumDitetapkan,
+    availableCategories: stats?.categories ?? [],
+    filteredProjects: displayPrograms,
+    achievements,
+    totalCount: stats?.total ?? 0,
+    summary: {
+      pagu: stats?.totalPagu ?? 0,
+      penggunaan: stats?.totalPenggunaan ?? 0,
+    },
+    activeCount: stats?.activeCount ?? 0,
+    doneCount: stats?.doneCount ?? 0,
+    paguBelumDitetapkan: stats?.paguBelumDitetapkan ?? false,
     triggerRefresh,
   };
 }

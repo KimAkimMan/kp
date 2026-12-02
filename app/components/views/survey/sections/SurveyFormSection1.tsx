@@ -64,7 +64,7 @@ export function SurveyFormSection1({
         {/* Hubungkan ke Program / Kegiatan */}
         <div className="lg:col-span-2">
           <Select
-            label="Hubungkan ke Data Kegiatan (Opsional)"
+            label="Tambahkan Asosiasi Kegiatan (Opsional)"
             value={selectedProgramId}
             onChange={(e) =>
               handleProgramSelect(
@@ -83,7 +83,8 @@ export function SurveyFormSection1({
           </Select>
           <p className="text-[11px] text-[#65778B] mt-1">
             Pilih kegiatan untuk mengisi otomatis lokasi, kategori, dan detail
-            teknis dari master kegiatan.
+            teknis dari master kegiatan. Asosiasi ditambahkan tanpa menghapus relasi
+            yang sudah ada dan bukan konversi formal.
           </p>
         </div>
         {/* Tanggal Survey */}

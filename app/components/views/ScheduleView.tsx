@@ -25,21 +25,6 @@ import { ScheduleProgramDetails } from "./schedule/ScheduleProgramDetails";
 import { ScheduleProgressForm } from "./schedule/ScheduleProgressForm";
 import { ScheduleVerifySections } from "./schedule/ScheduleVerifySections";
 
-interface ProgressItem {
-  id: number;
-  programId: number;
-  tanggal: string;
-  tahap: string;
-  volume: number;
-  satuan: string;
-  status: "DIAJUKAN" | "DIVERIFIKASI" | "DITOLAK";
-  rejectionReason: string | null;
-  catatan: string | null;
-  reportedBy?: { id: number; nama: string } | null;
-  verifiedBy?: { id: number; nama: string } | null;
-  verifiedAt?: string | null;
-}
-
 interface CostItem {
   id: number;
   programId: number;
@@ -73,11 +58,6 @@ interface ScheduleViewProps {
   }) => void;
   onMarkComplete: (program: Program, hasPhoto: boolean, fotoUrls?: string[]) => void;
   onNotify: (message: string, type?: "success" | "error") => void;
-  onVerifyProgress?: (
-    progressId: number,
-    decision: "APPROVED" | "REJECTED",
-    rejectionReason?: string
-  ) => Promise<void>;
   onVerifyCost?: (
     costId: number,
     decision: "APPROVED" | "REJECTED",
@@ -96,7 +76,6 @@ export const ScheduleView: React.FC<ScheduleViewProps> = ({
   onSaveProgress: onSaveProgressProp,
   onMarkComplete: onMarkCompleteProp,
   onNotify,
-  onVerifyProgress,
   onVerifyCost,
 }) => {
   const accessiblePrograms = programs.filter((p) => {
@@ -117,86 +96,61 @@ export const ScheduleView: React.FC<ScheduleViewProps> = ({
 
   const isLocked = program?.status === "Selesai Dikerjakan";
 
-  // Verification state
-  const [progressItems, setProgressItems] = useState<ProgressItem[]>([]);
+  // Verification state (biaya)
   const [costItems, setCostItems] = useState<CostItem[]>([]);
-  const [loadingProgress, setLoadingProgress] = useState(false);
   const [loadingCosts, setLoadingCosts] = useState(false);
   const [verifyDialog, setVerifyDialog] = useState<{
     open: boolean;
-    type: "progress" | "cost";
     itemId: number;
     decision: "APPROVED" | "REJECTED";
   } | null>(null);
 
-  // Fetch progress and costs when program changes
+  // Fetch costs when program changes
   useEffect(() => {
-    if (
-      currentUser.role !== "Admin" ||
-      !program ||
-      !onVerifyProgress ||
-      !onVerifyCost
-    )
-      return;
+    if (currentUser.role !== "Admin" || !program || !onVerifyCost) return;
 
     const fetchData = async () => {
-      setLoadingProgress(true);
       setLoadingCosts(true);
       try {
-        const [progRes, costRes] = await Promise.all([
-          programApi.progress(program.id),
-          programApi.costs(program.id),
-        ]);
-        if (progRes.data) setProgressItems(progRes.data as ProgressItem[]);
+        const costRes = await programApi.costs(program.id);
         if (costRes.data) setCostItems(costRes.data as CostItem[]);
       } catch (err) {
         const msg =
           err instanceof Error ? err.message : "Gagal memuat data verifikasi";
         onNotify(msg, "error");
       } finally {
-        setLoadingProgress(false);
         setLoadingCosts(false);
       }
     };
 
     fetchData();
-  }, [program?.id, currentUser.role, onVerifyProgress, onVerifyCost, onNotify]);
+  }, [program?.id, currentUser.role, onVerifyCost, onNotify]);
 
   const handleVerifyOpen = (
-    type: "progress" | "cost",
     itemId: number,
     decision: "APPROVED" | "REJECTED"
   ) => {
-    setVerifyDialog({ open: true, type, itemId, decision });
+    setVerifyDialog({ open: true, itemId, decision });
   };
 
   const handleVerifyConfirm = async (rejectionReason?: string) => {
-    if (!verifyDialog || !onVerifyProgress || !onVerifyCost) return;
+    if (!verifyDialog || !onVerifyCost) return;
 
-    const { type, itemId, decision } = verifyDialog;
+    const { itemId, decision } = verifyDialog;
     if (decision === "REJECTED" && !rejectionReason?.trim()) {
       onNotify("Alasan penolakan wajib diisi.", "error");
       return;
     }
 
     try {
-      if (type === "progress") {
-        await onVerifyProgress(itemId, decision, rejectionReason);
-      } else {
-        await onVerifyCost(itemId, decision, rejectionReason);
-      }
+      await onVerifyCost(itemId, decision, rejectionReason);
       onNotify(
-        `Laporan ${type === "progress" ? "progres" : "biaya"} berhasil ${decision === "APPROVED" ? "disetujui" : "ditolak"}.`,
+        `Laporan biaya berhasil ${decision === "APPROVED" ? "disetujui" : "ditolak"}.`,
         "success"
       );
       if (program) {
-        if (type === "progress") {
-          const res = await programApi.progress(program.id);
-          if (res.data) setProgressItems(res.data as ProgressItem[]);
-        } else {
-          const res = await programApi.costs(program.id);
-          if (res.data) setCostItems(res.data as CostItem[]);
-        }
+        const res = await programApi.costs(program.id);
+        if (res.data) setCostItems(res.data as CostItem[]);
       }
     } catch (err) {
       const msg =
@@ -256,8 +210,8 @@ export const ScheduleView: React.FC<ScheduleViewProps> = ({
       setProgressError("Realisasi harus berupa angka valid.");
       return;
     }
-    if (val > program.target) {
-      setProgressError("Realisasi tidak boleh melebihi target kegiatan.");
+    if (Number(program.realisasi ?? 0) + val > program.target) {
+      setProgressError("Realisasi total tidak boleh melebihi target kegiatan.");
       return;
     }
 
@@ -435,9 +389,7 @@ export const ScheduleView: React.FC<ScheduleViewProps> = ({
         <ScheduleVerifySections
           currentUser={currentUser}
           program={program}
-          loadingProgress={loadingProgress}
           loadingCosts={loadingCosts}
-          progressItems={progressItems}
           costItems={costItems}
           onVerifyOpen={handleVerifyOpen}
           formatDate={formatDate}
@@ -448,14 +400,14 @@ export const ScheduleView: React.FC<ScheduleViewProps> = ({
         open={verifyDialog?.open ?? false}
         title={
           verifyDialog
-            ? `Konfirmasi ${verifyDialog.decision === "APPROVED" ? "Persetujuan" : "Penolakan"} Laporan ${verifyDialog.type === "progress" ? "Progres" : "Biaya"}`
+            ? `Konfirmasi ${verifyDialog.decision === "APPROVED" ? "Persetujuan" : "Penolakan"} Laporan Biaya`
             : "Konfirmasi"
         }
         message={
           verifyDialog
             ? verifyDialog.decision === "APPROVED"
-              ? `Apakah Anda yakin ingin menyetujui laporan ${verifyDialog.type === "progress" ? "progres" : "biaya"} ini? Data akan diperbarui dan tidak dapat diubah kembali.`
-              : `Masukkan alasan penolakan laporan ${verifyDialog.type === "progress" ? "progres" : "biaya"} ini:`
+              ? "Apakah Anda yakin ingin menyetujui laporan biaya ini? Data akan diperbarui dan tidak dapat diubah kembali."
+              : "Masukkan alasan penolakan laporan biaya ini:"
             : ""
         }
         onConfirm={handleVerifyConfirm}

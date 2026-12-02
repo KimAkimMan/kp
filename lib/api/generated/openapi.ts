@@ -39,6 +39,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/public/documentation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Dokumentasi foto kegiatan untuk halaman publik */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Daftar dokumentasi foto kegiatan */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/surveys/{id}/photos/presign": {
         parameters: {
             query?: never;
@@ -923,7 +957,36 @@ export interface paths {
                 };
             };
         };
-        put?: never;
+        /** Buat atau perbarui program berdasarkan kode */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ProgramInput"];
+                };
+            };
+            responses: {
+                /** @description Program diperbarui */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Program dibuat */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
         /** Tambah program */
         post: {
             parameters: {
@@ -1221,13 +1284,7 @@ export interface paths {
                     page?: components["parameters"]["Page"];
                     pageSize?: components["parameters"]["PageSize"];
                     search?: string;
-                    status?:
-                      | "DRAFT"
-                      | "SELESAI_SURVEY"
-                      | "MENUNGGU_VERIFIKASI"
-                      | "PERLU_REVISI"
-                      | "DIVERIFIKASI"
-                      | "DIKONVERSI";
+                    status?: "DRAFT" | "SELESAI_SURVEY" | "MENUNGGU_VERIFIKASI" | "PERLU_REVISI" | "DIVERIFIKASI" | "DIKONVERSI";
                     kecamatan?: string;
                 };
                 header?: never;
@@ -1390,7 +1447,9 @@ export interface paths {
         parameters: {
             query?: never;
             header?: never;
-            path?: never;
+            path: {
+                id: components["parameters"]["StringId"];
+            };
             cookie?: never;
         };
         get?: never;
@@ -1399,13 +1458,36 @@ export interface paths {
             parameters: {
                 query?: never;
                 header?: never;
-                path?: never;
+                path: {
+                    id: components["parameters"]["StringId"];
+                };
                 cookie?: never;
             };
-            requestBody?: never;
+            requestBody: {
+                content: {
+                    "application/json": {
+                        kode: string;
+                        nama?: string;
+                        /** @description Boleh kosong/absen. Operator mengisi periode saat melengkapi kegiatan. */
+                        periode?: string;
+                        satuan: string;
+                        target: number;
+                        pagu?: number;
+                        /** @description ID operator aktif, atau null untuk sengaja belum ditugaskan. Absen mempertahankan fallback surveyor untuk klien lama. */
+                        operatorPengelolaId?: number | null;
+                    };
+                };
+            };
             responses: {
                 /** @description Survey menjadi program */
                 201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Survey terkunci, belum diverifikasi, atau memiliki relasi konversi lama */
+                409: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -1742,73 +1824,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/progress/{progressId}/verify": {
+    "/programs/history/photos/{historyId}/download": {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                progressId: number;
+                historyId: number;
             };
             cookie?: never;
         };
-        get?: never;
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    progressId: number;
-                };
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": {
-                        /** @enum {string} */
-                        decision: "APPROVED" | "REJECTED";
-                        rejectionReason?: string;
-                    };
-                };
-            };
-            responses: {
-                /** @description Progress diverifikasi */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-            };
-        };
-        trace?: never;
-    };
-    "/programs/progress/photos/{progressId}/download": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                progressId: number;
-            };
-            cookie?: never;
-        };
-        /** Unduh foto progres dengan presigned URL */
+        /** Buat URL preview/download foto riwayat progres */
         get: {
             parameters: {
                 query?: never;
                 header?: never;
                 path: {
-                    progressId: number;
+                    historyId: number;
                 };
                 cookie?: never;
             };
             requestBody?: never;
             responses: {
-                /** @description Foto progres dan URL unduhan */
+                /** @description Presigned download URL foto riwayat progres */
                 200: {
                     headers: {
                         [name: string]: unknown;
@@ -1825,41 +1862,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/costs/{costId}/verify": {
+    "/programs/progress/photos/{progressId}/download": {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                costId: number;
+                progressId: number;
             };
             cookie?: never;
         };
-        get?: never;
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch: {
+        /** Buat URL unduhan foto progres */
+        get: {
             parameters: {
                 query?: never;
                 header?: never;
                 path: {
-                    costId: number;
+                    progressId: number;
                 };
                 cookie?: never;
             };
-            requestBody: {
-                content: {
-                    "application/json": {
-                        /** @enum {string} */
-                        decision: "APPROVED" | "REJECTED";
-                        rejectionReason?: string;
-                    };
-                };
-            };
+            requestBody?: never;
             responses: {
-                /** @description Biaya diverifikasi */
+                /** @description Presigned download URL foto progres */
                 200: {
                     headers: {
                         [name: string]: unknown;
@@ -1868,9 +1892,15 @@ export interface paths {
                 };
             };
         };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
-    "/costs/{costId}/documents": {
+    "/costs/{costId}": {
         parameters: {
             query?: never;
             header?: never;
@@ -1879,6 +1909,7 @@ export interface paths {
             };
             cookie?: never;
         };
+        /** Daftar dokumen biaya */
         get: {
             parameters: {
                 query?: never;
@@ -1900,6 +1931,7 @@ export interface paths {
             };
         };
         put?: never;
+        /** Upload dokumen biaya */
         post: {
             parameters: {
                 query?: never;
@@ -1930,7 +1962,35 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        patch?: never;
+        /** Verifikasi biaya (APPROVED/REJECTED) */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    costId: number;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        decision: "APPROVED" | "REJECTED";
+                        rejectionReason?: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Biaya diverifikasi/ditolak */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
         trace?: never;
     };
     "/costs/{costId}/documents/{documentId}": {
@@ -2038,12 +2098,11 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/surveys/{id}/photos/{photoId}": {
+    "/surveys/photos/{photoId}": {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                id: components["parameters"]["StringId"];
                 photoId: string;
             };
             cookie?: never;
@@ -2056,7 +2115,6 @@ export interface paths {
                 query?: never;
                 header?: never;
                 path: {
-                    id: components["parameters"]["StringId"];
                     photoId: string;
                 };
                 cookie?: never;
@@ -2107,7 +2165,35 @@ export interface paths {
             };
         };
         put?: never;
-        post?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["StringId"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        decision: "DISETUJUI" | "DITOLAK" | "PERLU_REVISI";
+                        /** @description Alasan wajib dan tidak boleh kosong untuk DITOLAK atau PERLU_REVISI. */
+                        notes?: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Review survey dicatat */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
         delete?: never;
         options?: never;
         head?: never;
@@ -2460,7 +2546,12 @@ export interface components {
             periode: string;
             satuan: string;
             target: number;
-            pagu: number;
+            pagu?: number;
+            /** @description Baseline historis; immutable setelah positif. */
+            targetAwal?: number;
+            /** @description Alias target kanonis; nilainya harus sama bila keduanya dikirim. */
+            targetVolume?: number;
+            operatorPengelolaId?: number | null;
         };
         ProgramUpdateInput: {
             nama?: string;
@@ -2470,8 +2561,27 @@ export interface components {
             satuan?: string;
             target?: number;
             pagu?: number;
-            /** @enum {string} */
-            status?: "BELUM_DIKERJAKAN" | "SEDANG_DIKERJAKAN" | "SELESAI_DIKERJAKAN";
+            /** @description Alias target kanonis. */
+            targetVolume?: number;
+            /** @description Hanya penetapan awal; baseline positif tidak dapat diubah. */
+            targetAwal?: number;
+            /** @description Wajib untuk perubahan target positif yang telah ditetapkan; dicatat di riwayat. */
+            targetChangeReason?: string;
+            /** @description Hanya Admin; perubahan owner eksplisit. */
+            operatorPengelolaId?: number | null;
+            /** @description Alasan alih penugasan; wajib saat mengganti/melepas owner yang ada. */
+            assignmentNotes?: string;
+            nilaiKontrak?: number | null;
+            penyedia?: string | null;
+            direktur?: string | null;
+            noKontrak?: string | null;
+            /** Format: date */
+            tanggalMulai?: string | null;
+            /** Format: date */
+            tanggalSelesai?: string | null;
+            panjang?: number | null;
+            lebarJalan?: number | null;
+            tinggi?: number | null;
         };
         SurveyInput: {
             kodeSurvey: string;
@@ -2489,28 +2599,26 @@ export interface components {
             tingkatUrgensi: "RENDAH" | "SEDANG" | "TINGGI_MENDESAK";
             uraianTemuan: string;
             rekomendasi: string;
+            panjang?: number | null;
+            lebar?: number | null;
+            tinggi?: number | null;
+            luasVolume?: number | null;
+            satuan?: string | null;
             /** @enum {string} */
-            status:
-                | "DRAFT"
-                | "SELESAI_SURVEY"
-                | "MENUNGGU_VERIFIKASI"
-                | "PERLU_REVISI"
-                | "DIVERIFIKASI"
-                | "DIKONVERSI";
+            status: "DRAFT" | "SELESAI_SURVEY" | "MENUNGGU_VERIFIKASI";
         };
         SurveyUpdateInput: {
             kodeSurvey?: string;
             /** Format: date */
             tanggal?: string;
             surveyor?: string;
+            panjang?: number | null;
+            lebar?: number | null;
+            tinggi?: number | null;
+            luasVolume?: number | null;
+            satuan?: string | null;
             /** @enum {string} */
-            status?:
-                | "DRAFT"
-                | "SELESAI_SURVEY"
-                | "MENUNGGU_VERIFIKASI"
-                | "PERLU_REVISI"
-                | "DIVERIFIKASI"
-                | "DIKONVERSI";
+            status?: "DRAFT" | "SELESAI_SURVEY" | "MENUNGGU_VERIFIKASI";
         };
         AdviceInput: {
             idKegiatan: number;

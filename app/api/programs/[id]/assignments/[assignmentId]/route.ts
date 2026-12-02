@@ -57,7 +57,10 @@ export async function PATCH(request: NextRequest, context: Context) {
         return successResponse(result);
       }
 
-      // Admin dapat release
+      // Hanya ADMIN yang boleh release selain operator pemilik
+      if (user.role !== "ADMIN") {
+        throw new ApiError("FORBIDDEN", "Tidak memiliki akses untuk melepas penugasan.", 403);
+      }
       if (action !== "release") {
         throw new ApiError("VALIDATION_ERROR", "Action tidak valid.", 400);
       }

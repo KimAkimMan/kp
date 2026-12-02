@@ -1,10 +1,9 @@
 "use client";
 
 import React, { useState } from "react";
-import { ClipboardCheck, AlertTriangle, Camera, X, CheckCircle2 } from "lucide-react";
+import { ClipboardCheck, AlertTriangle } from "lucide-react";
 import { FieldSurvey, Program, User } from "../../../types";
-import { currency } from "../../../utils/helpers";
-import { Select, Input } from "@/app/components/ui/Input";
+
 import { ConfirmDialog } from "@/app/components/ui/ConfirmDialog";
 import { useSurveyForm } from "./useSurveyForm";
 import { SurveyFormSection1 } from "./sections/SurveyFormSection1";
@@ -12,21 +11,24 @@ import { SurveyFormSection2 } from "./sections/SurveyFormSection2";
 import { SurveyFormSection3 } from "./sections/SurveyFormSection3";
 import { SurveyFormSection4 } from "./sections/SurveyFormSection4";
 import { SurveyFormSection5 } from "./sections/SurveyFormSection5";
+import { SurveyReviewNotes } from "./SurveyReviewNotes";
 
 interface SurveyFormSectionProps {
+  form: ReturnType<typeof useSurveyForm>;
   activeTab: "form" | "list";
   currentUser: User;
   programs: Program[];
   surveys: FieldSurvey[];
-  onSaveSurvey: (survey: FieldSurvey, photoFile?: File) => void;
+  onSaveSurvey: (survey: FieldSurvey, photoFile?: File) => Promise<void>;
   onCancelEdit?: () => void;
 }
 
 export function SurveyFormSection({
+  form,
   activeTab,
   currentUser,
   programs,
-  surveys,
+
   onSaveSurvey,
   onCancelEdit,
 }: SurveyFormSectionProps) {
@@ -41,7 +43,7 @@ export function SurveyFormSection({
 
   const {
     editingId,
-    setEditingId,
+
     selectedProgramId,
     setSelectedProgramId,
     namaKegiatan,
@@ -68,14 +70,8 @@ export function SurveyFormSection({
     setKondisi,
     tipeKonstruksi,
     setTipeKonstruksi,
-    panjang,
-    setPanjang,
-    lebar,
-    setLebar,
-    luasVolume,
-    setLuasVolume,
-    satuan,
-    setSatuan,
+    volume,
+    setVolume,
     estimasiBiaya,
     setEstimasiBiaya,
     tingkatUrgensi,
@@ -91,14 +87,12 @@ export function SurveyFormSection({
     errorMessage,
     setErrorMessage,
     resetForm,
-    handleEditSurvey,
+
     handleProgramSelect,
     handleGetLocation,
-    handlePhotoUpload,
-    handlePanjangChange,
-    handleLebarChange,
+
     buildSurvey,
-  } = useSurveyForm({ currentUser, programs, surveys });
+  } = form;
 
   if (activeTab !== "form") return null;
 
@@ -116,6 +110,7 @@ export function SurveyFormSection({
         try {
           await onSaveSurvey(survey, photoFile ?? undefined);
           resetForm();
+          form.setActiveTab("list");
         } catch (error) {
           setErrorMessage(error instanceof Error ? error.message : "Survey gagal disimpan.");
         }
@@ -152,6 +147,7 @@ export function SurveyFormSection({
       </div>
 
       <form onSubmit={handleSubmit} className="p-5 sm:p-7 space-y-7">
+        {editingId && <SurveyReviewNotes key={editingId} surveyId={editingId} />}
         {errorMessage && (
           <div className="p-3.5 bg-[#FDEEED] text-[#BD493B] border border-[#F8C8C4] rounded-xl text-xs font-semibold flex items-center gap-2">
             <AlertTriangle className="w-4 h-4 shrink-0" />
@@ -202,18 +198,10 @@ export function SurveyFormSection({
           setKondisi={setKondisi}
           tipeKonstruksi={tipeKonstruksi}
           setTipeKonstruksi={setTipeKonstruksi}
-          panjang={panjang}
-          setPanjang={setPanjang}
-          lebar={lebar}
-          setLebar={setLebar}
-          luasVolume={luasVolume}
-          setLuasVolume={setLuasVolume}
-          satuan={satuan}
-          setSatuan={setSatuan}
+          volume={volume}
+          setVolume={setVolume}
           tingkatUrgensi={tingkatUrgensi}
           setTingkatUrgensi={setTingkatUrgensi}
-          handlePanjangChange={handlePanjangChange}
-          handleLebarChange={handleLebarChange}
         />
 
         <SurveyFormSection4

@@ -23,6 +23,7 @@ export interface User {
 }
 
 export interface HistoryItem {
+  id?: number;
   tanggal: string;
   tahap: string;
   nilai: number;
@@ -31,6 +32,8 @@ export interface HistoryItem {
   foto: boolean;
   fotoUrls?: string[];
   fotoUrl?: string;
+  storageKey?: string | null;
+  originalName?: string | null;
   penginput: string;
   status?: string;
 }
@@ -75,6 +78,10 @@ export interface Program {
   targetAwal: number;
   target: number;
   targetVolume?: number;
+  /** Alasan revisi dari form; disimpan ke riwayat, bukan kolom Program. */
+  targetChangeReason?: string;
+  /** Alasan alih penugasan Admin dari form. */
+  assignmentNotes?: string;
   realisasi: number;
   realisasiVolume?: number;
   status: "Belum Dikerjakan" | "Sedang Dikerjakan" | "Selesai Dikerjakan";
@@ -90,6 +97,8 @@ export interface Program {
   noKontrak?: string | null;
   jadwal?: string;
   lebarJalan?: number;
+  panjang?: number;
+  tinggi?: number;
   kondisiJalan?: "Baik" | "Sedang" | "Rusak" | string;
   tanggalMulai?: string;
   tanggalSelesai?: string;
@@ -134,6 +143,8 @@ export interface FieldSurvey {
   surveyor: string;
   surveyorId?: number | string;
   programId?: number | null;
+  /** Pilihan asosiasi biasa dari form, bukan bukti konversi formal. */
+  associatedProgramId?: number | null;
   namaKegiatan: string;
   kategori: string;
   kecamatan: string;
@@ -143,6 +154,7 @@ export interface FieldSurvey {
   kondisi: "Baik" | "Rusak Ringan" | "Rusak Sedang" | "Rusak Berat";
   panjang?: number;
   lebar?: number;
+  tinggi?: number;
   luasVolume?: number;
   satuan?: string;
   tipeKonstruksi?: string;
@@ -153,6 +165,7 @@ export interface FieldSurvey {
   kontakPendamping?: string;
   foto?: boolean;
   fotoUrl?: string;
-  status: "Draft" | "Selesai Survey" | "Menunggu Verifikasi" | "Perlu Revisi" | "Diverifikasi" | "Dikonversi";
+  status: "Data Lengkap" | "Data Belum Lengkap";
+  workflowStatus?: string;
   createdAt: string;
 }

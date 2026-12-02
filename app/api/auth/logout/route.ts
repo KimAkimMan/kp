@@ -4,6 +4,7 @@ import { successResponse } from "@/lib/http/api-response";
 import { SESSION_COOKIE, getSessionToken } from "@/modules/auth/auth.context";
 import { authService } from "@/modules/auth/auth.service";
 
+// Own-session-only operation, no user-controlled input: no operationRateLimiter.
 export async function POST() {
   return handleRoute(
     async () => {
@@ -12,6 +13,5 @@ export async function POST() {
       return successResponse({ loggedOut: true });
     },
     undefined,
-    { idempotencyScope: { method: "POST", path: "/api/auth/logout" } },
   );
 }

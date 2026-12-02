@@ -9,8 +9,10 @@ import type {
   UpdateProgramInput,
   PublicProgram,
   PublicProgramFilters,
+  PublicProgramSummary,
+  PublicAchievement,
 } from "@/lib/api/types";
-import type { DocumentationPhoto } from "./program.service";
+import type { PublicPhotoDto as DocumentationPhoto } from "./program-public.service";
 
 /**
  * Klien API untuk domain program dan kegiatan.
@@ -51,6 +53,14 @@ export const programApi = {
   /** Mengambil daftar program publik beserta metadata pagination. */
   public(filters?: PublicProgramFilters) {
     return apiClient.get<PaginatedResponse<PublicProgram>>("/public/programs", filters);
+  },
+  /** Ringkasan statistik dan opsi filter publik. */
+  publicSummary(filters?: Pick<PublicProgramFilters, "tahun" | "kategori">) {
+    return apiClient.get<{ data: PublicProgramSummary }>("/public/summary", filters);
+  },
+  /** Baris capaian publik minimal untuk grafik kinerja. */
+  publicAchievements() {
+    return apiClient.get<{ data: PublicAchievement[] }>("/public/achievements");
   },
   /** Mengambil daftar foto dokumentasi publik. */
   documentation() {
@@ -118,8 +128,9 @@ export const programApi = {
 
     return apiClient.post<ApiResponse<unknown>>(`/programs/${id}/progress`, {
       ...input,
-      storageKey: storageKeys.length > 0 ? storageKeys.join(",") : null,
-      originalName: originalNames.length > 0 ? originalNames.join(",") : null,
+      ...(storageKeys.length > 0
+        ? { storageKey: storageKeys.join(","), originalName: originalNames.join(",") }
+        : {}),
     });
   },
   /** Menambahkan biaya pada program. */
@@ -134,6 +145,23 @@ export const programApi = {
   history(id: number) { return apiClient.get<ApiResponse<unknown[]>>(`/programs/${id}/history`); },
   /** Mengambil daftar progres program. */
   progress(id: number) { return apiClient.get<ApiResponse<unknown[]>>(`/programs/${id}/progress`); },
+  /** Ambil URL presigned foto dokumentasi pada satu baris riwayat progres. */
+  historyPhoto(historyId: number) {
+    return apiClient.get<ApiResponse<{
+      history: { id: number; programId: number; storageKey: string | null; originalName: string | null };
+      downloads: Array<{
+        storageKey: string;
+        originalName: string;
+        mimeType: string;
+        downloadUrl: string;
+        attachmentUrl: string;
+        expiresAt: string;
+        expiresInSeconds: number;
+      }>;
+    }>>(
+      `/programs/history/photos/${encodeURIComponent(String(historyId))}/download`,
+    );
+  },
   /** Ambil URL unduhan foto progres (presigned download URL). */
   progressPhoto(progressId: number) {
     return apiClient.get<ApiResponse<{ photo: { id: number; storageKey: string; originalName: string | null; tahap: string; tanggal: string }; downloadUrl: string; expiresAt: string; expiresInSeconds: number }>>(
@@ -153,7 +181,6 @@ export const programApi = {
   /** Menghapus penugasan operator dari program. */
   removeAssignment(programId: number, assignmentId: number) { return apiClient.delete<ApiResponse<unknown>>(`/programs/${programId}/assignments/${assignmentId}`); },
   /** Memverifikasi atau menolak laporan progres. */
-  verifyProgress(id: number, input: { decision: "APPROVED" | "REJECTED"; rejectionReason?: string }) { return apiClient.patch<ApiResponse<unknown>>(`/progress/${id}/verify`, input); },
   /** Memverifikasi atau menolak laporan biaya. */
   verifyCost(id: number, input: { decision: "APPROVED" | "REJECTED"; rejectionReason?: string }) { return apiClient.patch<ApiResponse<unknown>>(`/costs/${id}`, input); },
   /** Mengambil daftar dokumen bukti biaya. */

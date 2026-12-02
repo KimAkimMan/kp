@@ -158,7 +158,7 @@ export const openapiDocument = {
       },
       ProgramInput: {
         type: "object",
-        required: ["kode", "nama", "kategori", "lokasi", "periode", "satuan", "target", "pagu"],
+        required: ["kode", "nama", "kategori", "lokasi", "periode", "satuan", "target"],
         properties: {
           kode: { type: "string" },
           nama: { type: "string" },
@@ -168,6 +168,9 @@ export const openapiDocument = {
           satuan: { type: "string" },
           target: { type: "number", minimum: 0 },
           pagu: { type: "number", minimum: 0 },
+          targetAwal: { type: "number", minimum: 0, description: "Baseline historis; immutable setelah positif." },
+          targetVolume: { type: "number", minimum: 0, description: "Alias target kanonis; nilainya harus sama bila keduanya dikirim." },
+          operatorPengelolaId: { type: "integer", minimum: 1, nullable: true },
         },
       },
       ProgramUpdateInput: {
@@ -181,7 +184,20 @@ export const openapiDocument = {
           satuan: { type: "string" },
           target: { type: "number", minimum: 0 },
           pagu: { type: "number", minimum: 0 },
-          status: { type: "string", enum: ["BELUM_DIKERJAKAN", "SEDANG_DIKERJAKAN", "SELESAI_DIKERJAKAN"] },
+          targetVolume: { type: "number", minimum: 0, description: "Alias target kanonis." },
+          targetAwal: { type: "number", minimum: 0, description: "Hanya penetapan awal; baseline positif tidak dapat diubah." },
+          targetChangeReason: { type: "string", minLength: 1, description: "Wajib untuk perubahan target positif yang telah ditetapkan; dicatat di riwayat." },
+          operatorPengelolaId: { type: "integer", minimum: 1, nullable: true, description: "Hanya Admin; perubahan owner eksplisit." },
+          assignmentNotes: { type: "string", minLength: 1, description: "Alasan alih penugasan; wajib saat mengganti/melepas owner yang ada." },
+          nilaiKontrak: { type: "number", minimum: 0, nullable: true },
+          penyedia: { type: "string", nullable: true },
+          direktur: { type: "string", nullable: true },
+          noKontrak: { type: "string", nullable: true },
+          tanggalMulai: { type: "string", format: "date", nullable: true },
+          tanggalSelesai: { type: "string", format: "date", nullable: true },
+          panjang: { type: "number", minimum: 0, nullable: true },
+          lebarJalan: { type: "number", minimum: 0, nullable: true },
+          tinggi: { type: "number", minimum: 0, nullable: true },
         },
       },
       SurveyInput: {
@@ -200,17 +216,12 @@ export const openapiDocument = {
           tingkatUrgensi: { type: "string", enum: ["RENDAH", "SEDANG", "TINGGI_MENDESAK"] },
           uraianTemuan: { type: "string" },
           rekomendasi: { type: "string" },
-          status: {
-            type: "string",
-            enum: [
-              "DRAFT",
-              "SELESAI_SURVEY",
-              "MENUNGGU_VERIFIKASI",
-              "PERLU_REVISI",
-              "DIVERIFIKASI",
-              "DIKONVERSI",
-            ],
-          },
+          panjang: { type: "number", minimum: 0, nullable: true },
+          lebar: { type: "number", minimum: 0, nullable: true },
+          tinggi: { type: "number", minimum: 0, nullable: true },
+          luasVolume: { type: "number", minimum: 0, nullable: true },
+          satuan: { type: "string", nullable: true },
+          status: { type: "string", enum: ["DRAFT", "SELESAI_SURVEY", "MENUNGGU_VERIFIKASI"] },
         },
       },
       SurveyUpdateInput: {
@@ -220,17 +231,12 @@ export const openapiDocument = {
           kodeSurvey: { type: "string" },
           tanggal: { type: "string", format: "date" },
           surveyor: { type: "string" },
-          status: {
-            type: "string",
-            enum: [
-              "DRAFT",
-              "SELESAI_SURVEY",
-              "MENUNGGU_VERIFIKASI",
-              "PERLU_REVISI",
-              "DIVERIFIKASI",
-              "DIKONVERSI",
-            ],
-          },
+          panjang: { type: "number", minimum: 0, nullable: true },
+          lebar: { type: "number", minimum: 0, nullable: true },
+          tinggi: { type: "number", minimum: 0, nullable: true },
+          luasVolume: { type: "number", minimum: 0, nullable: true },
+          satuan: { type: "string", nullable: true },
+          status: { type: "string", enum: ["DRAFT", "SELESAI_SURVEY", "MENUNGGU_VERIFIKASI"] },
         },
       },
       AdviceInput: {
@@ -540,7 +546,22 @@ export const openapiDocument = {
       delete: { tags: ["Surveys"], security: [{ sessionCookie: [] }], responses: { "200": { description: "Survey dihapus" } } },
     },
     "/surveys/{id}/verify": { post: { tags: ["Surveys"], security: [{ sessionCookie: [] }], responses: { "200": { description: "Survey diverifikasi" } } } },
-    "/surveys/{id}/convert": { post: { tags: ["Surveys"], security: [{ sessionCookie: [] }], responses: { "201": { description: "Survey menjadi program" } } } },
+    "/surveys/{id}/convert": {
+      parameters: [{ $ref: "#/components/parameters/StringId" }],
+      post: {
+        tags: ["Surveys"], security: [{ sessionCookie: [] }],
+        requestBody: { required: true, content: { "application/json": { schema: {
+          type: "object", required: ["kode", "satuan", "target"], properties: {
+            kode: { type: "string", minLength: 1 }, nama: { type: "string", minLength: 1 },
+            periode: { type: "string", description: "Boleh kosong/absen. Operator mengisi periode saat melengkapi kegiatan." },
+            satuan: { type: "string", minLength: 1 }, target: { type: "number", minimum: 0, exclusiveMinimum: true },
+            pagu: { type: "number", minimum: 0 },
+            operatorPengelolaId: { type: "integer", minimum: 1, nullable: true, description: "ID operator aktif, atau null untuk sengaja belum ditugaskan. Absen mempertahankan fallback surveyor untuk klien lama." },
+          },
+        } } } },
+        responses: { "201": { description: "Survey menjadi program" }, "409": { description: "Survey terkunci, belum diverifikasi, atau memiliki relasi konversi lama" } },
+      },
+    },
     "/advice": {
       get: { tags: ["Advice"], security: [{ sessionCookie: [] }], parameters: [{ $ref: "#/components/parameters/Page" }, { $ref: "#/components/parameters/PageSize" }, { name: "search", in: "query", required: false, schema: { type: "string" } }, { name: "status", in: "query", required: false, schema: { type: "string", enum: ["BELUM_DITINDAKLANJUTI", "SUDAH_DITINDAKLANJUTI"] } }, { name: "operatorId", in: "query", required: false, schema: { type: "integer", minimum: 1 } }], responses: { "200": { description: "Daftar arahan" } } },
       post: { tags: ["Advice"], security: [{ sessionCookie: [] }], requestBody: { required: true, content: { "application/json": { schema: { $ref: "#/components/schemas/AdviceInput" } } } }, responses: { "201": { description: "Arahan dibuat" } } },
@@ -564,9 +585,9 @@ export const openapiDocument = {
     "/programs/{id}/history": {
       get: { tags: ["Programs"], summary: "Riwayat program", security: [{ sessionCookie: [] }], responses: { "200": { description: "Riwayat perubahan program" } } },
     },
-    "/progress/{progressId}/verify": {
-      parameters: [{ name: "progressId", in: "path", required: true, schema: { type: "integer", minimum: 1 } }],
-      patch: { tags: ["Programs"], security: [{ sessionCookie: [] }], requestBody: { required: true, content: { "application/json": { schema: { type: "object", required: ["decision"], properties: { decision: { type: "string", enum: ["APPROVED", "REJECTED"] }, rejectionReason: { type: "string" } } } } } }, responses: { "200": { description: "Progress diverifikasi" } } },
+    "/programs/history/photos/{historyId}/download": {
+      parameters: [{ name: "historyId", in: "path", required: true, schema: { type: "integer", minimum: 1 } }],
+      get: { tags: ["Programs"], summary: "Buat URL preview/download foto riwayat progres", security: [{ sessionCookie: [] }], responses: { "200": { description: "Presigned download URL foto riwayat progres" } } },
     },
     "/programs/progress/photos/{progressId}/download": {
       parameters: [{ name: "progressId", in: "path", required: true, schema: { type: "integer", minimum: 1 } }],
@@ -606,7 +627,7 @@ export const openapiDocument = {
                 required: ["decision"],
                 properties: {
                   decision: { type: "string", enum: ["DISETUJUI", "DITOLAK", "PERLU_REVISI"] },
-                  notes: { type: "string" },
+                  notes: { type: "string", description: "Alasan wajib dan tidak boleh kosong untuk DITOLAK atau PERLU_REVISI." },
                 },
               },
             },

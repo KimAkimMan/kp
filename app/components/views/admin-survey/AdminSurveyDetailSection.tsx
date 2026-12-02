@@ -3,6 +3,7 @@
 import React from "react";
 import {
   ArrowLeft,
+  AlertTriangle,
   CheckCircle2,
   ExternalLink,
   FileCheck2,
@@ -13,17 +14,28 @@ import {
   X,
   MapPin,
   Compass,
+  ImageIcon,
 } from "lucide-react";
 import { FieldSurvey, Program } from "../../../types";
 import { currency } from "../../../utils/helpers";
+import { surveyApi } from "@/lib/api";
+import { PhotoLightbox, PhotoLightboxData } from "../../PhotoLightbox";
+
+interface SurveyPhotoLink {
+  id: string;
+  originalName: string | null;
+  previewUrl: string;
+  downloadUrl: string;
+}
 
 interface AdminSurveyDetailSectionProps {
   detailSurvey: FieldSurvey | null;
   connectedProgram: Program | undefined;
   isConverted: boolean;
   isVerified: boolean;
+  canVerify: boolean;
   onClose: () => void;
-  onVerifySurvey: (survey: FieldSurvey, reason?: string) => void;
+  onVerifySurvey: (survey: FieldSurvey) => void;
   onRejectSurvey: (survey: FieldSurvey, reason?: string) => void;
   onRequestRevision: (survey: FieldSurvey, reason?: string) => void;
   onOpenConversionModal: (srv: FieldSurvey) => void;
@@ -50,13 +62,72 @@ export function AdminSurveyDetailSection({
   connectedProgram,
   isConverted,
   isVerified,
+  canVerify,
   onClose,
   onVerifySurvey,
   onRejectSurvey,
   onRequestRevision,
   onOpenConversionModal,
 }: AdminSurveyDetailSectionProps) {
+  const [photoLinks, setPhotoLinks] = React.useState<SurveyPhotoLink[]>([]);
+  const [photosLoading, setPhotosLoading] = React.useState(false);
+  const [photoViewer, setPhotoViewer] = React.useState<PhotoLightboxData | null>(null);
+  const surveyId = detailSurvey?.id;
+
+  React.useEffect(() => {
+    if (!surveyId) return;
+    let cancelled = false;
+    void (async () => {
+      // Tunggu satu tick sebelum mengubah state agar efek hanya mengorkestrasi
+      // pemuatan eksternal, bukan memicu render berantai secara sinkron.
+      await Promise.resolve();
+      if (cancelled) return;
+      setPhotoLinks([]);
+      setPhotosLoading(true);
+      try {
+        const response = await surveyApi.photos(String(surveyId));
+        const photos = (response.data || []) as Array<{ id: string; originalName: string | null }>;
+        const links = await Promise.all(
+          photos.map(async (photo) => {
+            try {
+              const download = await surveyApi.photoDownload(photo.id);
+              return {
+                id: photo.id,
+                originalName: photo.originalName,
+                previewUrl: download.data.downloadUrl,
+                downloadUrl: download.data.downloadUrl,
+              } as SurveyPhotoLink;
+            } catch {
+              return null;
+            }
+          }),
+        );
+        if (!cancelled) setPhotoLinks(links.filter((l): l is SurveyPhotoLink => l !== null));
+      } catch {
+        // Biarkan kosong; UI menampilkan status foto tidak tersedia.
+      } finally {
+        if (!cancelled) setPhotosLoading(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [surveyId]);
+
   if (!detailSurvey) return null;
+
+  const askForReviewReason = (
+    action: (survey: FieldSurvey, reason: string) => void,
+    prompt: string,
+  ) => {
+    const reason = window.prompt(prompt);
+    if (reason === null) return;
+    if (!reason.trim()) {
+      window.alert("Alasan penolakan atau revisi wajib diisi.");
+      return;
+    }
+    action(detailSurvey, reason.trim());
+  };
 
   return (
     <div className="space-y-6">
@@ -90,6 +161,7 @@ export function AdminSurveyDetailSection({
                 </h4>
                 <p className="text-xs text-[#2F6746] mt-0.5">
                   Data survey ini telah terintegrasi dalam database kegiatan dinas.
+                  {!connectedProgram && " Kegiatan tidak tersedia pada daftar aktif. Riwayat konversi tetap tersimpan dan survey tidak dapat dikonversi ulang."}
                   {connectedProgram && (
                     <>
                       {" "}
@@ -113,18 +185,34 @@ export function AdminSurveyDetailSection({
               <Sparkles className="w-5 h-5 text-[#E78A31] shrink-0 mt-0.5" />
               <div>
                 <h4 className="text-sm font-bold text-[#BD6C1E]">
-                  {isVerified
+                  {isVerified && detailSurvey.programId != null
+                    ? "Relasi Kegiatan Lama Perlu Ditinjau"
+                    : isVerified
                     ? "Hasil Survey Siap Dikonversi"
-                    : "Hasil Survey Menunggu Verifikasi"}
+                    : canVerify
+                    ? "Survey Siap Diverifikasi"
+                    : detailSurvey.workflowStatus === "PERLU_REVISI"
+                    ? "Survey Perlu Revisi"
+                    : "Survey Belum Lengkap (Perlu Dilengkapi)"}
                 </h4>
                 <p className="text-xs text-[#7A4B1A] mt-0.5">
-                  {isVerified
+                  {isVerified && detailSurvey.programId != null
+                    ? "Asosiasi lama bukan bukti konversi formal. Relasi dan riwayat tetap dipertahankan untuk ditinjau Admin."
+                    : isVerified
                     ? "Survey telah diverifikasi dan dapat dijadikan kegiatan resmi."
-                    : "Survey harus diverifikasi Admin sebelum dapat dikonversi menjadi kegiatan."}
+                    : canVerify
+                    ? "Survey lengkap dan siap diverifikasi Admin sebelum dapat dikonversi menjadi kegiatan."
+                    : detailSurvey.workflowStatus === "PERLU_REVISI"
+                    ? "Survey berstatus perlu revisi. Periksa catatan review sebelum memperbarui data."
+                    : "Survey masih belum lengkap. Silakan lengkapi data terlebih dahulu sebelum diverifikasi."}
                 </p>
               </div>
             </div>
-            {isVerified ? (
+            {isVerified && detailSurvey.programId != null ? (
+              <p className="text-xs text-[#BD6C1E] max-w-xs">
+                Relasi kegiatan lama dipertahankan. Admin perlu meninjau riwayat relasi sebelum konversi formal; relasi ini bukan bukti konversi.
+              </p>
+            ) : isVerified ? (
               <button
                 type="button"
                 onClick={() => onOpenConversionModal(detailSurvey)}
@@ -133,66 +221,43 @@ export function AdminSurveyDetailSection({
                 <FolderPlus className="w-4 h-4" />
                 Buat Kegiatan Baru
               </button>
-            ) : detailSurvey.status === "Menunggu Verifikasi" ? (
-              <>
+            ) : canVerify ? (
+              <div className="flex flex-wrap justify-end gap-2 shrink-0">
                 <button
                   type="button"
                   onClick={(e) => {
                     e.stopPropagation();
-                    const reason = window.prompt(
-                      "Masukkan alasan verifikasi (opsional):"
-                    );
-                    void onVerifySurvey(detailSurvey, reason ?? undefined);
+                    void onVerifySurvey(detailSurvey);
                   }}
-                  className="px-4 py-2 rounded-xl text-xs font-bold bg-[#258050] text-white hover:bg-[#1D6840] shadow-xs flex items-center gap-1.5 shrink-0"
+                  className="px-4 py-2 rounded-xl text-xs font-bold bg-[#258050] text-white hover:bg-[#1D6840] shadow-xs flex items-center gap-1.5"
                 >
                   <FileCheck2 className="w-4 h-4" />
-                  Verifikasi
+                  Setujui & Verifikasi
                 </button>
                 <button
                   type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    const reason = window.prompt("Alasan penolakan (wajib diisi):");
-                    if (reason && reason.trim()) {
-                      void onRejectSurvey(detailSurvey, reason.trim());
-                    } else {
-                      window.alert("Alasan penolakan wajib diisi.");
-                    }
-                  }}
-                  className="px-4 py-2 rounded-xl text-xs font-bold bg-[#BD493B] text-white hover:bg-[#9B2C2C] shadow-xs flex items-center gap-1.5 shrink-0"
-                >
-                  <X className="w-4 h-4" />
-                  Tolak
-                </button>
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    const reason = window.prompt(
-                      "Alasan permintaan revisi (wajib diisi):"
-                    );
-                    if (reason && reason.trim()) {
-                      void onRequestRevision(detailSurvey, reason.trim());
-                    } else {
-                      window.alert("Alasan revisi wajib diisi.");
-                    }
-                  }}
-                  className="px-4 py-2 rounded-xl text-xs font-bold bg-[#D97706] text-white hover:bg-[#B45309] shadow-xs flex items-center gap-1.5 shrink-0"
+                  onClick={() => askForReviewReason(onRequestRevision, "Masukkan alasan revisi hasil survey:")}
+                  className="px-4 py-2 rounded-xl text-xs font-bold bg-[#FFF3E8] text-[#BD6C1E] border border-[#FCDDC0] hover:bg-[#FFE8D2] flex items-center gap-1.5"
                 >
                   <RotateCcw className="w-4 h-4" />
                   Minta Revisi
                 </button>
-              </>
+                <button
+                  type="button"
+                  onClick={() => askForReviewReason(onRejectSurvey, "Masukkan alasan penolakan hasil survey:")}
+                  className="px-4 py-2 rounded-xl text-xs font-bold bg-[#FDEEED] text-[#BD493B] border border-[#F8C8C4] hover:bg-[#FBE0DE] flex items-center gap-1.5"
+                >
+                  <X className="w-4 h-4" />
+                  Tolak Survey
+                </button>
+              </div>
             ) : (
-              <button
-                type="button"
-                onClick={() => void onVerifySurvey(detailSurvey)}
-                className="px-4 py-2 rounded-xl text-xs font-bold bg-[#258050] text-white hover:bg-[#1D6840] shadow-xs flex items-center gap-1.5 shrink-0"
-              >
-                <FileCheck2 className="w-4 h-4" />
-                Verifikasi Survey
-              </button>
+              <div className="px-4 py-2 rounded-xl text-xs font-bold text-[#65778B] bg-[#F1F5F9] flex items-center gap-1.5 shrink-0">
+                <AlertTriangle className="w-4 h-4" />
+                {detailSurvey.workflowStatus === "PERLU_REVISI"
+                  ? "Status: Perlu Revisi"
+                  : "Belum Dapat Diverifikasi (Data Belum Lengkap)"}
+              </div>
             )}
           </div>
         </div>
@@ -270,7 +335,7 @@ export function AdminSurveyDetailSection({
             </span>
             <strong className="text-sm text-[#143965] block mt-1">
               {detailSurvey.panjang
-                ? `${detailSurvey.panjang}m × ${detailSurvey.lebar || 0}m`
+                ? `${detailSurvey.panjang}m${detailSurvey.lebar != null ? ` × ${detailSurvey.lebar}m` : ""}${detailSurvey.tinggi != null ? ` × ${detailSurvey.tinggi}m` : ""}`
                 : "—"}
             </strong>
           </div>
@@ -356,6 +421,54 @@ export function AdminSurveyDetailSection({
           </div>
         </div>
 
+        <div className="space-y-2 pt-2 border-t border-[#EAF0F4]">
+          <strong className="block text-xs font-bold text-[#35536F] uppercase tracking-wider">
+            Foto Hasil Survey dari Operator ({photoLinks.length} foto)
+          </strong>
+          {photoLinks.length === 0 ? (
+            <p className="text-xs text-[#65778B]">
+              {photosLoading ? "Memuat foto..." : "Belum ada foto survey yang diunggah operator."}
+            </p>
+          ) : (
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+              {photoLinks.map((photo, index) => (
+                <button
+                  key={photo.id}
+                  type="button"
+                  onClick={() =>
+                    setPhotoViewer({
+                      title: detailSurvey.namaKegiatan,
+                      tahap: "Dokumentasi Survey",
+                      tanggal: detailSurvey.tanggal,
+                      keterangan: detailSurvey.uraianTemuan,
+                      penginput: detailSurvey.surveyor,
+                      status: detailSurvey.status,
+                      photos: photoLinks.map((p) => p.previewUrl),
+                      downloadUrls: photoLinks.map((p) => p.downloadUrl),
+                    })
+                  }
+                  className="relative rounded-xl overflow-hidden border border-[#DCE5ED] aspect-video bg-black/5 group"
+                  title="Klik untuk melihat foto"
+                >
+                  <img
+                    src={photo.previewUrl}
+                    alt={`Foto ${photo.originalName || "Survey"} ${index + 1}`}
+                    className="w-full h-full object-cover"
+                  />
+                  <span className="absolute inset-0 flex items-center justify-center bg-black/0 group-hover:bg-black/30 transition">
+                    <ImageIcon className="w-5 h-5 text-white opacity-0 group-hover:opacity-100 transition" />
+                  </span>
+                  {photo.originalName && (
+                    <span className="absolute bottom-1 left-1 bg-black/70 text-white text-[9px] px-1 py-0.5 rounded">
+                      {photo.originalName}
+                    </span>
+                  )}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+
         {detailSurvey.fotoUrl && (
           <div className="space-y-2 pt-2 border-t border-[#EAF0F4]">
             <strong className="block text-xs font-bold text-[#35536F] uppercase tracking-wider">
@@ -380,6 +493,10 @@ export function AdminSurveyDetailSection({
           </button>
         </div>
       </section>
+
+      {photoViewer && (
+        <PhotoLightbox data={photoViewer} onClose={() => setPhotoViewer(null)} />
+      )}
     </div>
   );
 }

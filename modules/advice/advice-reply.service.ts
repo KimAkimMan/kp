@@ -3,12 +3,14 @@ import type { AdviceReplyInput } from "./advice-reply.repository";
 import type { AuthenticatedUser } from "@/modules/auth/auth.types";
 import { ApiError } from "@/lib/http/api-error";
 import { adviceRepository } from "./advice.repository";
+import { adviceService } from "./advice.service";
 
 export const adviceReplyService = {
   async list(adviceId: string, user: AuthenticatedUser) {
     if (user.role !== "ADMIN" && user.role !== "OPERATOR" && user.role !== "PIMPINAN") {
       throw new ApiError("FORBIDDEN", "Akses tidak diizinkan.", 403);
     }
+    await adviceService.get(adviceId, user);
     return adviceReplyRepository.list(adviceId);
   },
 

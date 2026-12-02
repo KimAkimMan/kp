@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { ApiError } from "@/lib/http/api-error";
+import { canReviewSurvey } from "./survey-workflow";
 
 export const surveyReviewRepository = {
   async review(
@@ -8,7 +9,15 @@ export const surveyReviewRepository = {
     notes: unknown,
     reviewerId: number,
   ) {
+    const normalizedNotes = typeof notes === "string" ? notes.trim() : "";
+    if ((decision === "DITOLAK" || decision === "PERLU_REVISI") && !normalizedNotes) {
+      throw new ApiError("VALIDATION_ERROR", "Alasan penolakan atau revisi wajib diisi.", 400);
+    }
+
     return prisma.$transaction(async (tx) => {
+      // Match edit/conversion writers before the first snapshot read, so a wait
+      // cannot leave review validation or history based on an earlier status.
+      await tx.$queryRawUnsafe("SELECT id FROM FieldSurvey WHERE id = ? FOR UPDATE", surveyId);
       const survey = await tx.fieldSurvey.findFirst({
         where: { id: surveyId, deletedAt: null },
       });
@@ -16,14 +25,15 @@ export const surveyReviewRepository = {
       if (["DIVERIFIKASI", "DIKONVERSI"].includes(survey.status)) {
         throw new ApiError("SURVEY_LOCKED", "Survey yang telah diverifikasi tidak dapat ditinjau ulang.", 409);
       }
-      if (survey.status !== "MENUNGGU_VERIFIKASI") {
-        throw new ApiError("SURVEY_NOT_READY_FOR_REVIEW", "Survey belum dalam status menunggu verifikasi. Tidak dapat direview.", 409);
+      const canReviewSubmitted = canReviewSurvey(survey.status);
+      if (!canReviewSubmitted) {
+        throw new ApiError("SURVEY_NOT_READY_FOR_REVIEW", "Survey belum siap untuk keputusan review ini.", 409);
       }
 
       const targetStatus =
         decision === "DISETUJUI" ? "DIVERIFIKASI" : decision === "PERLU_REVISI" ? "PERLU_REVISI" : "DRAFT";
       const transition = await tx.fieldSurvey.updateMany({
-        where: { id: surveyId, status: "MENUNGGU_VERIFIKASI", deletedAt: null },
+        where: { id: surveyId, status: survey.status, deletedAt: null },
         data: {
           status: targetStatus,
           ...(decision === "DISETUJUI"
@@ -42,16 +52,16 @@ export const surveyReviewRepository = {
           surveyId,
           reviewerId,
           decision,
-          notes: typeof notes === "string" ? notes : null,
+          notes: normalizedNotes || null,
         },
       });
       await tx.surveyStatusHistory.create({
         data: {
           surveyId,
-          fromStatus: "MENUNGGU_VERIFIKASI",
+          fromStatus: survey.status,
           toStatus: targetStatus,
           changedById: reviewerId,
-          reason: typeof notes === "string" ? notes : null,
+          reason: normalizedNotes || null,
         },
       });
       return tx.fieldSurvey.findUnique({

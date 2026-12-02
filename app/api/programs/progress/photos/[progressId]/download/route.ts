@@ -15,6 +15,8 @@ export async function GET(request: NextRequest, context: Context) {
   });
 }
 
+// Alias baca-saja untuk GET: tidak menerima payload atau mengubah data/sesi.
+// Tidak memakai operationRateLimiter; pemeriksaan role dan ownership tetap sama.
 export async function POST(request: NextRequest, context: Context) {
   return handleRoute(async () => {
     const user = await requireRole("ADMIN", "OPERATOR", "PIMPINAN");

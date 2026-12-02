@@ -27,8 +27,8 @@ export const programAssignmentService = {
     });
   },
 
-  async accept(assignmentId: number, operatorId: number) {
-    return programAssignmentRepository.accept(assignmentId, operatorId);
+  async accept(assignmentId: number, operatorId: number, programId?: number) {
+    return programAssignmentRepository.accept(assignmentId, operatorId, programId);
   },
 
   async release(assignmentId: number, operatorId: number, isAdmin: boolean, programId?: number) {
@@ -39,13 +39,13 @@ export const programAssignmentService = {
     if (user.role !== "ADMIN") {
       throw new ApiError("FORBIDDEN", "Hanya Admin yang dapat mengubah assignment.", 403);
     }
-    return programAssignmentRepository.update(assignmentId, input);
+    return programAssignmentRepository.update(assignmentId, input, undefined, user.id);
   },
 
   async delete(assignmentId: number, user: AuthenticatedUser, programId?: number) {
     if (user.role !== "ADMIN") {
       throw new ApiError("FORBIDDEN", "Hanya Admin yang dapat menghapus assignment.", 403);
     }
-    return programAssignmentRepository.delete(assignmentId, programId);
+    return programAssignmentRepository.delete(assignmentId, user.id, programId);
   },
 };

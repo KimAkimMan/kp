@@ -19,7 +19,9 @@ export const surveyProgramLinkService = {
         throw new ApiError("FORBIDDEN", "Anda tidak dapat melihat link survey ini.", 403);
       }
     }
-    return surveyProgramLinkRepositoryWithSurvey.list(surveyId);
+    // Kunci survey dan periksa ulang pemilikan dalam transaksi repository agar
+    // daftar link tidak bocorkan kepada owner lama saat pemilik berubah.
+    return surveyProgramLinkRepositoryWithSurvey.list(surveyId, user);
   },
 
   async create(
@@ -29,6 +31,17 @@ export const surveyProgramLinkService = {
   ) {
     if (user.role !== "ADMIN" && user.role !== "OPERATOR") {
       throw new ApiError("FORBIDDEN", "Hanya Admin dan Operator yang dapat link survey ke program.", 403);
+    }
+    if (input.relationType?.trim().toUpperCase() === "CONVERTED_TO_PROGRAM") {
+      throw new ApiError("SURVEY_PROGRAM_RESERVED", "Relasi hasil konversi hanya dapat dibuat melalui aksi konversi formal.", 400);
+    }
+    const program = await prisma.program.findFirst({
+      where: { id: input.programId, deletedAt: null },
+      select: { id: true, operatorPengelolaId: true },
+    });
+    if (!program) throw new ApiError("PROGRAM_NOT_FOUND", "Program tidak ditemukan.", 404);
+    if (user.role === "OPERATOR" && program.operatorPengelolaId !== user.id) {
+      throw new ApiError("FORBIDDEN", "Anda tidak dapat mengaitkan survey dengan kegiatan operator lain.", 403);
     }
     // Operator hanya dapat membuat link untuk survey yang dia kelola.
     if (user.role === "OPERATOR") {
@@ -43,7 +56,7 @@ export const surveyProgramLinkService = {
     return surveyProgramLinkRepositoryWithSurvey.create(surveyId, {
       ...input,
       linkedById: user.id,
-    });
+    }, user);
   },
 
   async delete(linkId: string, user: AuthenticatedUser) {

@@ -7,9 +7,11 @@ import {
   CheckCircle2,
   X,
 } from "lucide-react";
-import { FieldSurvey, Program, User } from "../../../types";
-import { currency } from "../../../utils/helpers";
+import { FieldSurvey, User } from "../../../types";
 import { Select, Input } from "@/app/components/ui/Input";
+import { CurrencyInput } from "@/app/components/ui/CurrencyInput";
+import { parseRupiah } from "../../../utils/money";
+import { getSurveyWorkflow } from "@/app/utils/survey-workflow";
 
 interface AdminSurveyConversionModalProps {
   convertingSurvey: FieldSurvey | null;
@@ -18,8 +20,8 @@ interface AdminSurveyConversionModalProps {
   setConvertedNama: (v: string) => void;
   convertedKategori: string;
   setConvertedKategori: (v: string) => void;
-  convertedPagu: number | "";
-  setConvertedPagu: (v: number | "") => void;
+  convertedPagu: string;
+  setConvertedPagu: (v: string) => void;
   convertedTarget: number | "";
   setConvertedTarget: (v: number | "") => void;
   convertedSatuan: string;
@@ -55,53 +57,44 @@ export function AdminSurveyConversionModal({
   operators,
   convertedNama,
   setConvertedNama,
-  convertedKategori,
-  setConvertedKategori,
   convertedPagu,
   setConvertedPagu,
   convertedTarget,
   setConvertedTarget,
   convertedSatuan,
   setConvertedSatuan,
-  convertedKecamatan,
-  setConvertedKecamatan,
-  convertedDesa,
-  setConvertedDesa,
-  convertedDetailLokasi,
-  setConvertedDetailLokasi,
   convertedOperatorId,
   setConvertedOperatorId,
   onClose,
   onConfirm,
 }: AdminSurveyConversionModalProps) {
-  if (!convertingSurvey) return null;
+  if (!convertingSurvey || !getSurveyWorkflow(convertingSurvey).isVerified || getSurveyWorkflow(convertingSurvey).isConverted || convertingSurvey.programId != null) return null;
 
   const operatorOptions = operators.filter((u) => u.role === "Operator");
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (typeof convertedTarget !== "number" || !Number.isFinite(convertedTarget) || convertedTarget <= 0) return;
     const selectedOperator = operatorOptions.find(
       (op) => String(op.id) === convertedOperatorId
     );
+    if (convertedOperatorId !== "unassigned" && !selectedOperator) return;
 
     onConfirm({
       nama: convertedNama.trim() || convertingSurvey.namaKegiatan,
       namaKegiatan: convertedNama.trim() || convertingSurvey.namaKegiatan,
-      kategori: convertedKategori,
-      pagu:
-        typeof convertedPagu === "number" ? convertedPagu : 0,
-      target:
-        typeof convertedTarget === "number" ? convertedTarget : 1,
-      targetVolume:
-        typeof convertedTarget === "number" ? convertedTarget : 1,
+      kategori: convertingSurvey.kategori,
+      pagu: parseRupiah(convertedPagu) ?? 0,
+      target: convertedTarget,
+      targetVolume: convertedTarget,
       satuan: convertedSatuan,
-      kecamatan: convertedKecamatan,
-      desaKelurahan: convertedDesa,
-      detailLokasi: convertedDetailLokasi,
+      kecamatan: convertingSurvey.kecamatan,
+      desaKelurahan: convertingSurvey.desaKelurahan,
+      detailLokasi: convertingSurvey.detailLokasi,
       lokasi: [
-        convertedDetailLokasi,
-        convertedDesa,
-        convertedKecamatan,
+        convertingSurvey.detailLokasi,
+        convertingSurvey.desaKelurahan,
+        convertingSurvey.kecamatan,
       ]
         .filter(Boolean)
         .join(", "),
@@ -139,22 +132,14 @@ export function AdminSurveyConversionModal({
           <div className="p-3.5 rounded-xl bg-[#F0F7FD] border border-[#CDE1F3] text-xs text-[#1E4E8C] flex items-start gap-2.5">
             <Sparkles className="w-4 h-4 shrink-0 mt-0.5" />
             <span>
-              Data teknis, lokasi, dan estimasi biaya dari hasil survey telah
-              diisikan secara otomatis ke Master Kegiatan.
+              Kategori dan lokasi mengikuti survey terverifikasi (baca-saja).
+              Data teknis dan estimasi biaya diisikan dari hasil survey.
+              Periode kegiatan ditentukan operator saat melengkapi data kegiatan.
             </span>
           </div>
 
           <div>
-            <Select
-              label="Kategori Kegiatan *"
-              value={convertedKategori}
-              onChange={(e) => setConvertedKategori(e.target.value)}
-              required
-            >
-              <option value="Jalan Lingkungan">Jalan Lingkungan</option>
-              <option value="Drainase/TPT">Drainase/TPT</option>
-              <option value="Konstruksi Lainnya">Konstruksi Lainnya</option>
-            </Select>
+            <Input label="Kategori Kegiatan (mengikuti survey)" value={convertingSurvey.kategori} readOnly />
           </div>
 
           <div>
@@ -172,16 +157,16 @@ export function AdminSurveyConversionModal({
               <Input
                 label="Kecamatan"
                 type="text"
-                value={convertedKecamatan}
-                onChange={(e) => setConvertedKecamatan(e.target.value)}
+                value={convertingSurvey.kecamatan}
+                readOnly
               />
             </div>
             <div>
               <Input
                 label="Desa / Kelurahan"
                 type="text"
-                value={convertedDesa}
-                onChange={(e) => setConvertedDesa(e.target.value)}
+                value={convertingSurvey.desaKelurahan}
+                readOnly
               />
             </div>
           </div>
@@ -190,30 +175,20 @@ export function AdminSurveyConversionModal({
             <Input
               label="Detail Lokasi / Ruas Jalan"
               type="text"
-              value={convertedDetailLokasi}
-              onChange={(e) => setConvertedDetailLokasi(e.target.value)}
+              value={convertingSurvey.detailLokasi}
+              readOnly
             />
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <Input
+              <CurrencyInput
                 label="Pagu Anggaran Kegiatan (Rp) *"
-                type="number"
                 value={convertedPagu}
-                onChange={(e) =>
-                  setConvertedPagu(
-                    e.target.value === "" ? "" : Number(e.target.value)
-                  )}
+                onChange={setConvertedPagu}
                 placeholder="Contoh: 150000000"
-                className="font-mono"
                 required
               />
-              {typeof convertedPagu === "number" && convertedPagu > 0 && (
-                <span className="text-[11px] text-[#148B87] font-semibold mt-0.5 block">
-                  {currency(convertedPagu)}
-                </span>
-              )}
             </div>
           </div>
 
@@ -222,17 +197,21 @@ export function AdminSurveyConversionModal({
               label="Target Volume & Satuan"
               type="number"
               step="0.01"
+              min="0.01"
+              required
               value={convertedTarget}
               onChange={(e) =>
                 setConvertedTarget(
                   e.target.value === "" ? "" : Number(e.target.value)
                 )}
               className="font-mono w-1/2"
+             readOnly
             />
             <Select
               value={convertedSatuan}
               onChange={(e) => setConvertedSatuan(e.target.value)}
               className="w-1/2"
+             disabled
             >
               <option value="m'">m&#39;</option>
               <option value="m2">m2</option>
@@ -250,6 +229,7 @@ export function AdminSurveyConversionModal({
               required
             >
               <option value="">Pilih Operator Pengelola</option>
+              <option value="unassigned">Belum ditugaskan</option>
               {operatorOptions.map((op) => (
                 <option key={op.id} value={String(op.id)}>
                   {op.nama}

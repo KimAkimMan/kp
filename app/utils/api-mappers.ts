@@ -1,6 +1,5 @@
 import type { ApiUser, PublicProgram } from "@/lib/api/types";
 import type { AdviceRecord, FieldSurvey, Program, Role, User } from "../types";
-import { storageKeysToPublicUrls } from "@/app/lib/storage-url";
 
 /**
  * Boundary mapping: enum backend (UPPER_SNAKE) dan DTO API tidak boleh bocor
@@ -17,11 +16,6 @@ export const PROGRAM_STATUS_LABELS: Record<PublicProgram["status"], Program["sta
   SEDANG_DIKERJAKAN: "Sedang Dikerjakan",
   SELESAI_DIKERJAKAN: "Selesai Dikerjakan",
 };
-
-/** Konversi storageKey (koma-separated) menjadi array URL publik untuk ditampilkan di UI. */
-function storageKeysToUrls(storageKey: string | null | undefined): string[] {
-  return storageKeysToPublicUrls(storageKey);
-}
 
 export function mapApiUserToUser(user: ApiUser): User {
   return {
@@ -44,7 +38,7 @@ export function mapPublicProgramToProgram(program: PublicProgram): Program {
     desaKelurahan: program.desaKelurahan ?? "",
     detailLokasi: program.detailLokasi ?? "",
     operatorPengelola: program.operatorPengelola ?? "Belum Ditugaskan",
-    operatorPengelolaId: program.operatorPengelolaId ?? null,
+    operatorPengelolaId: null,
     penanggungJawabDinas: null,
     periode: program.periode ?? "",
     satuan: program.satuan,
@@ -87,7 +81,7 @@ export function mapApiProgramToProgram(p: Record<string, unknown>): Program {
     operatorPengelola: p.operatorPengelola ? String(p.operatorPengelola) : "Belum Ditugaskan",
     operatorPengelolaId: p.operatorPengelolaId ? Number(p.operatorPengelolaId) : null,
     penanggungJawabDinas: p.penanggungJawabDinas ? String(p.penanggungJawabDinas) : null,
-    periode: p.periode ? String(p.periode) : "2026",
+    periode: p.periode != null ? String(p.periode) : "",
     satuan: p.satuan ? String(p.satuan) : "Unit",
     targetAwal: Number(p.targetAwal ?? p.target ?? 0),
     target: Number(p.target ?? 0),
@@ -107,18 +101,13 @@ export function mapApiProgramToProgram(p: Record<string, unknown>): Program {
     noKontrak: p.noKontrak ? String(p.noKontrak) : null,
     jadwal: p.jadwal ? String(p.jadwal) : "",
     lebarJalan: p.lebarJalan ? Number(p.lebarJalan) : undefined,
+    panjang: p.panjang ? Number(p.panjang) : undefined,
+    tinggi: p.tinggi ? Number(p.tinggi) : undefined,
     kondisiJalan: p.kondisiJalan ? String(p.kondisiJalan) : undefined,
     tanggalMulai: p.tanggalMulai ? String(p.tanggalMulai) : undefined,
     tanggalSelesai: p.tanggalSelesai ? String(p.tanggalSelesai) : undefined,
     histories: Array.isArray(p.histories)
-      ? (p.histories as Array<Record<string, unknown>>).map((h) => {
-          const urls = storageKeysToUrls(String(h.storageKey || ""));
-          return {
-            ...h,
-            fotoUrl: urls[0] || undefined,
-            fotoUrls: urls,
-          } as Program["histories"][number];
-        })
+      ? (p.histories as Program["histories"])
       : [],
     costs: Array.isArray(p.costs) ? (p.costs as Program["costs"]) : [],
     assignments: Array.isArray(p.assignments)
@@ -128,6 +117,14 @@ export function mapApiProgramToProgram(p: Record<string, unknown>): Program {
 }
 
 export function mapApiSurveyToSurvey(s: Record<string, unknown>): FieldSurvey {
+  const programLinks = Array.isArray(s.programLinks) ? s.programLinks : [];
+  const associatedProgram = programLinks.find((link) => {
+    if (!link || typeof link !== "object") return false;
+    return (link as { relationType?: unknown }).relationType !== "CONVERTED_TO_PROGRAM";
+  });
+  const associatedProgramId = associatedProgram && typeof associatedProgram === "object"
+    ? Number((associatedProgram as { programId?: unknown }).programId)
+    : undefined;
   const kondisiKey = String(s.kondisi || "").toUpperCase();
   const kondisi: FieldSurvey["kondisi"] =
     kondisiKey === "BAIK" || s.kondisi === "Baik"
@@ -148,26 +145,21 @@ export function mapApiSurveyToSurvey(s: Record<string, unknown>): FieldSurvey {
 
   const statusKey = String(s.status || "").toUpperCase();
   const status: FieldSurvey["status"] =
-    statusKey === "DIKONVERSI" || s.status === "Dikonversi"
-      ? "Dikonversi"
-      : statusKey === "DIVERIFIKASI" || s.status === "Diverifikasi"
-      ? "Diverifikasi"
-      : statusKey === "PERLU_REVISI" || s.status === "Perlu Revisi"
-      ? "Perlu Revisi"
-      : statusKey === "SELESAI_SURVEY" || s.status === "Selesai Survey"
-      ? "Selesai Survey"
-      : statusKey === "MENUNGGU_VERIFIKASI" || s.status === "Menunggu Verifikasi"
-      ? "Menunggu Verifikasi"
-      : "Draft";
+    statusKey === "SELESAI_SURVEY" ||
+    statusKey === "MENUNGGU_VERIFIKASI" ||
+    statusKey === "DIVERIFIKASI" ||
+    statusKey === "DIKONVERSI" ||
+    s.status === "Selesai Survey" ||
+    s.status === "Diverifikasi" ||
+    s.status === "Dikonversi"
+      ? "Data Lengkap"
+      : "Data Belum Lengkap";
 
   let formattedDate = "";
   if (s.tanggal) {
     try {
-      formattedDate = new Date(String(s.tanggal)).toLocaleDateString("id-ID", {
-        day: "2-digit",
-        month: "long",
-        year: "numeric",
-      });
+      // Canonical date is also used to reopen the operator's <input type="date">.
+      formattedDate = new Date(String(s.tanggal)).toISOString().slice(0, 10);
     } catch {
       formattedDate = String(s.tanggal);
     }
@@ -179,7 +171,9 @@ export function mapApiSurveyToSurvey(s: Record<string, unknown>): FieldSurvey {
     tanggal: formattedDate,
     surveyor: String(s.surveyor || ""),
     surveyorId: s.surveyorId ? Number(s.surveyorId) : undefined,
+    workflowStatus: statusKey,
     programId: s.programId ? Number(s.programId) : null,
+    associatedProgramId: Number.isSafeInteger(associatedProgramId) ? associatedProgramId : null,
     namaKegiatan: String(s.namaKegiatan || ""),
     kategori: String(s.kategori || ""),
     kecamatan: String(s.kecamatan || ""),
@@ -189,6 +183,7 @@ export function mapApiSurveyToSurvey(s: Record<string, unknown>): FieldSurvey {
     kondisi,
     panjang: s.panjang ? Number(s.panjang) : undefined,
     lebar: s.lebar ? Number(s.lebar) : undefined,
+    tinggi: s.tinggi ? Number(s.tinggi) : undefined,
     luasVolume: s.luasVolume ? Number(s.luasVolume) : undefined,
     satuan: s.satuan ? String(s.satuan) : undefined,
     tipeKonstruksi: s.tipeKonstruksi ? String(s.tipeKonstruksi) : undefined,

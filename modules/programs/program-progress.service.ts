@@ -4,6 +4,7 @@ import { completeDirectUpload, presignDirectUpload, presignDownload, type Direct
 import { ApiError } from "@/lib/http/api-error";
 import type { AuthenticatedUser } from "@/modules/auth/auth.types";
 import { prisma } from "@/lib/prisma";
+import { assertLockedProgramEditor, lockProgram } from "./program-mutation.guard";
 
 export const programProgressService = {
   async list(programId: number, user: AuthenticatedUser) {
@@ -18,18 +19,6 @@ export const programProgressService = {
       }
     }
     return programProgressRepository.list(programId);
-  },
-
-  async verify(
-    progressId: number,
-    decision: "APPROVED" | "REJECTED",
-    user: AuthenticatedUser,
-    rejectionReason?: string,
-  ) {
-    if (user.role !== "ADMIN") {
-      throw new ApiError("FORBIDDEN", "Hanya Admin yang dapat memverifikasi progres.", 403);
-    }
-    return programProgressRepository.verify(progressId, decision, user.id, rejectionReason);
   },
 
   async presignDirect(
@@ -47,7 +36,20 @@ export const programProgressService = {
     if (user.role === "OPERATOR" && program.operatorPengelolaId !== user.id) {
       throw new ApiError("FORBIDDEN", "Anda tidak dapat mengunggah foto progres program operator lain.", 403);
     }
-    return presignDirectUpload(`progress/${progressId}/photos`, input, "image");
+    return presignDirectUpload(`progress/${progressId}/photos/${user.id}`, input, "image");
+  },
+
+  /** Hapus draft foto (status DRAFT) milik program ini, mis. saat submit gagal setelah upload. */
+  async discardDrafts(programId: number, storageKeys: string[], user: AuthenticatedUser) {
+    if (storageKeys.length === 0) return { deleted: 0 };
+    return prisma.$transaction(async (tx) => {
+      const current = await lockProgram(tx, programId);
+      await assertLockedProgramEditor(tx, current, user.id);
+      const result = await tx.programProgress.deleteMany({
+        where: { programId, reportedById: user.id, status: "DRAFT", storageKey: { in: storageKeys } },
+      });
+      return { deleted: result.count };
+    });
   },
 
   async completeDirect(
@@ -64,26 +66,43 @@ export const programProgressService = {
     if (user.role === "OPERATOR" && program.operatorPengelolaId !== user.id) {
       throw new ApiError("FORBIDDEN", "Anda tidak dapat mengunggah foto progres program operator lain.", 403);
     }
-    // Hanya verifikasi upload ke object storage.
-    await completeDirectUpload(`progress/${programId}/photos`, input, "image");
-    // Simpan storageKey ke database sebagai progress record agar tidak hilang
-    // jika addProgress tidak segera dipanggil setelahnya.
-    await prisma.programProgress.create({
-      data: {
-        programId,
-        tanggal: new Date(),
-        tahap: input.caption ?? "Upload foto progres",
-        volume: 0,
-        satuan: program.satuan ?? "Unit",
-        persentase: null,
-        keterangan: input.caption ?? "",
-        reportedById: user.id,
-        status: "DRAFT",
-        storageKey: input.storageKey,
-        originalName: input.originalName,
-      },
+    // Namespace uploader mencegah complete membuat bukti untuk key orang lain.
+    await completeDirectUpload(`progress/${programId}/photos/${user.id}`, input, "image");
+    return prisma.$transaction(async (tx) => {
+      const current = await lockProgram(tx, programId);
+      await assertLockedProgramEditor(tx, current, user.id);
+      // addProgress dapat menggabungkan key menjadi CSV. Retry complete sesudah
+      // promosi pun harus mengembalikan bukti yang sama, bukan membuat draft baru.
+      const candidates = await tx.programProgress.findMany({
+        where: { programId, storageKey: { contains: input.storageKey } },
+        select: { storageKey: true, originalName: true, reportedById: true },
+      });
+      const existing = candidates.filter((row) => row.storageKey?.split(",").includes(input.storageKey));
+      if (existing.length > 1 || existing.some((row) => row.reportedById !== user.id)) {
+        throw new ApiError("UPLOAD_CONFLICT", "Foto sudah terkait laporan lain. Muat ulang data kegiatan.", 409);
+      }
+      if (existing.length === 1) {
+        const row = existing[0];
+        const index = row.storageKey!.split(",").indexOf(input.storageKey);
+        return { storageKey: input.storageKey, originalName: row.originalName?.split(",")[index] ?? input.originalName };
+      }
+      await tx.programProgress.create({
+        data: {
+          programId,
+          tanggal: new Date(),
+          tahap: input.caption ?? "Upload foto progres",
+          volume: 0,
+          satuan: current.satuan ?? "Unit",
+          persentase: null,
+          keterangan: input.caption ?? "",
+          reportedById: user.id,
+          status: "DRAFT",
+          storageKey: input.storageKey,
+          originalName: input.originalName,
+        },
+      });
+      return { storageKey: input.storageKey, originalName: input.originalName };
     });
-    return { storageKey: input.storageKey, originalName: input.originalName };
   },
 
   async download(progressId: number, user: AuthenticatedUser) {
@@ -102,10 +121,13 @@ export const programProgressService = {
     // storageKey dan originalName disimpan sebagai daftar koma-separated (bisa banyak foto)
     const keys = (photo.storageKey ?? "").split(",").filter(Boolean);
     const names = (photo.originalName ?? "").split(",").filter(Boolean);
-    const downloads = keys.map((key, idx) => ({
-      storageKey: key,
-      originalName: names[idx] ?? `foto-progres-${idx + 1}.jpg`,
-      ...(presignDownload(key, names[idx] ?? `foto-progres-${idx + 1}.jpg`, "image/jpeg")),
+    const downloads = await Promise.all(keys.map(async (key, idx) => {
+      const originalName = names[idx] ?? `foto-progres-${idx + 1}.jpg`;
+      return {
+        storageKey: key,
+        originalName,
+        ...(await presignDownload(key, originalName, "image/jpeg")),
+      };
     }));
     return { photo, downloads };
   },

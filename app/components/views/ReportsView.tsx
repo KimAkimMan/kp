@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useState } from "react";
 import { FileDown, Search, RotateCcw } from "lucide-react";
 import { Program, User } from "../../types";
 import { standardCategories } from "../../data/initialData";
@@ -19,7 +19,7 @@ import {
   downloadReportPdf,
 } from "../../utils/report-export";
 import { ActivityFilters } from "./ActivityFilters";
-import { ApiClientError, reportApi, type ReportSummary } from "@/lib/api";
+
 import { Button } from "@/app/components/ui/Button";
 import { Input, Select } from "@/app/components/ui/Input";
 
@@ -41,8 +41,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
     ? programs.filter((p) => {
         const owner = operatorAssignment(p);
         return (
-          !owner ||
-          (owner.explicitId
+          owner && (owner.explicitId
             ? owner.id === String(currentUser.id)
             : owner.name === currentUser.nama)
         );
@@ -52,38 +51,13 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
   const [searchTerm, setSearchTerm] = useState("");
   const [yearFilter, setYearFilter] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("");
-  const [backendSummary, setBackendSummary] = useState<ReportSummary | null>(null);
-  const [reportError, setReportError] = useState<string | null>(null);
+
   const [exportFormat, setExportFormat] = useState<"xlsx" | "pdf">("xlsx");
   const [isExporting, setIsExporting] = useState(false);
 
-  useEffect(() => {
-    let cancelled = false;
-    void reportApi
-      .summary({ periode: yearFilter || undefined })
-      .then((response) => {
-        if (!cancelled) {
-          setReportError(null);
-          setBackendSummary(response.data);
-        }
-      })
-      .catch((error) => {
-        if (!cancelled) {
-          setBackendSummary(null);
-          setReportError(
-            error instanceof ApiClientError
-              ? error.message
-              : "Ringkasan laporan dari server gagal dimuat.",
-          );
-        }
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [yearFilter]);
 
   const availableYears = Array.from(
-    new Set(["2026", "2025", "2024", ...accessiblePrograms.map((p) => getProgramYear(p))])
+    new Set(accessiblePrograms.map((p) => getProgramYear(p)).filter(Boolean))
   ).sort((a, b) => b.localeCompare(a));
 
   const availableCategories = Array.from(
@@ -243,57 +217,31 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
           )}
         </div>
 
-        {(backendSummary || reportError) && (
-          <div className={`mb-4 text-xs rounded-xl px-3.5 py-2.5 border no-print ${
-            reportError
-              ? "bg-[#FDEEED] border-[#F8C8C4] text-[#BD493B]"
-              : "bg-[#F6F9FB] border-[#E1E9F0] text-[#65778B]"
-          }`}>
-            {reportError
-              ? reportError
-              : `Ringkasan backend: ${backendSummary?.count ?? 0} kegiatan${
-                  yearFilter ? ` pada periode ${yearFilter}` : ""
-                }.`}
-          </div>
-        )}
 
         {/* Budget Summary Bar */}
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-6 bg-[#F8FAFC] p-4 rounded-xl border border-[#DFEAF0] print:border print:border-[#CBD5E1] print:bg-[#F8FAFC] print:p-3 print:mb-4 print:grid-cols-4">
           <div>
             <p className="text-[11px] text-[#65778B] font-medium m-0">Pagu Total</p>
             <strong className="block text-sm sm:text-base font-bold text-[#143965] mt-0.5 truncate">
-              {currency(
-                backendSummary?.totals._sum.pagu
-                  ? Number(backendSummary.totals._sum.pagu)
-                  : summary.pagu,
-              )}
+              {currency(summary.pagu)}
             </strong>
           </div>
           <div>
             <p className="text-[11px] text-[#65778B] font-medium m-0">Penggunaan</p>
             <strong className="block text-sm sm:text-base font-bold text-[#148B87] mt-0.5 truncate">
-              {currency(
-                backendSummary?.totals._sum.penggunaan
-                  ? Number(backendSummary.totals._sum.penggunaan)
-                  : summary.penggunaan,
-              )}
+              {currency(summary.penggunaan)}
             </strong>
           </div>
           <div>
             <p className="text-[11px] text-[#65778B] font-medium m-0">Sisa Anggaran</p>
             <strong className="block text-sm sm:text-base font-bold text-[#E78A31] mt-0.5 truncate">
-              {backendSummary
-                ? currency(
-                    Number(backendSummary.totals._sum.pagu ?? 0) -
-                      Number(backendSummary.totals._sum.penggunaan ?? 0),
-                  )
-                : currency(summary.sisaAnggaran)}
+              {currency(summary.sisaAnggaran)}
             </strong>
           </div>
           <div>
             <p className="text-[11px] text-[#65778B] font-medium m-0">Total Kegiatan</p>
             <strong className="block text-sm sm:text-base font-bold text-[#143965] mt-0.5">
-              {(backendSummary?.count ?? filtered.length)} Kegiatan
+              {filtered.length} Kegiatan
             </strong>
           </div>
         </div>

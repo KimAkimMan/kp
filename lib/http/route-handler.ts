@@ -1,5 +1,6 @@
 import { errorResponse } from "./api-response";
 import { headers } from "next/headers";
+import { unstable_rethrow } from "next/navigation";
 import { randomUUID } from "node:crypto";
 import { ApiError } from "./api-error";
 import { getSessionToken } from "@/modules/auth/auth.context";
@@ -19,7 +20,8 @@ async function getIdempotencyKey(): Promise<string | null> {
   try {
     const h = await headers();
     return h.get("Idempotency-Key") ?? null;
-  } catch {
+  } catch (error) {
+    unstable_rethrow(error);
     return null;
   }
 }
@@ -48,14 +50,16 @@ export async function handleRoute(
   let reservedIdempotencyKey: string | null = null;
   try {
     requestId = (await headers()).get("x-request-id") ?? requestId;
-  } catch {
+  } catch (error) {
+    unstable_rethrow(error);
     // Route unit tests can run without a Next request context.
   }
 
   let sessionToken: string | null = null;
   try {
     sessionToken = await getSessionToken();
-  } catch {
+  } catch (error) {
+    unstable_rethrow(error);
     // Tidak ada konteks request (unit tests).
   }
 
@@ -159,12 +163,15 @@ export async function handleRoute(
 
     // Simpan ke cache idempotensi HANYA jika response sukses (2xx).
     // Jangan cache error response agar client bisa retry dengan aman.
+    // Jangan cache respons yang menyetel cookie sesi (mis. login): body-nya
+    // berisi token dan tidak boleh dibagikan ke klien lain dengan key sama.
     if (
       idempotencyKey &&
       idempotencyScope &&
       MUTATION_METHODS.has(idempotencyScope.method.toUpperCase()) &&
       response.status >= 200 &&
-      response.status < 300
+      response.status < 300 &&
+      !response.headers.has("set-cookie")
     ) {
       const key = cacheKey(idempotencyScope, idempotencyKey, sessionToken ?? undefined);
       let body: unknown;

@@ -2,6 +2,7 @@
 
 import { useCallback, useState } from "react";
 import { FieldSurvey, Program, User } from "../../../types";
+import { getSurveyWorkflow } from "@/app/utils/survey-workflow";
 
 export interface UseAdminSurveyFormReturn {
   // Filter state
@@ -28,8 +29,8 @@ export interface UseAdminSurveyFormReturn {
   setConvertedNama: (v: string) => void;
   convertedKategori: string;
   setConvertedKategori: (v: string) => void;
-  convertedPagu: number | "";
-  setConvertedPagu: (v: number | "") => void;
+  convertedPagu: string;
+  setConvertedPagu: (v: string) => void;
   convertedTarget: number | "";
   setConvertedTarget: (v: number | "") => void;
   convertedSatuan: string;
@@ -58,9 +59,7 @@ export interface UseAdminSurveyFormReturn {
 }
 
 export function useAdminSurveyForm({
-  currentUser,
   surveys,
-  programs,
   operators,
 }: {
   currentUser: User;
@@ -86,7 +85,7 @@ export function useAdminSurveyForm({
   );
   const [convertedNama, setConvertedNama] = useState("");
   const [convertedKategori, setConvertedKategori] = useState("Jalan Lingkungan");
-  const [convertedPagu, setConvertedPagu] = useState<number | "">("");
+  const [convertedPagu, setConvertedPagu] = useState("");
   const [convertedTarget, setConvertedTarget] = useState<number | "">("");
   const [convertedSatuan, setConvertedSatuan] = useState("Meter persegi (m²)");
   const [convertedKecamatan, setConvertedKecamatan] = useState("");
@@ -100,14 +99,8 @@ export function useAdminSurveyForm({
     ? surveys.find((s) => s.id === selectedSurveyId) ?? null
     : null;
 
-  const getConnectedProgram = (srv: FieldSurvey): Program | undefined => {
-    if (!srv.programId) return undefined;
-    return programs.find((p) => p.id === srv.programId);
-  };
-
   const filteredSurveys = surveys.filter((s) => {
-    const connected = getConnectedProgram(s);
-    const isConverted = !!connected || s.status === "Dikonversi";
+    const { isConverted } = getSurveyWorkflow(s);
 
     if (filterStatusKonversi === "unconverted" && isConverted) return false;
     if (filterStatusKonversi === "converted" && !isConverted) return false;
@@ -133,22 +126,24 @@ export function useAdminSurveyForm({
 
   const totalSurveys = surveys.length;
   const unconvertedCount = surveys.filter(
-    (s) => !getConnectedProgram(s) && s.status !== "Dikonversi"
+    (s) => !getSurveyWorkflow(s).isConverted
   ).length;
   const convertedCount = surveys.filter(
-    (s) => !!getConnectedProgram(s) || s.status === "Dikonversi"
+    (s) => getSurveyWorkflow(s).isConverted
   ).length;
   const totalEstimasiUnconverted = surveys
-    .filter((s) => !getConnectedProgram(s) && s.status !== "Dikonversi")
+    .filter((s) => !getSurveyWorkflow(s).isConverted)
     .reduce((acc, curr) => acc + (curr.estimasiBiaya || 0), 0);
 
   const handleOpenConversionModal = useCallback(
     (srv: FieldSurvey, e?: React.MouseEvent) => {
       if (e) e.stopPropagation();
+      const workflow = getSurveyWorkflow(srv);
+      if (!workflow.isVerified || workflow.isConverted || srv.programId != null) return;
       setConvertingSurvey(srv);
       setConvertedNama(srv.namaKegiatan);
       setConvertedKategori(srv.kategori || "Jalan Lingkungan");
-      setConvertedPagu(srv.estimasiBiaya || 0);
+      setConvertedPagu(srv.estimasiBiaya ? String(Math.round(srv.estimasiBiaya)) : "");
       setConvertedTarget(srv.luasVolume || srv.panjang || 1);
       setConvertedSatuan(
         srv.satuan ||
@@ -160,12 +155,10 @@ export function useAdminSurveyForm({
       setConvertedKecamatan(srv.kecamatan);
       setConvertedDesa(srv.desaKelurahan);
       setConvertedDetailLokasi(srv.detailLokasi);
-      const surveyorOp = operatorOptions.find(
-        (op) => op.nama === srv.surveyor || op.email === srv.surveyor
-      );
-      setConvertedOperatorId(surveyorOp ? String(surveyorOp.id) : "");
+      // Admin explicitly confirms either an operator or "Belum ditugaskan".
+      setConvertedOperatorId("");
     },
-    [operatorOptions]
+    []
   );
 
   const handleConfirmConversion = useCallback(

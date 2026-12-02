@@ -43,13 +43,17 @@ export async function POST(request: NextRequest) {
         maxAge: 60 * 60 * 24 * 7,
         path: "/",
       });
-      return successResponse({
+      const response = successResponse({
         accessToken: result.accessToken,
         user: result.user,
         expiresAt: result.expiresAt,
       });
+      response.headers.set("cache-control", "no-store");
+      return response;
     },
+    // Never reserve/replay token-bearing login responses, including old cache
+    // entries created before this policy. Cookies may be set via next/headers
+    // and are not necessarily visible on the returned Response headers.
     undefined,
-    { idempotencyScope: { method: "POST", path: "/api/auth/login" } },
   );
 }

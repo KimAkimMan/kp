@@ -67,7 +67,6 @@ export default function Home() {
     handleSaveSchedule,
     handleSaveProgress,
     handleMarkComplete,
-    handleVerifyProgress,
     handleVerifyCost,
     handleSaveCost,
     handleUpdateAdviceStatus,
@@ -217,7 +216,6 @@ export default function Home() {
               onOpenCostModal={(p: Program) => { setTargetProgramForCost(p); setCostModalOpen(true); }}
               onSaveProgress={handleSaveProgress}
               onMarkComplete={handleMarkComplete}
-              onVerifyProgress={handleVerifyProgress}
               onVerifyCost={handleVerifyCost}
               onNotify={(msg: string, type?: "success" | "error") => showToast(msg, type)}
             />
@@ -277,7 +275,7 @@ export default function Home() {
         <ActivityModal activity={editingActivity} operators={users} onClose={() => { setActivityModalOpen(false); setEditingActivity(null); }} onSave={handleSaveActivity} />
       )}
       {scheduleModalOpen && targetProgramForSchedule && (
-        <ScheduleModal program={targetProgramForSchedule} onClose={() => { setScheduleModalOpen(false); setTargetProgramForSchedule(null); }} onSave={handleSaveSchedule} />
+        <ScheduleModal program={targetProgramForSchedule} sourceSurvey={surveys.find((sv) => sv.programId != null && String(sv.programId) === String(targetProgramForSchedule.id)) ?? null} onClose={() => { setScheduleModalOpen(false); setTargetProgramForSchedule(null); }} onSave={handleSaveSchedule} />
       )}
       {costModalOpen && targetProgramForCost && (
         <CostModal program={targetProgramForCost} onClose={() => { setCostModalOpen(false); setTargetProgramForCost(null); }} onSave={handleSaveCost} />

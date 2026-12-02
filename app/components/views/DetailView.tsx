@@ -4,7 +4,6 @@ import React from "react";
 import {
   ArrowLeft,
   Image as ImageIcon,
-  Paperclip,
   MessageSquarePlus,
   FileDown,
 } from "lucide-react";
@@ -17,6 +16,7 @@ import {
 } from "../../utils/helpers";
 import { SimpleBarChart } from "../Charts";
 import { PhotoLightbox, PhotoLightboxData } from "../PhotoLightbox";
+import { useHistoryPhotoUrls } from "../../hooks/useHistoryPhotoUrls";
 
 interface DetailViewProps {
   program: Program;
@@ -35,6 +35,7 @@ export const DetailView: React.FC<DetailViewProps> = ({
 }) => {
   const [photoViewer, setPhotoViewer] = React.useState<PhotoLightboxData | null>(null);
   const [isExportingPdf, setIsExportingPdf] = React.useState(false);
+  const { linksByHistoryId, loading: photosLoading } = useHistoryPhotoUrls(program.histories);
   const percent =
     program.target > 0
       ? Math.min(100, Math.round((program.realisasi / program.target) * 100))
@@ -226,49 +227,46 @@ export const DetailView: React.FC<DetailViewProps> = ({
                     </td>
                     <td className="p-3 text-[#496178] max-w-sm">{h.keterangan}</td>
                     <td className="p-3 whitespace-nowrap">
-                      {h.foto ? (
+                      {h.foto || h.storageKey ? (
                         (() => {
-                          const previewPhoto =
-                            h.fotoUrls && h.fotoUrls.length > 0
-                              ? h.fotoUrls[0]
-                              : h.fotoUrl ||
-                                "https://images.unsplash.com/photo-1541888946425-d0fbb18086f6?auto=format&fit=crop&w=320&q=80";
+                          const photoLinks =
+                            h.id !== undefined ? linksByHistoryId[h.id] : undefined;
+                          if (!photoLinks || photoLinks.length === 0) {
+                            return (
+                              <span className="text-[#65778B]">
+                                {photosLoading ? "Memuat foto..." : "Foto tidak tersedia"}
+                              </span>
+                            );
+                          }
                           return (
                             <button
-                          type="button"
-                          onClick={() => {
-                            const photos =
-                              h.fotoUrls && h.fotoUrls.length > 0
-                                ? h.fotoUrls
-                                : h.fotoUrl
-                                ? [h.fotoUrl]
-                                : [
-                                    "https://images.unsplash.com/photo-1541888946425-d0fbb18086f6?auto=format&fit=crop&w=1200&q=80",
-                                  ];
-                            setPhotoViewer({
-                              title: program.nama,
-                              tahap: h.tahap,
-                              tanggal: h.tanggal,
-                              nilai: quantity(h.nilai, h.satuan),
-                              keterangan: h.keterangan,
-                              penginput: h.penginput,
-                              status: h.status || program.status,
-                              photos,
-                            });
-                          }}
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-[#E8F2F8] text-[#1E4E8C] hover:bg-[#1E4E8C] hover:text-white transition shadow-xs group"
-                          title="Klik untuk melihat dokumentasi foto"
-                        >
-                          <img
-                            src={previewPhoto}
-                            alt=""
-                            className="h-7 w-9 rounded object-cover"
-                          />
-                          <ImageIcon className="w-3.5 h-3.5 text-[#1E4E8C] group-hover:text-white transition" />
-                          <span>
-                            Lihat Foto {h.fotoUrls && h.fotoUrls.length > 1 ? `(${h.fotoUrls.length})` : ""}
-                          </span>
-                        </button>
+                              type="button"
+                              onClick={() => {
+                                setPhotoViewer({
+                                  title: program.nama,
+                                  tahap: h.tahap,
+                                  tanggal: h.tanggal,
+                                  nilai: quantity(h.nilai, h.satuan),
+                                  keterangan: h.keterangan,
+                                  penginput: h.penginput,
+                                  status: h.status || program.status,
+                                  photos: photoLinks.map((photo) => photo.previewUrl),
+                                  downloadUrls: photoLinks.map((photo) => photo.downloadUrl),
+                                });
+                              }}
+                              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-[#E8F2F8] text-[#1E4E8C] hover:bg-[#1E4E8C] hover:text-white transition shadow-xs group"
+                              title="Klik untuk melihat dokumentasi foto"
+                            >
+                              <img
+                                src={photoLinks[0].previewUrl}
+                                alt=""
+                                className="h-7 w-9 rounded object-cover"
+                              />
+                              <ImageIcon className="w-3.5 h-3.5 text-[#1E4E8C] group-hover:text-white transition" />
+                              <span>
+                                Lihat Foto {photoLinks.length > 1 ? `(${photoLinks.length})` : ""}
+                              </span>
+                            </button>
                           );
                         })()
                       ) : (
@@ -351,54 +349,6 @@ export const DetailView: React.FC<DetailViewProps> = ({
         )}
       </section>
 
-      {/* Riwayat Biaya */}
-      <section className="bg-white rounded-2xl p-6 border border-[#E1E9F0] shadow-xs">
-        <h3 className="text-base font-bold text-[#143965] mb-4">
-          Riwayat Penggunaan Biaya
-        </h3>
-        <div className="overflow-x-auto border border-[#E3EBF0] rounded-xl">
-          <table className="w-full text-xs text-left">
-            <thead className="bg-[#F6F9FB] text-[#61738A] uppercase font-bold text-[11px]">
-              <tr>
-                <th className="p-3">Tanggal</th>
-                <th className="p-3">Uraian Transaksi</th>
-                <th className="p-3">Nominal (Rp)</th>
-                <th className="p-3">Input Oleh</th>
-                <th className="p-3">Bukti</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-[#EAF0F4]">
-              {program.costs && program.costs.length > 0 ? (
-                program.costs.map((c, i) => (
-                  <tr key={i} className="hover:bg-[#FBFDFE]">
-                    <td className="p-3 text-[#65778B] whitespace-nowrap">{c.tanggal}</td>
-                    <td className="p-3 font-semibold text-[#143965]">{c.uraian}</td>
-                    <td className="p-3 font-bold text-[#148B87] whitespace-nowrap">
-                      {currency(c.nominal)}
-                    </td>
-                    <td className="p-3 text-[#65778B]">{c.input}</td>
-                    <td className="p-3 whitespace-nowrap">
-                      {c.bukti ? (
-                        <span className="inline-flex items-center gap-1.5 text-[#1E4E8C] font-semibold">
-                          <Paperclip className="w-3.5 h-3.5" /> Bukti tersedia
-                        </span>
-                      ) : (
-                        <span className="text-[#65778B]">Tidak ada</span>
-                      )}
-                    </td>
-                  </tr>
-                ))
-              ) : (
-                <tr>
-                  <td colSpan={5} className="text-center py-8 text-[#65778B]">
-                    Belum ada transaksi penggunaan biaya.
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
-      </section>
     </div>
   );
 };

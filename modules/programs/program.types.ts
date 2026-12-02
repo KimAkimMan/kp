@@ -6,6 +6,12 @@ export type CreateProgramInput = {
   periode: string;
   satuan: string;
   target: number;
+  targetChangeReason?: string;
+  panjang?: number | null;
+  lebarJalan?: number | null;
+  tinggi?: number | null;
+  tanggalMulai?: string | null;
+  tanggalSelesai?: string | null;
   // Pagu dan nilaiKontrak ditentukan oleh operator bersama CV,
   // bukan oleh admin saat inisiasi. Default 0 / null.
   pagu?: number;
@@ -13,7 +19,7 @@ export type CreateProgramInput = {
   createdById?: number;
   // Field tambahan yang sebelumnya di-update secara terpisah setelah create,
   // sekarang dapat disertakan langsung untuk transaksi atomik.
-  namaKegiatan?: string;
+  namaKegiatan?: string | null;
   kecamatan?: string | null;
   desaKelurahan?: string | null;
   detailLokasi?: string | null;
@@ -32,10 +38,12 @@ export type CreateProgramInput = {
 };
 
 export type UpdateProgramInput = Partial<CreateProgramInput> & {
-  namaKegiatan?: string;
-  kecamatan?: string;
-  desaKelurahan?: string;
-  detailLokasi?: string;
+  targetChangeReason?: string;
+  assignmentNotes?: string;
+  namaKegiatan?: string | null;
+  kecamatan?: string | null;
+  desaKelurahan?: string | null;
+  detailLokasi?: string | null;
   operatorPengelolaId?: number | null;
   operatorPengelola?: string | null;
   penanggungJawabDinas?: string | null;
@@ -55,6 +63,8 @@ export type UpdateProgramInput = Partial<CreateProgramInput> & {
   nilaiKontrak?: number | null;
   noKontrak?: string | null;
   lebarJalan?: number | null;
+  panjang?: number | null;
+  tinggi?: number | null;
   kondisiJalan?: string | null;
   tanggalMulai?: string | null;
   tanggalSelesai?: string | null;

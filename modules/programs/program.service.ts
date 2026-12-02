@@ -8,10 +8,7 @@ import { prisma } from "@/lib/prisma";
 import { Prisma } from "@/generated/prisma/client";
 import type { ProgramActor } from "./program.types";
 import { publicUserSelect } from "../auth/auth.repository";
-import {
-  presignDownload,
-  type DirectUploadInput,
-} from "@/modules/storage/direct-upload.service";
+import { normalizeProgramMutation } from "./program-mutation.guard";
 
 function toFlatProgram(program: {
   id: number;
@@ -46,6 +43,8 @@ function toFlatProgram(program: {
   status: string;
   jadwal: string | null;
   lebarJalan: number | Prisma.Decimal | null;
+  panjang: number | Prisma.Decimal | null;
+  tinggi: number | Prisma.Decimal | null;
   kondisiJalan: string | null;
   tanggalMulai: Date | null;
   tanggalSelesai: Date | null;
@@ -73,25 +72,6 @@ function toFlatProgram(program: {
     operator: operator ? { id: operator.id, nama: operator.nama, email: operator.email, role: operator.role } : null,
   };
 }
-
-export type DocumentationPhoto = {
-  id: string;
-  storageKey: string;
-  originalName: string;
-  mimeType: string;
-  caption?: string | null;
-  surveyId: string;
-  createdAt: string;
-  downloadUrl: string;
-  program: {
-    id: number;
-    kode: string;
-    nama: string;
-    kategori: string;
-    lokasi: string;
-    status: string;
-  } | null;
-};
 
 export const programService = {
   list(filters: ProgramListFilters = {}) {
@@ -142,15 +122,6 @@ export const programService = {
     if (result === false) {
       throw new ApiError("PROGRAM_ALREADY_ASSIGNED", "Kegiatan telah diambil operator lain.", 409);
     }
-    await prisma.auditLog.create({
-      data: {
-        userId: user.id,
-        action: "CLAIM",
-        entity: "Program",
-        entityId: String(id),
-        details: { operatorId: user.id, operatorNama: user.nama },
-      },
-    });
     return toFlatProgram(result);
   },
 
@@ -223,9 +194,10 @@ export const programService = {
         "nama", "namaKegiatan", "kategori", "lokasi", "kecamatan", "desaKelurahan",
         "detailLokasi", "satuan", "target", "targetAwal", "targetVolume",
         "penyedia", "direktur", "noKontrak", "jadwal",
-        "lebarJalan", "kondisiJalan", "tanggalMulai", "tanggalSelesai",
+        "periode",
+        "lebarJalan", "panjang", "tinggi", "kondisiJalan", "tanggalMulai", "tanggalSelesai",
         "catatan", "sumber", "update", "status",
-        "pagu", "nilaiKontrak",
+        "pagu", "nilaiKontrak", "targetChangeReason",
       ]);
       const inputRecord = input as Record<string, unknown>;
       const forbidden = Object.keys(inputRecord).filter((k) => !OPERATOR_ALLOWED.has(k) && inputRecord[k] !== undefined);
@@ -234,39 +206,9 @@ export const programService = {
       }
     }
 
-    const nextTarget =
-      input.target !== undefined ? Number(input.target) : Number(existing.target ?? 0);
-    const currentRealisasi = Number(existing.realisasi ?? existing.realisasiVolume ?? 0);
-    if (nextTarget > 0 && currentRealisasi > nextTarget) {
-      throw new ApiError(
-        "TARGET_BELOW_REALISASI",
-        `Target (${nextTarget}) tidak boleh lebih kecil dari realisasi (${currentRealisasi}).`,
-        400,
-      );
-    }
-    if (input.targetVolume !== undefined) {
-      const nextTargetVolume = Number(input.targetVolume ?? 0);
-      if (nextTargetVolume > 0 && currentRealisasi > nextTargetVolume) {
-        throw new ApiError(
-          "TARGET_BELOW_REALISASI",
-          `Target volume (${nextTargetVolume}) tidak boleh lebih kecil dari realisasi (${currentRealisasi}).`,
-          400,
-        );
-      }
-    }
+    normalizeProgramMutation(input, existing);
 
-    const nextPagu =
-      input.pagu !== undefined ? Number(input.pagu) : Number(existing.pagu ?? 0);
-    const currentPenggunaan = Number(existing.penggunaan ?? existing.penggunaanBiaya ?? 0);
-    if (nextPagu < currentPenggunaan) {
-      throw new ApiError(
-        "PAGU_BELOW_USAGE",
-        `Pagu (${nextPagu}) tidak boleh lebih kecil dari penggunaan biaya (${currentPenggunaan}).`,
-        400,
-      );
-    }
-
-    const result = await programRepository.update(id, input);
+    const result = await programRepository.update(id, input, user.id);
     await prisma.auditLog.create({
       data: {
         userId: user.id,
@@ -325,27 +267,5 @@ export const programService = {
       },
     });
     return toFlatProgram(deleted ?? { id, deletedAt: result.deletedAt } as unknown as NonNullable<Parameters<typeof toFlatProgram>[0]>);
-  },
-
-  async getDocumentationPhotos() {
-    const photos = await programRepository.findDocumentationPhotos();
-
-    // Generate presigned download URL dari object storage (R2) untuk setiap foto,
-    // sehingga dapat ditampilkan di halaman publik tanpa autentikasi.
-    const result: DocumentationPhoto[] = [];
-    for (const photo of photos) {
-      const { downloadUrl } = await presignDownload(
-        photo.storageKey,
-        photo.originalName,
-        photo.mimeType,
-      );
-      result.push({
-        ...photo,
-        createdAt: photo.createdAt.toISOString(),
-        downloadUrl,
-        program: photo.program ?? null,
-      });
-    }
-    return result;
   },
 };

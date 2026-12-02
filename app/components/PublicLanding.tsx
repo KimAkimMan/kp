@@ -34,6 +34,8 @@ export const PublicLanding: React.FC<PublicLandingProps> = ({
     availableYears,
     availableCategories,
     filteredProjects,
+    achievements,
+    totalCount,
     summary,
     activeCount,
     doneCount,
@@ -80,6 +82,7 @@ export const PublicLanding: React.FC<PublicLandingProps> = ({
 
           <PublicLandingProjects
             filteredProjects={filteredProjects}
+            totalCount={totalCount}
             availableYears={availableYears}
             availableCategories={availableCategories}
             yearFilter={landingYearFilter}
@@ -108,7 +111,7 @@ export const PublicLanding: React.FC<PublicLandingProps> = ({
                   Akumulasi capaian target dan realisasi fisik per kategori kegiatan pembangunan infrastruktur permukiman secara transparan.
                 </p>
               </div>
-              <PimpninAchievementSection programs={filteredProjects} />
+              <PimpninAchievementSection programs={achievements} />
             </div>
           </section>
 

@@ -5,6 +5,7 @@ import { X, MapPin, Compass, ExternalLink, Printer, ClipboardCheck } from "lucid
 import { FieldSurvey } from "../../../types";
 import { currency } from "../../../utils/helpers";
 import { surveyApi } from "@/lib/api";
+import { SurveyReviewNotes } from "./SurveyReviewNotes";
 
 interface SurveyDetailModalProps {
   viewingSurvey: FieldSurvey | null;
@@ -80,6 +81,7 @@ export function SurveyDetailModal({ viewingSurvey, onClose }: SurveyDetailModalP
 
         {/* Modal Body */}
         <div className="p-6 space-y-5 text-xs text-[#35536F]">
+          <SurveyReviewNotes key={viewingSurvey.id} surveyId={viewingSurvey.id} />
           {/* Kop / Info Card */}
           <div className="bg-[#F8FAFC] border border-[#E1E9F0] rounded-xl p-4 flex flex-col sm:flex-row justify-between gap-3">
             <div>

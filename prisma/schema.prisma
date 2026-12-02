@@ -223,6 +223,8 @@ model Program {
   nilaiKontrak         Decimal?            @db.Decimal(18, 2)
   noKontrak            String?             @db.VarChar(191)
   lebarJalan           Decimal?            @db.Decimal(15, 3)
+  panjang              Decimal?            @db.Decimal(15, 3)
+  tinggi               Decimal?            @db.Decimal(15, 3)
   kondisiJalan         String?             @db.VarChar(191)
   tanggalMulai         DateTime?
   tanggalSelesai       DateTime?
@@ -400,6 +402,7 @@ model FieldSurvey {
   kondisi          SurveyCondition
   panjang          Decimal?              @db.Decimal(15, 3)
   lebar            Decimal?              @db.Decimal(15, 3)
+  tinggi           Decimal?              @db.Decimal(15, 3)
   luasVolume       Decimal?              @db.Decimal(15, 3)
   satuan           String?               @db.VarChar(191)
   tipeKonstruksi   String?               @db.VarChar(255)

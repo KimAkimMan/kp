@@ -7,6 +7,7 @@ import { ActivityFilters } from "../views/ActivityFilters";
 
 interface PublicLandingProjectsProps {
   filteredProjects: Program[];
+  totalCount: number;
   availableYears: string[];
   availableCategories: string[];
   yearFilter: string;
@@ -19,6 +20,7 @@ interface PublicLandingProjectsProps {
 
 export function PublicLandingProjects({
   filteredProjects,
+  totalCount,
   availableYears,
   availableCategories,
   yearFilter,
@@ -55,7 +57,7 @@ export function PublicLandingProjects({
           categories={availableCategories}
           yearFilter={yearFilter}
           categoryFilter={categoryFilter}
-          totalCount={filteredProjects.length}
+          totalCount={totalCount}
           onYearChange={onYearChange}
           onCategoryChange={onCategoryChange}
           onReset={onReset}

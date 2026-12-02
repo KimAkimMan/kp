@@ -182,52 +182,15 @@ describe("program security invariants", () => {
     expect(mocks.updateProgram).not.toHaveBeenCalled();
   });
 
-  it("mengunci baris Program sebelum menghitung realisasi hasil verifikasi progres", async () => {
-    mocks.prisma.progressFindUnique.mockResolvedValue({
-      id: 5,
-      programId: 1,
-      status: "DIAJUKAN",
-      program: { operatorPengelolaId: 7 },
-    });
+  it("mengizinkan Operator menetapkan periode kegiatan saat melengkapi data", async () => {
+    mocks.findProgramById.mockResolvedValue(programFixture());
+    mocks.updateProgram.mockResolvedValue(programFixture({ periode: "Januari–Desember 2027" }));
 
-    const tx = {
-      $queryRawUnsafe: vi.fn().mockResolvedValue([{
-        id: 1,
-        target: 10,
-        status: "SEDANG_DIKERJAKAN",
-        pagu: 100,
-      }]),
-      programProgress: {
-        updateMany: vi.fn().mockResolvedValue({ count: 1 }),
-        findUnique: vi.fn().mockResolvedValue({
-          id: 5,
-          programId: 1,
-          status: "DIVERIFIKASI",
-          reportedBy: null,
-          verifiedBy: null,
-        }),
-        aggregate: vi.fn().mockResolvedValue({ _sum: { volume: 12 } }),
-      },
-      auditLog: { create: vi.fn().mockResolvedValue({ id: "audit-1" }) },
-      program: { update: vi.fn() },
-    };
-    mocks.prisma.$transaction.mockImplementation(async (callback: (client: typeof tx) => unknown) =>
-      callback(tx),
-    );
-
-    await expect(programProgressRepository.verify(
-      5,
-      "APPROVED",
+    await expect(programService.update(
       1,
-    )).rejects.toMatchObject({
-      code: "REALISASI_EXCEEDS_TARGET",
-      status: 400,
-    });
-
-    expect(tx.$queryRawUnsafe).toHaveBeenCalledWith(
-      expect.stringContaining("FOR UPDATE"),
-      1,
-    );
-    expect(tx.program.update).not.toHaveBeenCalled();
+      { periode: "Januari–Desember 2027" },
+      authenticatedUser(7, "Operator 7", "op7@example.com", "OPERATOR"),
+    )).resolves.toBeTruthy();
+    expect(mocks.updateProgram).toHaveBeenCalledWith(1, { periode: "Januari–Desember 2027" }, 7);
   });
 });

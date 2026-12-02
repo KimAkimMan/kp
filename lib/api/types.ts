@@ -81,14 +81,35 @@ export type PublicProgram = {
   pagu: number;
   penggunaan: number;
   operatorPengelola?: string | null;
-  operatorPengelolaId?: number | null;
   periode?: string | null;
+  createdAt: string;
   updatedAt: string;
 };
 
 export type PublicProgramFilters = {
   page?: number;
   pageSize?: number;
+  tahun?: string;
+  kategori?: string;
+};
+
+export type PublicProgramSummary = {
+  total: number;
+  activeCount: number;
+  doneCount: number;
+  totalPagu: number;
+  totalPenggunaan: number;
+  paguBelumDitetapkan: boolean;
+  years: string[];
+  categories: string[];
+};
+
+export type PublicAchievement = {
+  kategori: string;
+  satuan: string;
+  periode: string;
+  target: number;
+  realisasi: number;
 };
 
 export type ApiSurvey = Record<string, unknown> & {
@@ -101,6 +122,20 @@ export type ApiSurvey = Record<string, unknown> & {
     | "PERLU_REVISI"
     | "DIVERIFIKASI"
     | "DIKONVERSI";
+  programLinks?: Array<{ programId: number; relationType: string }>;
+};
+
+export type SurveyReview = {
+  id: string;
+  decision: "DITOLAK" | "PERLU_REVISI" | "DISETUJUI";
+  notes: string | null;
+  reviewedAt: string;
+  reviewer?: { id: number; nama: string; role: string };
+};
+
+export type SurveyReviewsResponse = {
+  reviews: SurveyReview[];
+  history: unknown[];
 };
 
 export type CreateAdviceInput = {
@@ -171,12 +206,12 @@ export type CreateCostInput = {
 export type ConvertSurveyInput = {
   kode: string;
   nama?: string;
-  periode: string;
+  periode?: string;
   satuan: string;
   target: number;
-  pagu: number;
+  pagu?: number;
   operatorPengelolaId?: number | null;
 };
 
 export type { CreateProgramInput, UpdateProgramInput, SurveyInput, CreateUserInput, UpdateUserInput };
-export type { DocumentationPhoto } from "@/modules/programs/program.service";
+export type { PublicPhotoDto as DocumentationPhoto } from "@/modules/programs/program-public.service";

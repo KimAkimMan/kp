@@ -2,6 +2,10 @@ import { ApiError } from "@/lib/http/api-error";
 import { prisma } from "@/lib/prisma";
 import { ProgramStatus, ProgressStatus } from "@/generated/prisma/client";
 import { sanitizeInputObject } from "./input-sanitizer";
+import { fromDbLabel, PROGRAM_STATUS_FROM_DB } from "@/lib/db-status";
+import { programActionSelect } from "./program-action.dto";
+import { resolveProgressUploads } from "./progress-upload.guard";
+import { assertLockedProgramEditor, canonicalUnit } from "./program-mutation.guard";
 
 export type CreateProgressInput = {
   tanggal: string;
@@ -31,7 +35,8 @@ function parseDate(value: string): Date {
 }
 
 export const programActions = {
-  async addProgress(programId: number, input: CreateProgressInput, userId: number, userName: string) {
+  async addProgress(programId: number, input: CreateProgressInput, userId: number, _userName: string) {
+    void _userName; // Display names are resolved from the current active actor under lock.
     const date = parseDate(input.tanggal);
     // Sanitasi input teks dari client untuk mencegah XSS/injection.
     sanitizeInputObject(input as Record<string, unknown>);
@@ -47,21 +52,19 @@ export const programActions = {
       }
       const program = await tx.program.findFirst({ where: { id: programId, deletedAt: null } });
       if (!program) throw new ApiError("PROGRAM_NOT_FOUND", "Program tidak ditemukan.", 404);
-      if (String(locked[0].status) === ProgramStatus.SELESAI_DIKERJAKAN) {
+      const actor = await assertLockedProgramEditor(tx, program, userId);
+      if (fromDbLabel(PROGRAM_STATUS_FROM_DB, locked[0].status) === ProgramStatus.SELESAI_DIKERJAKAN) {
         throw new ApiError("PROGRAM_COMPLETED", "Program yang sudah selesai tidak dapat diubah.", 409);
       }
-      // Validasi kumulatif: sum progress DIVERIFIKASI + nilai baru <= target
-      const alreadyApproved = await tx.programProgress.aggregate({
-        where: {
-          programId,
-          status: ProgressStatus.DIVERIFIKASI,
-        },
-        _sum: { volume: true },
-      });
-      const totalCurrent = Number(alreadyApproved._sum.volume ?? 0);
-      const requested = Number(input.nilai);
+      // Validasi kumulatif: realisasi saat ini + nilai baru <= target
+      const totalCurrent = Number(program.realisasi ?? 0);
+      const requested = Math.round(Number(input.nilai) * 1000) / 1000;
       const target = Number(program.target ?? 0);
-      if (target > 0 && totalCurrent + requested > target) {
+      if (target <= 0) throw new ApiError("TARGET_BELUM_DITETAPKAN", "Tetapkan target positif sebelum melaporkan progres.", 409);
+      if (!Number.isFinite(requested) || requested < 0) throw new ApiError("VALIDATION_ERROR", "Nilai progres harus berupa angka nol atau lebih.", 400);
+      if (canonicalUnit(input.satuan) !== canonicalUnit(program.satuan)) throw new ApiError("VALIDATION_ERROR", "Satuan progres harus sama dengan satuan kegiatan.", 400);
+      const cumulative = Math.round((totalCurrent + requested) * 1000) / 1000;
+      if (cumulative > target) {
         throw new ApiError(
           "PROGRESS_EXCEEDS_TARGET",
           `Realisasi kumulatif (${totalCurrent + requested}) melebihi target program (${target}).`,
@@ -78,18 +81,22 @@ export const programActions = {
           409,
         );
       }
+      // Semua key harus sah sebelum ada penulisan history/progres.
+      const uploads = await resolveProgressUploads(tx, programId, userId, input.storageKey);
+      const storageKey = uploads.length > 0 ? uploads.map((upload) => upload.storageKey).join(",") : null;
+      const originalName = uploads.length > 0 ? uploads.map((upload) => upload.originalName).join(",") : null;
       const history = await tx.programHistory.create({
         data: {
           programId,
           tanggal: date,
           tahap: input.tahap,
-          nilai: input.nilai,
+          nilai: requested,
           satuan: input.satuan,
           keterangan: input.keterangan,
           foto: input.foto ?? false,
-          storageKey: input.storageKey ?? null,
-          originalName: input.originalName ?? null,
-          penginput: userName,
+          storageKey,
+          originalName,
+          penginput: actor.nama,
           inputById: userId,
           status: progressStatus,
         },
@@ -98,90 +105,35 @@ export const programActions = {
       // oleh completeDirect (upload foto terlebih dahulu). Update record tersebut
       // agar tidak ada duplikasi progress record untuk 1 foto yang sama.
       let progress;
-      if (input.storageKey) {
-        const existingDraft = await tx.programProgress.findFirst({
-          where: {
-            programId,
-            storageKey: input.storageKey,
-            status: ProgressStatus.DRAFT,
+      if (uploads.length > 0) {
+        progress = await tx.programProgress.update({
+          where: { id: uploads[0].id },
+          data: {
+            tanggal: date,
+            tahap: input.tahap,
+            volume: requested,
+            satuan: input.satuan,
+            persentase: Number(program.target) > 0
+              ? Math.min(100, (input.nilai / Number(program.target)) * 100)
+              : null,
+            keterangan: input.keterangan,
+            reportedById: userId,
+            status: ProgressStatus.DIVERIFIKASI,
+            verifiedAt: new Date(),
+            storageKey,
+            originalName,
           },
         });
-        if (existingDraft) {
-          progress = await tx.programProgress.update({
-            where: { id: existingDraft.id },
-            data: {
-              tanggal: date,
-              tahap: input.tahap,
-              volume: input.nilai,
-              satuan: input.satuan,
-              persentase:
-                Number(program.target) > 0
-                  ? Math.min(100, (input.nilai / Number(program.target)) * 100)
-                  : null,
-              keterangan: input.keterangan,
+        // Pertahankan penggabungan draft multi-foto yang sudah ada.
+        if (uploads.length > 1) {
+          await tx.programProgress.deleteMany({
+            where: {
+              id: { in: uploads.slice(1).map((upload) => upload.id) },
+              programId,
               reportedById: userId,
-              status: "DIAJUKAN",
-              originalName:
-                input.originalName ?? existingDraft.originalName ?? null,
+              status: ProgressStatus.DRAFT,
             },
           });
-        } else {
-          const storageKeys = input.storageKey.split(",").map((key) => key.trim()).filter(Boolean);
-          const draftProgress = storageKeys.length > 1
-            ? await tx.programProgress.findMany({
-                where: {
-                  programId,
-                  storageKey: { in: storageKeys },
-                  status: ProgressStatus.DRAFT,
-                },
-                orderBy: { createdAt: "asc" },
-              })
-            : [];
-          if (draftProgress.length > 0) {
-            progress = await tx.programProgress.update({
-              where: { id: draftProgress[0].id },
-              data: {
-                tanggal: date,
-                tahap: input.tahap,
-                volume: input.nilai,
-                satuan: input.satuan,
-                persentase:
-                  Number(program.target) > 0
-                    ? Math.min(100, (input.nilai / Number(program.target)) * 100)
-                    : null,
-                keterangan: input.keterangan,
-                reportedById: userId,
-                status: "DIAJUKAN",
-                storageKey: input.storageKey,
-                originalName: input.originalName ?? draftProgress[0].originalName ?? null,
-              },
-            });
-            await tx.programProgress.deleteMany({
-              where: {
-                id: { in: draftProgress.slice(1).map((draft) => draft.id) },
-                status: ProgressStatus.DRAFT,
-              },
-            });
-          } else {
-            progress = await tx.programProgress.create({
-              data: {
-                programId,
-                tanggal: date,
-                tahap: input.tahap,
-                volume: input.nilai,
-                satuan: input.satuan,
-                persentase:
-                  Number(program.target) > 0
-                    ? Math.min(100, (input.nilai / Number(program.target)) * 100)
-                    : null,
-                keterangan: input.keterangan,
-                reportedById: userId,
-                status: "DIAJUKAN",
-                storageKey: input.storageKey,
-                originalName: input.originalName ?? null,
-              },
-            });
-          }
         }
       } else {
         progress = await tx.programProgress.create({
@@ -189,7 +141,7 @@ export const programActions = {
             programId,
             tanggal: date,
             tahap: input.tahap,
-            volume: input.nilai,
+            volume: requested,
             satuan: input.satuan,
             persentase:
               Number(program.target) > 0
@@ -197,28 +149,36 @@ export const programActions = {
                 : null,
             keterangan: input.keterangan,
             reportedById: userId,
-            status: "DIAJUKAN",
-            storageKey: input.storageKey ?? null,
-            originalName: input.originalName ?? null,
+            status: ProgressStatus.DIVERIFIKASI,
+            verifiedAt: new Date(),
+            storageKey,
+            originalName,
           },
         });
       }
       const updated = await tx.program.update({
         where: { id: programId },
         data: {
-          // Realisasi dan status Program HANYA diupdate saat progres DIVERIFIKASI
-          // (lihat program-progress.repository.ts verify), bukan saat DIAJUKAN.
           update: date.toISOString(),
           catatan: input.keterangan,
           sumber: "Input progres Operator",
+          // Realisasi diperbarui segera saat progres diajukan (langsung DIVERIFIKASI)
+          // agar operator melihat capaian secara real-time. Verifikasi admin
+          // hanya menyetujui atau menolak, realisasi sudah tercatat.
+          realisasi: cumulative,
+          realisasiVolume: cumulative,
+          ...(program.status === ProgramStatus.BELUM_DIKERJAKAN
+            ? { status: ProgramStatus.SEDANG_DIKERJAKAN }
+            : {}),
         },
-        include: { operator: true, histories: true, costs: true },
+        select: programActionSelect,
       });
       return { program: updated, history, progress };
     });
   },
 
-  async addCost(programId: number, input: CreateCostInput, userId: number, userName: string) {
+  async addCost(programId: number, input: CreateCostInput, userId: number, _userName: string) {
+    void _userName; // Display names are resolved from the current active actor under lock.
     const date = parseDate(input.tanggal);
     // Sanitasi input teks dari client untuk mencegah XSS/injection.
     sanitizeInputObject(input as Record<string, unknown>);
@@ -233,11 +193,14 @@ export const programActions = {
       }
       const program = await tx.program.findFirst({ where: { id: programId, deletedAt: null } });
       if (!program) throw new ApiError("PROGRAM_NOT_FOUND", "Program tidak ditemukan.", 404);
-      if (String(locked[0].status) === ProgramStatus.SELESAI_DIKERJAKAN) {
+      const actor = await assertLockedProgramEditor(tx, program, userId);
+      if (fromDbLabel(PROGRAM_STATUS_FROM_DB, locked[0].status) === ProgramStatus.SELESAI_DIKERJAKAN) {
         throw new ApiError("PROGRAM_COMPLETED", "Program yang sudah selesai tidak dapat diubah.", 409);
       }
-      const nextUsage = Number(locked[0].penggunaan ?? 0) + input.nominal;
-      if (Number(locked[0].pagu ?? 0) > 0 && nextUsage > Number(locked[0].pagu)) {
+      if (Number(program.pagu) <= 0) throw new ApiError("PAGU_BELUM_DITETAPKAN", "Tetapkan pagu anggaran sebelum mengajukan biaya.", 409);
+      if (!Number.isFinite(input.nominal) || input.nominal < 0) throw new ApiError("VALIDATION_ERROR", "Nominal biaya harus berupa angka nol atau lebih.", 400);
+      const nextUsage = Number(program.penggunaan ?? 0) + input.nominal;
+      if (nextUsage > Number(program.pagu)) {
         throw new ApiError("COST_EXCEEDS_BUDGET", "Penggunaan biaya melebihi pagu program.", 400);
       }
       const cost = await tx.programCost.create({
@@ -246,7 +209,7 @@ export const programActions = {
           tanggal: date,
           uraian: input.uraian,
           nominal: input.nominal,
-          input: userName,
+          input: actor.nama,
           inputById: userId,
           bukti: input.bukti ?? false,
         },
@@ -257,7 +220,8 @@ export const programActions = {
     });
   },
 
-  async markComplete(programId: number, userId: number, userName: string, foto = false) {
+  async markComplete(programId: number, userId: number, _userName: string, foto = false) {
+    void _userName;
     return prisma.$transaction(async (tx) => {
       const locked = await tx.$queryRawUnsafe<Array<{
         id: number;
@@ -276,7 +240,8 @@ export const programActions = {
         where: { id: programId, deletedAt: null },
       });
       if (!program) throw new ApiError("PROGRAM_NOT_FOUND", "Program tidak ditemukan.", 404);
-      if (String(locked[0].status) === ProgramStatus.SELESAI_DIKERJAKAN) {
+      const actor = await assertLockedProgramEditor(tx, program, userId);
+      if (fromDbLabel(PROGRAM_STATUS_FROM_DB, locked[0].status) === ProgramStatus.SELESAI_DIKERJAKAN) {
         throw new ApiError("PROGRAM_COMPLETED", "Program sudah selesai.", 409);
       }
       // Operator wajib telah menetapkan pagu bersama CV sebelum program selesai.
@@ -287,26 +252,12 @@ export const programActions = {
           409,
         );
       }
-      if (Number(locked[0].target) > 0 && Number(locked[0].realisasi) < Number(locked[0].target)) {
+      if (Number(program.target) <= 0) throw new ApiError("TARGET_BELUM_DITETAPKAN", "Tetapkan target positif sebelum menyelesaikan kegiatan.", 409);
+      if (Number(program.realisasi) < Number(program.target)) {
         throw new ApiError("PROGRAM_NOT_READY_TO_COMPLETE", "Realisasi belum mencapai target.", 409);
       }
-      // Wajib ada minimal 1 progress DIVERIFIKASI sebelum menyelesaikan program
-      const approvedProgress = await tx.programProgress.aggregate({
-        where: {
-          programId,
-          status: ProgressStatus.DIVERIFIKASI,
-        },
-        _count: true,
-      });
-      if (approvedProgress._count === 0) {
-        throw new ApiError(
-          "NO_VERIFIED_PROGRESS",
-          "Program tidak dapat diselesaikan: belum ada progres yang diverifikasi.",
-          409,
-        );
-      }
       const date = new Date();
-      const history = await tx.programHistory.create({
+      await tx.programHistory.create({
         data: {
           programId,
           tanggal: date,
@@ -315,7 +266,7 @@ export const programActions = {
           satuan: program.satuan,
           keterangan: "Kegiatan ditandai selesai. Pagu anggaran terpakai penuh.",
           foto,
-          penginput: userName,
+          penginput: actor.nama,
           inputById: userId,
           status: ProgramStatus.SELESAI_DIKERJAKAN,
         },
@@ -330,7 +281,7 @@ export const programActions = {
           penggunaan: program.pagu,
           penggunaanBiaya: program.pagu,
         },
-        include: { operator: true, histories: true, costs: true },
+        select: programActionSelect,
       });
       return { program: updated };
     });

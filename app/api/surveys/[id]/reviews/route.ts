@@ -1,4 +1,5 @@
 import { NextRequest } from "next/server";
+import { surveyService } from "@/modules/surveys/survey.service";
 import { handleRoute } from "@/lib/http/route-handler";
 import { parseRequestBody } from "@/lib/http/request";
 import { successResponse } from "@/lib/http/api-response";
@@ -11,8 +12,9 @@ type Context = { params: Promise<{ id: string }> };
 
 export async function GET(_request: NextRequest, context: Context) {
   return handleRoute(async () => {
-    await requireUser();
+    const user = await requireUser();
     const { id } = await context.params;
+    await surveyService.get(id, user);
     const reviews = await surveyReviewRepository.list(id);
     const history = await surveyStatusHistoryRepository.list(id);
     return successResponse({ reviews, history });

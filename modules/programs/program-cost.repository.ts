@@ -2,6 +2,7 @@ import { prisma } from "@/lib/prisma";
 import { CostStatus, ProgramStatus } from "@/generated/prisma/client";
 import { ApiError } from "@/lib/http/api-error";
 import { getStorage } from "@/lib/storage";
+import { lockProgram, requireActiveProgramActor } from "./program-mutation.guard";
 
 export type CostDocumentInput = {
   costId: number;
@@ -54,7 +55,11 @@ export const programCostRepository = {
   },
 
   async verify(costId: number, decision: "APPROVED" | "REJECTED", reviewerId: number, rejectionReason?: string) {
+    const located = await prisma.programCost.findUnique({ where: { id: costId }, select: { programId: true } });
+    if (!located) throw new ApiError("COST_NOT_FOUND", "Biaya tidak ditemukan.", 404);
     return prisma.$transaction(async (tx) => {
+      const program = await lockProgram(tx, located.programId);
+      await requireActiveProgramActor(tx, reviewerId, ["ADMIN"]);
       // Transisi status atomik: hanya baris berstatus DIAJUKAN yang bisa diubah.
       // Dua admin yang memverifikasi bersamaan: hanya satu yang berhasil (count=1),
       // yang lain mendapat count=0 → COST_ALREADY_VERIFIED (409).
@@ -104,16 +109,9 @@ export const programCostRepository = {
       // (karena tidak pernah ditambahkan saat DIAJUKAN).
       if (decision === "APPROVED") {
         // Blokir verifikasi biaya pada program yang sudah selesai (pagu sudah terpakai penuh).
-        const locked = await tx.$queryRawUnsafe<Array<{ pagu: unknown; penggunaan: unknown; status: string }>>(
-          `SELECT pagu, penggunaan, status FROM Program WHERE id = ? FOR UPDATE`,
-          updated.programId,
-        );
-        if (!locked || locked.length === 0) {
-          throw new ApiError("PROGRAM_NOT_FOUND", "Program tidak ditemukan.", 404);
-        }
-        const pagu = Number(locked[0].pagu);
-        const penggunaan = Number(locked[0].penggunaan);
-        const status = String(locked[0].status);
+        const pagu = Number(program.pagu);
+        const penggunaan = Number(program.penggunaan);
+        const status = program.status;
         if (status === ProgramStatus.SELESAI_DIKERJAKAN) {
           throw new ApiError(
             "PROGRAM_COMPLETED",

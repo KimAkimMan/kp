@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { ApiError } from "@/lib/http/api-error";
 
 const publicUserSelect = {
   id: true,
@@ -27,10 +28,20 @@ export const authRepository = {
     userId: number;
     tokenHash: string;
     expiresAt: Date;
-  }) {
-    return prisma.session.create({
-      data: input,
-      include: { user: { select: publicUserSelect } },
+  }, verifiedPasswordHash: string | null) {
+    return prisma.$transaction(async (tx) => {
+      // Serialize with every password update. A login which verified an old
+      // password before a reset must not create a fresh session after revocation.
+      await tx.$queryRawUnsafe("SELECT id FROM `User` WHERE id = ? FOR UPDATE", input.userId);
+      const account = await tx.user.findFirst({
+        where: { id: input.userId, passwordHash: verifiedPasswordHash, isActive: true, deletedAt: null },
+        select: { id: true },
+      });
+      if (!account) throw new ApiError("INVALID_CREDENTIALS", "Email atau kata sandi tidak sesuai.", 401);
+      return tx.session.create({
+        data: input,
+        include: { user: { select: publicUserSelect } },
+      });
     });
   },
 
@@ -68,12 +79,17 @@ export const authRepository = {
     return prisma.user.update({ where: { id }, data: input, select: publicUserSelect });
   },
 
-  updatePassword(id: number, passwordHash: string) {
-    return prisma.user.update({ where: { id }, data: { passwordHash } });
-  },
-
-  deleteOtherSessions(userId: number, currentSessionId: string) {
-    return prisma.session.deleteMany({ where: { userId, id: { not: currentSessionId } } });
+  updatePassword(id: number, passwordHash: string, verifiedPasswordHash: string | null, currentSessionId: string) {
+    return prisma.$transaction(async (tx) => {
+      await tx.$queryRawUnsafe("SELECT id FROM `User` WHERE id = ? FOR UPDATE", id);
+      const account = await tx.user.findFirst({
+        where: { id, passwordHash: verifiedPasswordHash, isActive: true, deletedAt: null },
+        select: { id: true },
+      });
+      if (!account) throw new ApiError("INVALID_CREDENTIALS", "Password saat ini sudah tidak berlaku.", 401);
+      await tx.user.update({ where: { id }, data: { passwordHash }, select: { id: true } });
+      await tx.session.deleteMany({ where: { userId: id, id: { not: currentSessionId } } });
+    });
   },
 
 };

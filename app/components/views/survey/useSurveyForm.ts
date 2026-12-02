@@ -1,9 +1,10 @@
 "use client";
 
-import { useCallback, useState, type Dispatch, type SetStateAction } from "react";
+import { useCallback, useRef, useState } from "react";
 import { FieldSurvey, Program, User } from "../../../types";
-import { SurveyStatus } from "@/generated/prisma/enums";
-import { defaultKecamatanList, standardCategories } from "../../../data/initialData";
+import { defaultKecamatanList } from "../../../data/initialData";
+import { emptyVolumeState, resolveVolumeState, volumeStateToDimensions, type VolumeFormState } from "../../../utils/volume";
+import { parseRupiah } from "../../../utils/money";
 
 export function useSurveyForm({
   currentUser,
@@ -34,37 +35,19 @@ export function useSurveyForm({
   const [isGettingLocation, setIsGettingLocation] = useState(false);
   const [kondisi, setKondisi] = useState<"Baik" | "Rusak Ringan" | "Rusak Sedang" | "Rusak Berat">("Rusak Sedang");
   const [tipeKonstruksi, setTipeKonstruksi] = useState("Rabat Beton K-250");
-  const [panjang, setPanjang] = useState<number | "">("");
-  const [lebar, setLebar] = useState<number | "">("");
-  const [luasVolume, setLuasVolume] = useState<number | "">("");
-  const [satuan, setSatuan] = useState("m2");
-  const [estimasiBiaya, setEstimasiBiaya] = useState<number | "">("");
+  const [volume, setVolume] = useState<VolumeFormState>({ ...emptyVolumeState, satuan: "m2" });
+  const luasVolume = resolveVolumeState(volume);
+  const [estimasiBiaya, setEstimasiBiaya] = useState("");
   const [tingkatUrgensi, setTingkatUrgensi] = useState<"Rendah" | "Sedang" | "Tinggi / Mendesak">("Tinggi / Mendesak");
   const [uraianTemuan, setUraianTemuan] = useState("");
   const [rekomendasi, setRekomendasi] = useState("");
-  const [status, setStatus] = useState<
-    "Draft" | "Selesai Survey" | "Menunggu Verifikasi" | "Perlu Revisi" | "Diverifikasi" | "Dikonversi"
-  >("Selesai Survey");
+  const [status, setStatus] = useState<"Data Lengkap" | "Data Belum Lengkap">(
+    "Data Lengkap"
+  );
   const [photoFile, setPhotoFile] = useState<File | null>(null);
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
-
-  // Auto-calculate Luas / Volume when panjang or lebar changes
-  const handlePanjangChange = useCallback((val: string) => {
-    const p = val === "" ? "" : Number(val);
-    setPanjang(p);
-    if (typeof p === "number" && typeof lebar === "number" && p > 0 && lebar > 0) {
-      setLuasVolume(Math.round(p * lebar * 100) / 100);
-    }
-  }, [lebar]);
-
-  const handleLebarChange = useCallback((val: string) => {
-    const l = val === "" ? "" : Number(val);
-    setLebar(l);
-    if (typeof panjang === "number" && typeof l === "number" && panjang > 0 && l > 0) {
-      setLuasVolume(Math.round(panjang * l * 100) / 100);
-    }
-  }, [panjang]);
+  const draftId = useRef<string | null>(null);
 
   // Program selection change
   const handleProgramSelect = useCallback((progId: number | "") => {
@@ -77,7 +60,15 @@ export function useSurveyForm({
         if (prog.kecamatan) setKecamatan(prog.kecamatan);
         if (prog.desaKelurahan) setDesaKelurahan(prog.desaKelurahan);
         if (prog.detailLokasi) setDetailLokasi(prog.detailLokasi);
-        if (prog.satuan) setSatuan(prog.satuan);
+        if (prog.satuan) {
+          setVolume({
+            satuan: prog.satuan,
+            panjang: prog.panjang != null ? String(prog.panjang) : "",
+            lebar: prog.lebarJalan != null ? String(prog.lebarJalan) : "",
+            tinggi: prog.tinggi != null ? String(prog.tinggi) : "",
+            manual: prog.target != null ? String(prog.target) : "",
+          });
+        }
         if (prog.kondisiJalan) {
           const k = prog.kondisiJalan;
           if (k === "Baik" || k === "Rusak Ringan" || k === "Rusak Sedang" || k === "Rusak Berat") {
@@ -131,6 +122,7 @@ export function useSurveyForm({
 
   // Reset form
   const resetForm = useCallback(() => {
+    draftId.current = null;
     setEditingId(null);
     setSelectedProgramId("");
     setNamaKegiatan("");
@@ -144,15 +136,12 @@ export function useSurveyForm({
     setKoordinat("");
     setKondisi("Rusak Sedang");
     setTipeKonstruksi("Rabat Beton K-250");
-    setPanjang("");
-    setLebar("");
-    setLuasVolume("");
-    setSatuan("m2");
+    setVolume({ ...emptyVolumeState, satuan: "m2" });
     setEstimasiBiaya("");
     setTingkatUrgensi("Tinggi / Mendesak");
     setUraianTemuan("");
     setRekomendasi("");
-    setStatus("Selesai Survey");
+    setStatus("Data Lengkap");
     setPhotoFile(null);
     setUploadingPhoto(false);
     setErrorMessage("");
@@ -161,7 +150,7 @@ export function useSurveyForm({
   // Load survey into form for editing
   const handleEditSurvey = useCallback((srv: FieldSurvey) => {
     setEditingId(srv.id);
-    setSelectedProgramId(srv.programId || "");
+    setSelectedProgramId(srv.associatedProgramId ?? "");
     setNamaKegiatan(srv.namaKegiatan);
     setKategori(srv.kategori);
     setTanggal(srv.tanggal);
@@ -173,15 +162,18 @@ export function useSurveyForm({
     setKoordinat(srv.koordinat || "");
     setKondisi(srv.kondisi);
     setTipeKonstruksi(srv.tipeKonstruksi || "Rabat Beton K-250");
-    setPanjang(srv.panjang ?? "");
-    setLebar(srv.lebar ?? "");
-    setLuasVolume(srv.luasVolume ?? "");
-    setSatuan(srv.satuan || "m2");
-    setEstimasiBiaya(srv.estimasiBiaya ?? "");
+    setVolume({
+      satuan: srv.satuan || "m2",
+      panjang: srv.panjang != null ? String(srv.panjang) : "",
+      lebar: srv.lebar != null ? String(srv.lebar) : "",
+      tinggi: srv.tinggi != null ? String(srv.tinggi) : "",
+      manual: srv.luasVolume != null ? String(srv.luasVolume) : "",
+    });
+    setEstimasiBiaya(srv.estimasiBiaya != null ? String(Math.round(srv.estimasiBiaya)) : "");
     setTingkatUrgensi(srv.tingkatUrgensi);
     setUraianTemuan(srv.uraianTemuan);
     setRekomendasi(srv.rekomendasi);
-    setStatus(srv.status);
+    setStatus(srv.status === "Data Lengkap" ? "Data Lengkap" : "Data Belum Lengkap");
     setErrorMessage("");
     setActiveTab("form");
   }, [setActiveTab]);
@@ -201,24 +193,20 @@ export function useSurveyForm({
       return null;
     }
 
-    const surveyId = editingId || `SRV-${new Date().getFullYear()}-${String(Date.now()).slice(-4)}`;
+    if (!editingId && !draftId.current) draftId.current = `SRV-${crypto.randomUUID()}`;
+    const surveyId = editingId || draftId.current!;
     const originalSurvey = editingId ? surveys.find((s) => s.id === editingId) : undefined;
-    const statusStringToSurveyStatus: Record<string, SurveyStatus> = {
-      Draft: SurveyStatus.DRAFT,
-      "Selesai Survey": SurveyStatus.SELESAI_SURVEY,
-      "Menunggu Verifikasi": SurveyStatus.MENUNGGU_VERIFIKASI,
-      "Perlu Revisi": SurveyStatus.PERLU_REVISI,
-      Diverifikasi: SurveyStatus.DIVERIFIKASI,
-      Dikonversi: SurveyStatus.DIKONVERSI,
-    };
 
+
+    const volumeDimsPayload = volumeStateToDimensions(volume);
     const survey: FieldSurvey = {
       id: surveyId,
-      kodeSurvey: surveyId,
+      kodeSurvey: originalSurvey?.kodeSurvey ?? surveyId,
       tanggal,
       surveyor: surveyor.trim() || currentUser.nama,
       surveyorId: editingId ? (originalSurvey?.surveyorId ?? currentUser.id) : currentUser.id,
-      programId: selectedProgramId !== "" ? Number(selectedProgramId) : null,
+      programId: originalSurvey?.programId ?? null,
+      associatedProgramId: selectedProgramId !== "" ? Number(selectedProgramId) : null,
       namaKegiatan: namaKegiatan.trim(),
       kategori,
       kecamatan,
@@ -226,12 +214,13 @@ export function useSurveyForm({
       detailLokasi: detailLokasi.trim() || `Desa ${desaKelurahan.trim()}, Kec. ${kecamatan}`,
       koordinat: koordinat.trim() || undefined,
       kondisi,
-      panjang: typeof panjang === "number" ? panjang : undefined,
-      lebar: typeof lebar === "number" ? lebar : undefined,
-      luasVolume: typeof luasVolume === "number" ? luasVolume : undefined,
-      satuan,
+      panjang: volumeDimsPayload.panjang ?? undefined,
+      lebar: volumeDimsPayload.lebar ?? undefined,
+      tinggi: volumeDimsPayload.tinggi ?? undefined,
+      luasVolume: luasVolume ?? undefined,
+      satuan: volume.satuan,
       tipeKonstruksi: tipeKonstruksi.trim() || undefined,
-      estimasiBiaya: typeof estimasiBiaya === "number" ? estimasiBiaya : undefined,
+      estimasiBiaya: parseRupiah(estimasiBiaya) ?? undefined,
       tingkatUrgensi,
       uraianTemuan: uraianTemuan.trim(),
       rekomendasi: rekomendasi.trim(),
@@ -243,9 +232,9 @@ export function useSurveyForm({
     setErrorMessage("");
     return survey;
   }, [
-    editingId, surveys, currentUser, selectedProgramId, namaKegiatan, desaKelurahan,
-    uraianTemuan, kategori, kecamatan, detailLokasi, koordinat, kondisi, panjang,
-    lebar, luasVolume, satuan, tipeKonstruksi, estimasiBiaya, tingkatUrgensi,
+    editingId, surveys, currentUser, selectedProgramId, namaKegiatan, desaKelurahan, tanggal, surveyor,
+    uraianTemuan, kategori, kecamatan, detailLokasi, koordinat, kondisi, volume,
+    luasVolume, tipeKonstruksi, estimasiBiaya, tingkatUrgensi,
     rekomendasi, kontakPendamping, status, photoFile,
   ]);
 
@@ -281,14 +270,9 @@ export function useSurveyForm({
     setKondisi,
     tipeKonstruksi,
     setTipeKonstruksi,
-    panjang,
-    setPanjang,
-    lebar,
-    setLebar,
+    volume,
+    setVolume,
     luasVolume,
-    setLuasVolume,
-    satuan,
-    setSatuan,
     estimasiBiaya,
     setEstimasiBiaya,
     tingkatUrgensi,
@@ -311,8 +295,6 @@ export function useSurveyForm({
     handleProgramSelect,
     handleGetLocation,
     handlePhotoUpload,
-    handlePanjangChange,
-    handleLebarChange,
     buildSurvey,
   };
 }

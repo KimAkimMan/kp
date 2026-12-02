@@ -2,32 +2,21 @@
 
 import React, { type Dispatch, type SetStateAction } from "react";
 import { AlertTriangle } from "lucide-react";
-import { Select, Input } from "@/app/components/ui/Input";
+import { Select } from "@/app/components/ui/Input";
+import { CurrencyInput } from "@/app/components/ui/CurrencyInput";
 
 interface SurveyFormSection4Props {
   uraianTemuan: string;
   setUraianTemuan: Dispatch<SetStateAction<string>>;
   rekomendasi: string;
   setRekomendasi: Dispatch<SetStateAction<string>>;
-  estimasiBiaya: number | "";
-  setEstimasiBiaya: Dispatch<SetStateAction<number | "">>;
-  status:
-    | "Draft"
-    | "Selesai Survey"
-    | "Menunggu Verifikasi"
-    | "Perlu Revisi"
-    | "Diverifikasi"
-    | "Dikonversi";
+  estimasiBiaya: string;
+  setEstimasiBiaya: Dispatch<SetStateAction<string>>;
+  status: "Data Lengkap" | "Data Belum Lengkap";
   setStatus: Dispatch<SetStateAction<Status>>;
 }
 
-type Status =
-  | "Draft"
-  | "Selesai Survey"
-  | "Menunggu Verifikasi"
-  | "Perlu Revisi"
-  | "Diverifikasi"
-  | "Dikonversi";
+type Status = "Data Lengkap" | "Data Belum Lengkap";
 
 export function SurveyFormSection4({
   uraianTemuan,
@@ -78,15 +67,10 @@ export function SurveyFormSection4({
         {/* Estimasi & Status */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
-            <label className="block text-xs font-bold text-[#35536F] uppercase tracking-wider mb-1">
-              Estimasi Kebutuhan Anggaran (Rupiah)
-            </label>
-            <input
-              type="number"
+            <CurrencyInput
+              label="Estimasi Kebutuhan Anggaran (Rupiah)"
               value={estimasiBiaya}
-              onChange={(e) => setEstimasiBiaya(e.target.value === "" ? "" : Number(e.target.value))}
-              placeholder="Contoh: 150000000"
-              className="w-full border border-[#CCD9E4] rounded-xl px-3 py-2 text-sm bg-white font-mono"
+              onChange={setEstimasiBiaya}
             />
           </div>
           <div>
@@ -95,12 +79,8 @@ export function SurveyFormSection4({
               value={status}
               onChange={(e) => setStatus(e.target.value as Status)}
             >
-              <option value="Selesai Survey">Selesai Survey (Data Lengkap)</option>
-              <option value="Draft">Draft (Belum Lengkap / Perlu Lanjutan)</option>
-              <option value="Menunggu Verifikasi">Menunggu Verifikasi (Siap Diperiksa Admin)</option>
-              <option value="Perlu Revisi">Perlu Revisi (Perlu Perbaikan)</option>
-              <option value="Diverifikasi">Diverifikasi (Disetujui Admin)</option>
-              <option value="Dikonversi">Dikonversi (Sudah Jadi Program)</option>
+              <option value="Data Lengkap">Data Lengkap (Siap Diverifikasi Admin)</option>
+              <option value="Data Belum Lengkap">Data Belum Lengkap (Masih Perlu Dilengkapi)</option>
             </Select>
           </div>
         </div>

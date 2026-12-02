@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma";
-import { UserRole } from "@/generated/prisma/client";
+import { UserRole, type Prisma } from "@/generated/prisma/client";
+import { ApiError } from "@/lib/http/api-error";
 import type { CreateUserInput, UpdateUserInput } from "./user.types";
 
 const roleMap: Record<CreateUserInput["role"], UserRole> = {
@@ -7,6 +8,18 @@ const roleMap: Record<CreateUserInput["role"], UserRole> = {
   Operator: UserRole.OPERATOR,
   Pimpinan: UserRole.PIMPINAN,
 };
+
+async function assertNotLastActiveAdmin(tx: Prisma.TransactionClient, id: number) {
+  // Enum database memakai label Admin (@map), bukan nama enum Prisma ADMIN.
+  // Demotion dan penghapusan memakai lock sama agar Admin terakhir tetap ada.
+  const admins = await tx.$queryRawUnsafe<Array<{ id: number }>>(
+    "SELECT id FROM `User` WHERE role = ? AND isActive = true AND deletedAt IS NULL ORDER BY id FOR UPDATE",
+    "Admin",
+  );
+  if (admins.some((admin) => admin.id === id) && admins.length <= 1) {
+    throw new ApiError("FORBIDDEN", "Tidak dapat menghapus atau mengubah role Admin aktif terakhir.", 403);
+  }
+}
 
 export type UserListFilters = {
   search?: string;
@@ -91,31 +104,44 @@ export const userRepository = {
     });
   },
 
-  update(id: number, input: UpdateUserInput) {
-    return prisma.user.update({
-      where: { id },
-      data: {
-        ...(input.nama === undefined ? {} : { nama: input.nama }),
-        ...(input.email === undefined ? {} : { email: input.email }),
-        ...(input.role === undefined ? {} : { role: roleMap[input.role] }),
-        ...(input.password === undefined ? {} : { passwordHash: input.password }),
-      },
-      select: {
-        id: true,
-        nama: true,
-        email: true,
-        role: true,
-        createdAt: true,
-        updatedAt: true,
-      },
+  async update(id: number, input: UpdateUserInput) {
+    return prisma.$transaction(async (tx) => {
+      if (input.role !== undefined && input.role !== "Admin") {
+        await assertNotLastActiveAdmin(tx, id);
+      }
+      const user = await tx.user.update({
+        where: { id },
+        data: {
+          ...(input.nama === undefined ? {} : { nama: input.nama }),
+          ...(input.email === undefined ? {} : { email: input.email }),
+          ...(input.role === undefined ? {} : { role: roleMap[input.role] }),
+          ...(input.password === undefined ? {} : { passwordHash: input.password }),
+        },
+        select: {
+          id: true,
+          nama: true,
+          email: true,
+          role: true,
+          createdAt: true,
+          updatedAt: true,
+        },
+      });
+      // Pertahankan A04: reset password mencabut sesi dalam transaksi yang sama.
+      if (input.password !== undefined) {
+        await tx.session.deleteMany({ where: { userId: id } });
+      }
+      return user;
     });
   },
 
   delete(id: number) {
-    return prisma.user.update({
-      where: { id },
-      data: { deletedAt: new Date(), isActive: false },
-      select: { id: true, deletedAt: true },
+    return prisma.$transaction(async (tx) => {
+      await assertNotLastActiveAdmin(tx, id);
+      return tx.user.update({
+        where: { id },
+        data: { deletedAt: new Date(), isActive: false },
+        select: { id: true, deletedAt: true },
+      });
     });
   },
 
