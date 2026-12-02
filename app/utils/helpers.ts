@@ -29,6 +29,7 @@ export const formatUnitSymbol = (unit?: string | null): string => {
   const raw = String(unit).trim();
   const key = raw.toLowerCase();
   if (
+    key === "m&#039;" ||
     key === "km" ||
     key.includes("kilometer") ||
     key === "m" ||

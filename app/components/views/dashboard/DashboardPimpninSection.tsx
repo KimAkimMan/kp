@@ -22,7 +22,7 @@ export function DashboardPimpninSection({
         className="bg-white rounded-2xl p-6 border border-[#E1E9F0] shadow-xs scroll-mt-6"
       >
         <h3 className="text-base font-bold text-[#143965] mb-1">
-          Saran dan Arahan Pimpnin
+          Saran dan Arahan Pimpinan
         </h3>
         <p className="text-xs text-[#65778B] mb-4">
           Sampaikan arahan kepada Operator berdasarkan kegiatan yang tersedia

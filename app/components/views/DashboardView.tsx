@@ -133,7 +133,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             <h2 className="text-2xl font-bold text-[#143965]">
               {isAdmin && "Dashboard Admin"}
               {isOperator && "Dashboard Operator"}
-              {isPimpnin && "Dashboard Pimpnin"}
+              {isPimpnin && "Dashboard Pimpinan"}
             </h2>
             {isLoading ? (
               <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-[#E8F2F8] text-[#1E4E8C] animate-pulse">

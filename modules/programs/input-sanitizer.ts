@@ -10,7 +10,6 @@ export function sanitizeText(input: string | undefined | null): string | undefin
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#039;")
     .trim();
 }
 
