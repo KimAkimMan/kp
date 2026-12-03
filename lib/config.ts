@@ -11,18 +11,24 @@ export function getDatabaseConfig() {
   if (!Number.isInteger(port) || port < 1 || port > 65535) {
     throw new Error("DATABASE_PORT harus berupa port TCP yang valid.");
   }
+  const host = required("DATABASE_HOST");
+  const ssl = process.env.DATABASE_SSL === undefined
+    ? host.endsWith(".tidbcloud.com")
+    : process.env.DATABASE_SSL === "true";
   return {
-    host: required("DATABASE_HOST"),
+    host,
     port,
     user: required("DATABASE_USER"),
     password: process.env.DATABASE_PASSWORD ?? "",
     database: required("DATABASE_NAME"),
+    ...(ssl ? { ssl: true } : {}),
   };
 }
 
 export function getDatabaseUrl(): string {
   const cfg = getDatabaseConfig();
-  return `mysql://${cfg.user}:${encodeURIComponent(cfg.password)}@${cfg.host}:${cfg.port}/${cfg.database}`;
+  const connectionUrl = `mysql://${encodeURIComponent(cfg.user)}:${encodeURIComponent(cfg.password)}@${cfg.host}:${cfg.port}/${encodeURIComponent(cfg.database)}`;
+  return cfg.ssl ? `${connectionUrl}?sslaccept=strict` : connectionUrl;
 }
 
 export function getJwtSecret(): string {

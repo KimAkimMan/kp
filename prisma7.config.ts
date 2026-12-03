@@ -18,7 +18,11 @@ function buildDatabaseUrl(): string {
   const user = required("DATABASE_USER");
   const password = process.env.DATABASE_PASSWORD ?? "";
   const database = required("DATABASE_NAME");
-  return `mysql://${encodeURIComponent(user)}:${encodeURIComponent(password)}@${host}:${port}/${encodeURIComponent(database)}`;
+  const ssl = process.env.DATABASE_SSL === undefined
+    ? host.endsWith(".tidbcloud.com")
+    : process.env.DATABASE_SSL === "true";
+  const connectionUrl = `mysql://${encodeURIComponent(user)}:${encodeURIComponent(password)}@${host}:${port}/${encodeURIComponent(database)}`;
+  return ssl ? `${connectionUrl}?sslaccept=strict` : connectionUrl;
 }
 
 export default defineConfig({
