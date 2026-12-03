@@ -25,13 +25,15 @@ function buildDatabaseUrl(): string {
   return ssl ? `${connectionUrl}?sslaccept=strict` : connectionUrl;
 }
 
+const hasDatabaseConfig = ["DATABASE_HOST", "DATABASE_USER", "DATABASE_NAME"].some(
+  (name) => process.env[name]?.trim(),
+);
+
 export default defineConfig({
   schema: "prisma/schema.prisma",
   migrations: {
     path: "prisma/migrations",
     seed: "tsx prisma/seed.ts",
   },
-  datasource: {
-    url: buildDatabaseUrl(),
-  },
+  ...(hasDatabaseConfig ? { datasource: { url: buildDatabaseUrl() } } : {}),
 });
