@@ -22,7 +22,7 @@ export function PublicLandingHero({
         }} />
         <div className="relative z-10 px-[7%] py-20 md:py-24 max-w-3xl mx-auto text-center">
           <span className="inline-block text-xs font-bold tracking-widest text-[#BFE3E1] uppercase mb-3">
-            SIPANTAU — SISTEM INFORMASI PENYIMPANAN DATA DAN PEMANTAUAN KEGIATAN PSU
+            SIPANTAU - Sistem Informasi Monitoring Capaian Program
           </span>
           <h1 className="text-3xl sm:text-4xl font-extrabold leading-tight text-white mb-4">
             Data Tersimpan, Progres Terpantau.
@@ -60,13 +60,13 @@ export function PublicLandingHero({
 
       <div className="relative z-10 px-[7%] py-16 md:py-20 max-w-3xl">
         <span className="inline-block text-xs font-bold tracking-widest text-[#BFE3E1] uppercase mb-3">
-          SIPANTAU — SISTEM INFORMASI PENYIMPANAN DATA DAN PEMANTAUAN KEGIATAN PSU
+          SIPANTAU - Sistem Informasi Monitoring Capaian Program
         </span>
         <h1 className="text-3xl sm:text-4xl md:text-5xl font-extrabold leading-tight text-white mb-4">
           Data Tersimpan, Progres Terpantau.
         </h1>
         <p className="text-base sm:text-lg text-[#E0EDF7] leading-relaxed max-w-2xl">
-          Sistem Informasi Penyimpanan Data dan Pemantauan Kegiatan PSU Kabupaten Kuningan.
+          SIPANTAU adalah Sistem Informasi Monitoring Capaian Program Kabupaten Kuningan.
           Pantau kegiatan, target, realisasi, dokumentasi, dan penggunaan anggaran secara terbuka, akuntabel, dan terukur.
         </p>
       </div>

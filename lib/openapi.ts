@@ -428,7 +428,7 @@ export const openapiDocument = {
     "/public/programs": {
       get: {
         tags: ["Programs"],
-        summary: "Daftar program untuk landing publik dengan field terbatas",
+        summary: "Daftar program berjalan/selesai dengan dokumentasi, terbaru lebih dahulu",
         parameters: [
           { $ref: "#/components/parameters/Page" },
           { $ref: "#/components/parameters/PageSize" },

@@ -52,19 +52,33 @@ export const programApi = {
   },
   /** Mengambil daftar program publik beserta metadata pagination. */
   public(filters?: PublicProgramFilters) {
-    return apiClient.get<PaginatedResponse<PublicProgram>>("/public/programs", filters);
+    return apiClient.request<PaginatedResponse<PublicProgram>>("/public/programs", {
+      method: "GET",
+      query: filters,
+      cache: "no-store",
+    });
   },
   /** Ringkasan statistik dan opsi filter publik. */
   publicSummary(filters?: Pick<PublicProgramFilters, "tahun" | "kategori">) {
-    return apiClient.get<{ data: PublicProgramSummary }>("/public/summary", filters);
+    return apiClient.request<{ data: PublicProgramSummary }>("/public/summary", {
+      method: "GET",
+      query: filters,
+      cache: "no-store",
+    });
   },
   /** Baris capaian publik minimal untuk grafik kinerja. */
   publicAchievements() {
-    return apiClient.get<{ data: PublicAchievement[] }>("/public/achievements");
+    return apiClient.request<{ data: PublicAchievement[] }>(
+      "/public/achievements",
+      { method: "GET", cache: "no-store" },
+    );
   },
   /** Mengambil daftar foto dokumentasi publik. */
   documentation() {
-    return apiClient.get<{ data: DocumentationPhoto[] }>("/public/documentation");
+    return apiClient.request<{ data: DocumentationPhoto[] }>(
+      "/public/documentation",
+      { method: "GET", cache: "no-store" },
+    );
   },
   /** Mengklaim program untuk operator yang sedang login. */
   claim(id: number) {

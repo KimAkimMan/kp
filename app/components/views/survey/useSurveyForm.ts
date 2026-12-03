@@ -48,6 +48,7 @@ export function useSurveyForm({
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
   const draftId = useRef<string | null>(null);
+  const draftKodeSurvey = useRef<string | null>(null);
 
   // Program selection change
   const handleProgramSelect = useCallback((progId: number | "") => {
@@ -123,6 +124,7 @@ export function useSurveyForm({
   // Reset form
   const resetForm = useCallback(() => {
     draftId.current = null;
+    draftKodeSurvey.current = null;
     setEditingId(null);
     setSelectedProgramId("");
     setNamaKegiatan("");
@@ -193,7 +195,13 @@ export function useSurveyForm({
       return null;
     }
 
-    if (!editingId && !draftId.current) draftId.current = `SRV-${crypto.randomUUID()}`;
+    if (!editingId && !draftId.current) {
+      const uuid = crypto.randomUUID();
+      draftId.current = `SRV-${uuid}`;
+      const datePart = tanggal.replace(/-/g, "");
+      const randomPart = uuid.replace(/-/g, "").slice(0, 8).toUpperCase();
+      draftKodeSurvey.current = `SRV-${datePart}-${randomPart}`;
+    }
     const surveyId = editingId || draftId.current!;
     const originalSurvey = editingId ? surveys.find((s) => s.id === editingId) : undefined;
 
@@ -201,7 +209,7 @@ export function useSurveyForm({
     const volumeDimsPayload = volumeStateToDimensions(volume);
     const survey: FieldSurvey = {
       id: surveyId,
-      kodeSurvey: originalSurvey?.kodeSurvey ?? surveyId,
+      kodeSurvey: originalSurvey?.kodeSurvey ?? draftKodeSurvey.current ?? surveyId,
       tanggal,
       surveyor: surveyor.trim() || currentUser.nama,
       surveyorId: editingId ? (originalSurvey?.surveyorId ?? currentUser.id) : currentUser.id,

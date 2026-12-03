@@ -168,7 +168,12 @@ export const surveyApi = {
    * @param id - ID survey
    * @returns Promise berisi array review
    */
-  reviews(id: string) { return apiClient.get<ApiResponse<SurveyReviewsResponse>>(`/surveys/${encodeURIComponent(id)}/reviews`); },
+  reviews(id: string) {
+    return apiClient.request<ApiResponse<SurveyReviewsResponse>>(
+      `/surveys/${encodeURIComponent(id)}/reviews`,
+      { method: "GET", cache: "no-store" },
+    );
+  },
 
   /**
    * Berikan keputusan review (tolak/revisi/setuju) pada survey.

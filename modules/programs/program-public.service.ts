@@ -149,19 +149,18 @@ function toPhotoDto(photo: PhotoSource): PublicPhotoDto {
 
 export const programPublicService = {
   /**
-   * Daftar kegiatan terbaru, dibatasi PUBLIC_LIST_LIMIT. Hanya kegiatan yang
-   * sedang dikerjakan dan sudah memiliki foto dokumentasi. Tanpa foto.
+   * Daftar program berjalan/selesai dengan dokumentasi, terbaru lebih dahulu.
    */
   async list(filters: PublicFilters, page: number, pageSize: number) {
     const size = Math.min(pageSize, PUBLIC_LIST_LIMIT);
     const documented = new Set(
       (await collectPhotos())
-        .map((p) => p.program?.id)
+        .map((photo) => photo.program?.id)
         .filter((id): id is number => id !== undefined),
     );
     const rows = applyFilters(
-      (await programRepository.findPublicEligible()).filter(
-        (r) => r.status === "SEDANG_DIKERJAKAN" && documented.has(r.id),
+      (await programRepository.findPublicEligible()).filter((row) =>
+        documented.has(row.id),
       ),
       filters,
     ).sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());

@@ -103,9 +103,11 @@ export function usePublicLanding({
         })
       : [];
 
-  const fetchLanding = useCallback(async () => {
-    setLoading(true);
-    setError(null);
+  const fetchLanding = useCallback(async (background = false) => {
+    if (!background) {
+      setLoading(true);
+      setError(null);
+    }
     const filters = {
       tahun: landingYearFilter || undefined,
       kategori: landingCategoryFilter || undefined,
@@ -126,10 +128,10 @@ export function usePublicLanding({
         ),
       );
     } catch (err) {
-      setError("Gagal memuat data kegiatan dari server.");
+      if (!background) setError("Gagal memuat data kegiatan dari server.");
       console.error(err);
     } finally {
-      setLoading(false);
+      if (!background) setLoading(false);
     }
   }, [landingYearFilter, landingCategoryFilter]);
 
@@ -143,18 +145,24 @@ export function usePublicLanding({
   }, []);
 
   useEffect(() => {
-    const load = async () => {
+    const loadLanding = async () => {
       await fetchLanding();
-      await fetchDocumentationPhotos();
     };
-
-    load();
+    void loadLanding();
     const interval = setInterval(() => {
-      void fetchLanding();
-      void fetchDocumentationPhotos();
+      void fetchLanding(true);
     }, 30000);
     return () => clearInterval(interval);
-  }, [fetchLanding, fetchDocumentationPhotos, refreshKey]);
+  }, [fetchLanding, refreshKey]);
+
+  useEffect(() => {
+    const loadDocumentation = async () => {
+      await fetchDocumentationPhotos();
+    };
+    void loadDocumentation();
+    const interval = setInterval(() => void loadDocumentation(), 30000);
+    return () => clearInterval(interval);
+  }, [fetchDocumentationPhotos, refreshKey]);
 
   const triggerRefresh = () => {
     setRefreshKey((k) => k + 1);
