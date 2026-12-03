@@ -58,7 +58,7 @@ export const programRepository = {
     return { items, total };
   },
 
-  /** Kegiatan yang boleh tampil di publik: aktif, sudah ditugaskan, dan sedang/selesai dikerjakan. */
+  /** Program publik yang sudah ditugaskan dan sedang atau selesai dikerjakan. */
   findPublicEligible() {
     return prisma.program.findMany({
       where: {

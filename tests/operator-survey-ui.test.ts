@@ -22,6 +22,7 @@ import { SurveyListSection } from "@/app/components/views/survey/SurveyListSecti
 import { SurveyFormSection } from "@/app/components/views/survey/SurveyFormSection";
 import { ConfirmDialog } from "@/app/components/ui/ConfirmDialog";
 import { SurveyReviewNotes } from "@/app/components/views/survey/SurveyReviewNotes";
+import { useSurveyForm } from "@/app/components/views/survey/useSurveyForm";
 
 const operator: User = { id: 7, nama: "Operator", email: "op@example.test", role: "Operator" };
 const survey: FieldSurvey = { id: "s-1", kodeSurvey: "S-001", tanggal: "2028-04-03", surveyor: "Operator", surveyorId: 7, namaKegiatan: "Perbaikan drainase", kategori: "Drainase/TPT", kecamatan: "Kecamatan", desaKelurahan: "Desa", detailLokasi: "Blok A", kondisi: "Baik", tingkatUrgensi: "Rendah", uraianTemuan: "Perbaiki saluran", rekomendasi: "Perbaikan", status: "Data Belum Lengkap", workflowStatus: "PERLU_REVISI", createdAt: "2028-04-03", foto: true, satuan: "m3", panjang: 4, lebar: 3, tinggi: 2, luasVolume: 24 };
@@ -41,6 +42,25 @@ function view(save = vi.fn().mockResolvedValue(undefined)) {
   state.index = 0;
   return SurveyView({ currentUser: operator, programs: [], surveys: [survey], onSaveSurvey: save, onDeleteSurvey: vi.fn() });
 }
+describe("survey code generation", () => {
+  it("uses a compact code that stays stable across save retries", () => {
+    let tree = view();
+    let form = elements(tree).find((element) => element.type === SurveyFormSection)!.props.form as ReturnType<typeof useSurveyForm>;
+    form.setNamaKegiatan("Perbaikan jalan");
+    form.setDesaKelurahan("Cigugur");
+    form.setUraianTemuan("Permukaan jalan rusak");
+
+    tree = view();
+    form = elements(tree).find((element) => element.type === SurveyFormSection)!.props.form as ReturnType<typeof useSurveyForm>;
+    const first = form.buildSurvey()!;
+    const retry = form.buildSurvey()!;
+
+    expect(first.kodeSurvey).toMatch(/^SRV-\d{8}-[A-F0-9]{8}$/);
+    expect(first.kodeSurvey).not.toBe(first.id);
+    expect(retry.id).toBe(first.id);
+    expect(retry.kodeSurvey).toBe(first.kodeSurvey);
+  });
+});
 describe("operator survey edit/resubmit", () => {
   it("resubmits the selected revised row and retains all input/photo when save rejects", async () => {
     const save = vi.fn().mockRejectedValue(new Error("Server menolak penyimpanan"));
@@ -69,17 +89,33 @@ describe("operator survey edit/resubmit", () => {
     expect(retained.namaKegiatan).toBe(survey.namaKegiatan);
     expect(retained.errorMessage).toBe("Server menolak penyimpanan");
   });
-  it("loads and displays Admin revision/rejection reasons for the selected survey", async () => {
-    api.reviews.mockResolvedValue({ data: { reviews: [{ id: "r1", decision: "PERLU_REVISI", notes: "Lengkapi ukuran saluran", reviewedAt: "2028-04-04", reviewer: { nama: "Admin" } }, { id: "r2", decision: "DITOLAK", notes: "Lokasi belum sesuai", reviewedAt: "2028-04-02" }], history: [] } });
+  it("displays only the newest review even when the API returns older notes first", async () => {
+    api.reviews.mockResolvedValue({ data: { reviews: [{ id: "r2", decision: "DITOLAK", notes: "Lokasi belum sesuai", reviewedAt: "2028-04-02" }, { id: "r1", decision: "PERLU_REVISI", notes: "Lengkapi ukuran saluran", reviewedAt: "2028-04-04", reviewer: { nama: "Admin" } }], history: [] } });
     SurveyReviewNotes({ surveyId: "s-1" });
     state.effects[0]();
     await vi.waitFor(() => expect(api.reviews).toHaveBeenCalledWith("s-1"));
     state.index = 0;
     const tree = SurveyReviewNotes({ surveyId: "s-1" });
     expect(text(tree)).toContain("Lengkapi ukuran saluran");
-    expect(text(tree)).toContain("Lokasi belum sesuai");
     expect(text(tree)).toContain("Perlu Revisi");
-    expect(text(tree)).toContain("Ditolak");
+    expect(text(tree)).not.toContain("Lokasi belum sesuai");
+    expect(text(tree)).not.toContain("Ditolak");
+  });
+  it("reloads the latest review on demand", async () => {
+    api.reviews
+      .mockResolvedValueOnce({ data: { reviews: [{ id: "r1", decision: "PERLU_REVISI", notes: "Catatan lama", reviewedAt: "2028-04-04" }], history: [] } })
+      .mockResolvedValueOnce({ data: { reviews: [{ id: "r2", decision: "PERLU_REVISI", notes: "Catatan terbaru", reviewedAt: "2028-04-05" }], history: [] } });
+    SurveyReviewNotes({ surveyId: "s-1" });
+    state.effects[0]();
+    await vi.waitFor(() => expect(api.reviews).toHaveBeenCalledTimes(1));
+    state.index = 0;
+    const initialTree = SurveyReviewNotes({ surveyId: "s-1" });
+    expect(text(initialTree)).toContain("Catatan lama");
+    const refresh = elements(initialTree).find((element) => element.type === "button")!;
+    refresh.props.onClick?.();
+    await vi.waitFor(() => expect(api.reviews).toHaveBeenCalledTimes(2));
+    state.index = 0;
+    expect(text(SurveyReviewNotes({ surveyId: "s-1" }))).toContain("Catatan terbaru");
   });
   it("opens the selected survey in the displayed shared form, retaining original identity and dimensions", () => {
     let tree = view();

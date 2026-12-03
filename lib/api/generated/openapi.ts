@@ -6,7 +6,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Daftar program untuk landing publik dengan field terbatas */
+        /** Daftar program berjalan/selesai dengan dokumentasi, terbaru lebih dahulu */
         get: {
             parameters: {
                 query?: {

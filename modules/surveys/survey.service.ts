@@ -13,7 +13,7 @@ import { canonicalUnit, normalizeProgramMutation } from "../programs/program-mut
 function generateKodeSurvey(): string {
   const now = new Date();
   const datePart = now.toISOString().slice(0, 10).replace(/-/g, "");
-  const randomPart = randomUUID().slice(0, 6).toUpperCase();
+  const randomPart = randomUUID().slice(0, 8).toUpperCase();
   return `SRV-${datePart}-${randomPart}`;
 }
 

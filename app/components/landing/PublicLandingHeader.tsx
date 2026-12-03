@@ -23,7 +23,7 @@ export function PublicLandingHeader({
             SIPANTAU
           </strong>
           <small className="block text-[#65778B] text-xs">
-            Penyimpanan Data & Pemantauan Kegiatan PSU
+            Sistem Informasi Monitoring Capaian Program
           </small>
         </div>
       </div>
