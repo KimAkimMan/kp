@@ -132,10 +132,10 @@ describe("Mufakat frontend roundtrips", () => {
     expect(save.mock.calls[0][0]).not.toHaveProperty("targetAwal");
     expect(save.mock.calls[0][0]).toMatchObject({ target: 24, targetVolume: 24, tanggalMulai: "2028-01-01", tanggalSelesai: "2028-12-31" });
   });
-  it("keeps the operator-selected period independent of execution date defaults", () => {
-    state.values.set(9, "Tahun anggaran 2029");
+  it("derives the activity period from the selected execution dates", () => {
+    state.values.set(9, "2029-01-01"); state.values.set(10, "2029-12-31");
     const save = vi.fn(); submit(ScheduleModal({ program, onSave: save, onClose: vi.fn() }));
-    expect(save).toHaveBeenCalledWith(expect.objectContaining({ periode: "Tahun anggaran 2029", tanggalMulai: "2028-01-01" }));
+    expect(save).toHaveBeenCalledWith(expect.objectContaining({ periode: "Januari–Desember 2029", tanggalMulai: "2029-01-01", tanggalSelesai: "2029-12-31" }));
   });
   it("blocks an explicit target change without a reason", () => {
     state.values.set(1, true); state.values.set(2, ""); state.values.set(3, "30");
