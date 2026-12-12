@@ -1,12 +1,13 @@
 "use client";
 
 import React from "react";
+import { PublicLandingContainer } from "./PublicLandingContainer";
 import { APP_BRANDING } from "@/lib/branding";
 
 export function PublicLandingFooter() {
   return (
-    <footer className="bg-[#143965] text-[#D7E7F5] px-[5%] py-8 border-t border-[#1E4E8C]">
-      <div className="max-w-7xl mx-auto flex flex-col sm:flex-row justify-between items-center gap-4 text-center sm:text-left">
+    <footer className="bg-[#143965] text-[#D7E7F5] py-8 border-t border-[#1E4E8C]">
+      <PublicLandingContainer className="flex flex-col lg:flex-row justify-between items-start gap-4 text-left">
         <div>
           <strong className="block text-white font-bold text-base">
             {APP_BRANDING.name} - {APP_BRANDING.definition}
@@ -16,10 +17,10 @@ export function PublicLandingFooter() {
             Kuningan © 2026. Seluruh hak cipta dilindungi undang-undang.
           </p>
         </div>
-        <div className="text-xs text-[#8BAFCF]">
+        <div className="text-xs text-[#8BAFCF] lg:max-w-56 lg:shrink-0">
           Bidang Kawasan Permukiman · Kabupaten Kuningan
         </div>
-      </div>
+      </PublicLandingContainer>
     </footer>
   );
 }

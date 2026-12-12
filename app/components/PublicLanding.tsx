@@ -1,4 +1,3 @@
-/* eslint-disable @next/next/no-img-element */
 "use client";
 
 import React from "react";
@@ -10,6 +9,7 @@ import { PublicLandingStats } from "./landing/PublicLandingStats";
 import { PublicLandingProjects } from "./landing/PublicLandingProjects";
 import { PublicLandingDocumentation } from "./landing/PublicLandingDocumentation";
 import { PublicLandingLocation } from "./landing/PublicLandingLocation";
+import { PublicLandingContainer } from "./landing/PublicLandingContainer";
 import { PublicLandingFooter } from "./landing/PublicLandingFooter";
 
 interface PublicLandingProps {
@@ -98,8 +98,8 @@ export const PublicLanding: React.FC<PublicLandingProps> = ({
 
           <PublicLandingDocumentation documentationCards={documentationCards} />
 
-          <section id="pencapaian" className="bg-[#F5F8FB] px-[5%] py-16">
-            <div className="max-w-7xl mx-auto space-y-6">
+          <section id="pencapaian" className="scroll-mt-48 sm:scroll-mt-40 xl:scroll-mt-24 bg-[#F5F8FB] py-12 sm:py-16">
+            <PublicLandingContainer className="space-y-6">
               <div className="mb-2">
                 <span className="text-xs font-bold tracking-widest text-[#148B87] uppercase">
                   TRANSPARANSI KINERJA
@@ -112,7 +112,7 @@ export const PublicLanding: React.FC<PublicLandingProps> = ({
                 </p>
               </div>
               <PimpninAchievementSection programs={achievements} />
-            </div>
+            </PublicLandingContainer>
           </section>
 
           <PublicLandingLocation />

@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import { PublicLandingContainer } from "./PublicLandingContainer";
 
 interface PublicLandingDocumentationProps {
   documentationCards: Array<{
@@ -20,8 +21,8 @@ export function PublicLandingDocumentation({
   documentationCards,
 }: PublicLandingDocumentationProps) {
   return (
-    <section id="dokumentasi" className="bg-[#EDF4F8] px-[5%] py-16">
-      <div className="max-w-7xl mx-auto">
+    <section id="dokumentasi" className="scroll-mt-48 sm:scroll-mt-40 xl:scroll-mt-24 bg-[#EDF4F8] py-12 sm:py-16">
+      <PublicLandingContainer>
         <div className="mb-8">
           <span className="text-xs font-bold tracking-widest text-[#148B87] uppercase">
             DOKUMENTASI LAPANGAN
@@ -36,12 +37,12 @@ export function PublicLandingDocumentation({
         </div>
 
         {documentationCards.length > 0 ? (
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-5">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
             {documentationCards.map((card) => (
               <article
                 key={card.key}
                 onClick={card.onClick}
-                className={`bg-white rounded-2xl overflow-hidden shadow-sm border border-[#E1E9F0] hover:shadow-md transition flex flex-col ${
+                className={`bg-white rounded-2xl overflow-hidden shadow-sm border border-[#E1E9F0] hover:shadow-md transition min-w-0 break-words flex flex-col ${
                   card.onClick ? "cursor-pointer" : ""
                 }`}
               >
@@ -52,7 +53,7 @@ export function PublicLandingDocumentation({
                   loading="lazy"
                 />
                 <div className="p-4">
-                  <div className="flex justify-between items-start mb-1">
+                  <div className="flex flex-wrap justify-between items-start gap-2 mb-1">
                     <span className="inline-block px-2 py-0.5 rounded-md text-[10px] font-bold bg-[#E8F2F8] text-[#1E4E8C]">
                       TA {card.year}
                     </span>
@@ -79,7 +80,7 @@ export function PublicLandingDocumentation({
             </p>
           </div>
         )}
-      </div>
+      </PublicLandingContainer>
     </section>
   );
 }

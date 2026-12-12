@@ -3,20 +3,7 @@
 import React, { useEffect, useRef } from "react";
 import type { Map as LeafletMapType } from "leaflet";
 
-interface Marker {
-  lat: number;
-  lng: number;
-  title: string;
-  popup: string;
-}
-
-interface LeafletMapProps {
-  markers?: Marker[];
-}
-
-export const LeafletMap: React.FC<LeafletMapProps> = ({
-  markers = [],
-}) => {
+export const LeafletMap: React.FC = () => {
   const mapRef = useRef<HTMLDivElement>(null);
   const mapInstanceRef = useRef<LeafletMapType | null>(null);
 
@@ -24,25 +11,21 @@ export const LeafletMap: React.FC<LeafletMapProps> = ({
     if (typeof window === "undefined" || !mapRef.current) return;
 
     let isMounted = true;
+    let resizeObserver: ResizeObserver | undefined;
 
     // Dynamically import leaflet
     import("leaflet").then((L) => {
       if (!isMounted || !mapRef.current) return;
       if (mapInstanceRef.current) return;
 
-      // Fix default marker icon assets
-      const defaultIconProto = L.Icon.Default.prototype as unknown as {
-        _getIconUrl?: () => string;
-      };
-      delete defaultIconProto._getIconUrl;
-
-      L.Icon.Default.mergeOptions({
-        iconRetinaUrl:
-          "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/images/marker-icon-2x.png",
-        iconUrl:
-          "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/images/marker-icon.png",
-        shadowUrl:
-          "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/images/marker-shadow.png",
+      const officeIcon = L.icon({
+        iconRetinaUrl: "/maps/leaflet/marker-icon-2x.png",
+        iconUrl: "/maps/leaflet/marker-icon.png",
+        shadowUrl: "/maps/leaflet/marker-shadow.png",
+        iconSize: [25, 41],
+        iconAnchor: [12, 41],
+        popupAnchor: [1, -34],
+        shadowSize: [41, 41],
       });
 
       const map = L.map(mapRef.current, {
@@ -58,7 +41,9 @@ export const LeafletMap: React.FC<LeafletMapProps> = ({
       }).addTo(map);
 
       // Marker kantor Disperkimtan Kuningan (titik pemantauan)
-      const officeMarker = L.marker([-6.974314, 108.523853]).addTo(map);
+      const officeMarker = L.marker([-6.974314, 108.523853], {
+        icon: officeIcon,
+      }).addTo(map);
       officeMarker.bindPopup(`
         <div style="font-family: inherit; font-size: 13px; line-height: 1.4;">
           <strong style="color: #143965; font-size: 14px;">Disperkimtan Kab. Kuningan</strong><br/>
@@ -67,35 +52,29 @@ export const LeafletMap: React.FC<LeafletMapProps> = ({
         </div>
       `);
 
-      // Marker area kegiatan per kecamatan
-      markers.forEach((m) => {
-        const marker = L.marker([m.lat, m.lng]).addTo(map);
-        marker.bindPopup(`
-          <div style="font-family: inherit; font-size: 13px; line-height: 1.4;">
-            <strong style="color: #143965; font-size: 14px;">${m.title}</strong><br/>
-            <span style="color: #65778B; font-size: 11px;">Area kegiatan program</span>
-          </div>
-        `);
-      });
-
       mapInstanceRef.current = map;
+      resizeObserver = new ResizeObserver(() => {
+        map.invalidateSize({ animate: false });
+      });
+      resizeObserver.observe(mapRef.current);
     });
 
     return () => {
       isMounted = false;
+      resizeObserver?.disconnect();
       if (mapInstanceRef.current) {
         mapInstanceRef.current.remove();
         mapInstanceRef.current = null;
       }
     };
-  }, [markers]);
+  }, []);
 
   return (
     <div
       ref={mapRef}
-      className="w-full h-full min-h-[280px] md:min-h-[340px] rounded-xl overflow-hidden border border-[#DCE5ED]"
+      className="w-full h-full rounded-xl overflow-hidden border border-[#DCE5ED]"
       role="application"
-      aria-label="Peta interaktif area Kabupaten Kuningan, Jawa Barat"
+      aria-label="Peta lokasi kantor Disperkimtan Kabupaten Kuningan"
     />
   );
 };

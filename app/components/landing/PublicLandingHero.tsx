@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect } from "react";
+import { PublicLandingContainer } from "./PublicLandingContainer";
 import { APP_BRANDING } from "@/lib/branding";
 import { HERO_STATIC_FALLBACKS } from "./PublicLandingHeroData";
 
@@ -42,20 +43,22 @@ export function PublicLandingHero({
         <div className="absolute inset-0" style={{
           background: "linear-gradient(to right, rgba(14,38,70,0.82) 0%, rgba(14,38,70,0.60) 55%, rgba(14,38,70,0.25) 100%)",
         }} />
-        <div className="relative z-10 px-[7%] py-20 md:py-24 max-w-3xl mx-auto text-center">
-          <span className="inline-block text-xs font-bold tracking-widest text-[#BFE3E1] uppercase mb-3">
-            {APP_BRANDING.name}
-          </span>
-          <h1 className="text-3xl sm:text-4xl font-extrabold leading-tight text-white mb-4">
-            {APP_BRANDING.definition}
-          </h1>
-          <p className="text-lg font-semibold text-[#E2F0FD] mb-3">
-            &ldquo;{APP_BRANDING.tagline}&rdquo;
-          </p>
-          <p className="text-base sm:text-lg text-[#E0EDF7] leading-relaxed max-w-2xl mx-auto">
-            {APP_BRANDING.description}
-          </p>
-        </div>
+        <PublicLandingContainer className="relative z-10 py-20 md:py-24">
+          <div className="max-w-2xl">
+            <span className="inline-block text-xs font-bold tracking-widest text-[#BFE3E1] uppercase mb-3">
+              {APP_BRANDING.name}
+            </span>
+            <h1 className="text-3xl sm:text-4xl font-extrabold leading-tight text-white mb-4">
+              {APP_BRANDING.definition}
+            </h1>
+            <p className="text-lg font-semibold text-[#E2F0FD] mb-3">
+              &ldquo;{APP_BRANDING.tagline}&rdquo;
+            </p>
+            <p className="text-base sm:text-lg text-[#E0EDF7] leading-relaxed max-w-2xl mx-auto">
+              {APP_BRANDING.description}
+            </p>
+          </div>
+        </PublicLandingContainer>
       </section>
     );
   }
@@ -88,27 +91,30 @@ export function PublicLandingHero({
         background: "linear-gradient(to right, rgba(14,38,70,0.82) 0%, rgba(14,38,70,0.60) 55%, rgba(14,38,70,0.25) 100%)",
       }} />
 
-      <div className="relative z-10 px-[7%] pt-16 pb-28 md:pt-20 md:pb-24 max-w-4xl">
-        <span className="inline-block text-xs font-bold tracking-widest text-[#BFE3E1] uppercase mb-3">
-          {APP_BRANDING.name}
-        </span>
-        <h1 className="text-3xl sm:text-4xl md:text-5xl font-extrabold leading-tight text-white mb-4">
-          {APP_BRANDING.definition}
-        </h1>
-        <p className="text-lg sm:text-xl font-semibold text-[#E2F0FD] mb-3">
-          &ldquo;{APP_BRANDING.tagline}&rdquo;
-        </p>
-        <p className="text-base sm:text-lg text-[#E0EDF7] leading-relaxed max-w-2xl">
-          {APP_BRANDING.description}
-        </p>
-      </div>
+      <PublicLandingContainer className="relative z-10 pt-16 pb-28 md:pt-20 md:pb-24">
+        <div className="max-w-2xl">
+          <span className="inline-block text-xs font-bold tracking-widest text-[#BFE3E1] uppercase mb-3">
+            {APP_BRANDING.name}
+          </span>
+          <h1 className="text-3xl sm:text-4xl md:text-5xl font-extrabold leading-tight text-white mb-4">
+            {APP_BRANDING.definition}
+          </h1>
+          <p className="text-lg sm:text-xl font-semibold text-[#E2F0FD] mb-3">
+            &ldquo;{APP_BRANDING.tagline}&rdquo;
+          </p>
+          <p className="text-base sm:text-lg text-[#E0EDF7] leading-relaxed max-w-2xl">
+            {APP_BRANDING.description}
+          </p>
+        </div>
+      </PublicLandingContainer>
 
-      <div className="absolute bottom-4 left-[7%] right-[7%] z-10">
-        <span className="text-[11px] text-white/70 bg-black/30 px-2.5 py-1 rounded-full backdrop-blur-sm">
-          {heroSlides[heroIndex].caption}
-        </span>
+      <div className="absolute bottom-16 inset-x-0 z-10">
+        <PublicLandingContainer>
+          <span className="text-[11px] text-white/70 bg-black/30 px-2.5 py-1 rounded-full backdrop-blur-sm">
+            {heroSlides[heroIndex].caption}
+          </span>
+        </PublicLandingContainer>
       </div>
-
     </section>
   );
 }
