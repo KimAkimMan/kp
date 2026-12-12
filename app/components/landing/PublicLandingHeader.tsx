@@ -14,7 +14,7 @@ export function PublicLandingHeader({
   triggerRefresh,
 }: PublicLandingHeaderProps) {
   return (
-    <header className="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-[#DCE5ED] px-[5%] py-3.5 flex flex-wrap justify-between items-center gap-4">
+    <header className="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-[#DCE5ED] px-[5%] py-3.5 flex flex-wrap xl:flex-nowrap items-center gap-4 xl:gap-8">
       <div className="flex items-center gap-3 min-w-0 flex-1 xl:flex-none">
         <div className="w-10 h-10 rounded-xl bg-[#1E4E8C] text-white flex items-center justify-center shrink-0 shadow-sm">
           <Landmark className="w-5 h-5" />
@@ -30,7 +30,7 @@ export function PublicLandingHeader({
       </div>
 
       <nav
-        className="hidden xl:flex items-center gap-6"
+        className="hidden xl:flex ml-auto shrink-0 items-center gap-6 whitespace-nowrap"
         aria-label="Navigasi publik"
       >
         <a
