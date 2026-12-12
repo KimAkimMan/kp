@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import { APP_BRANDING } from "@/lib/branding";
 import {
   Building2,
   LayoutDashboard,
@@ -91,7 +92,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
               </div>
               <div>
                 <strong className="block text-white font-bold text-base leading-tight">
-                  SIPANTAU
+                  {APP_BRANDING.name}
                 </strong>
                 <small className="block text-[#C8DCEC] text-xs">
                   Pemantauan PSU Kuningan

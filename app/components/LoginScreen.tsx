@@ -3,6 +3,7 @@
 import React, { useState } from "react";
 import { Landmark, Building2, Eye, EyeOff, ArrowLeft } from "lucide-react";
 import { ApiClientError, authApi } from "@/lib/api";
+import { APP_BRANDING } from "@/lib/branding";
 import { mapApiUserToUser } from "../utils/api-mappers";
 import { User } from "../types";
 
@@ -72,17 +73,16 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
         </div>
         <div>
           <span className="inline-block text-xs font-bold tracking-widest text-[#BFE3E1] uppercase mb-2">
-            SIPANTAU
+            {APP_BRANDING.name}
           </span>
           <h1 className="text-3xl xl:text-4xl font-extrabold leading-tight mb-3">
-            Sistem Informasi Penyimpanan Data dan Pemantauan Kegiatan PSU
+            {APP_BRANDING.definition}
           </h1>
           <p className="text-white font-semibold text-lg mb-2 text-[#E2F0FD]">
-            &ldquo;Data Tersimpan, Progres Terpantau&rdquo;
+            &ldquo;{APP_BRANDING.tagline}&rdquo;
           </p>
           <p className="text-[#D9EBFA] text-sm xl:text-base max-w-lg leading-relaxed">
-            Platform terpadu penyimpanan data teknis dan pemantauan target capaian fisik, realisasi
-            lapangan, pagu, dan penyerapan anggaran PSU Dinas PKPP Kabupaten Kuningan.
+            {APP_BRANDING.description}
           </p>
         </div>
         <div className="text-xs text-[#BED8F0]">
@@ -102,10 +102,10 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
           </div>
 
           <h2 className="text-2xl font-bold text-[#143965] mb-1">
-            Masuk ke SIPANTAU
+            Masuk ke {APP_BRANDING.name}
           </h2>
           <p className="text-sm text-[#64758A] mb-6">
-            Sistem Informasi Penyimpanan Data dan Pemantauan Kegiatan PSU
+            {APP_BRANDING.definition}
           </p>
 
           <div className="mb-4">

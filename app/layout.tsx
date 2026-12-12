@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { DM_Sans } from "next/font/google";
+import { APP_BRANDING } from "@/lib/branding";
 import "./globals.css";
 
 const dmSans = DM_Sans({
@@ -8,9 +9,9 @@ const dmSans = DM_Sans({
 });
 
 export const metadata: Metadata = {
-  title: "SIPANTAU - Sistem Informasi Penyimpanan Data dan Pemantauan Kegiatan PSU",
-  description:
-    "SIPANTAU - Sistem Informasi Penyimpanan Data dan Pemantauan Kegiatan PSU. Tagline: Data Tersimpan, Progres Terpantau. Dinas Perumahan, Kawasan Permukiman dan Pertanahan Kab. Kuningan",
+  applicationName: APP_BRANDING.name,
+  title: `${APP_BRANDING.name} - ${APP_BRANDING.definition}`,
+  description: `${APP_BRANDING.name}. ${APP_BRANDING.tagline}. ${APP_BRANDING.description}`,
 };
 
 export default function RootLayout({

@@ -1,6 +1,7 @@
 "use client";
 
-import React from "react";
+import React, { useEffect } from "react";
+import { APP_BRANDING } from "@/lib/branding";
 import { HERO_STATIC_FALLBACKS } from "./PublicLandingHeroData";
 
 interface PublicLandingHeroProps {
@@ -14,6 +15,27 @@ export function PublicLandingHero({
 }: PublicLandingHeroProps) {
   const heroSlides = HERO_STATIC_FALLBACKS;
 
+  useEffect(() => {
+    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+    if (heroSlides.length < 2) return;
+
+    let timeout: number | undefined;
+    const scheduleSlide = () => {
+      window.clearTimeout(timeout);
+      if (!reducedMotion.matches) {
+        timeout = window.setTimeout(() => {
+          setHeroIndex((heroIndex + 1) % heroSlides.length);
+        }, 5000);
+      }
+    };
+    scheduleSlide();
+    reducedMotion.addEventListener("change", scheduleSlide);
+    return () => {
+      window.clearTimeout(timeout);
+      reducedMotion.removeEventListener("change", scheduleSlide);
+    };
+  }, [heroIndex, heroSlides.length, setHeroIndex]);
+
   if (heroSlides.length === 0) {
     return (
       <section className="relative text-white overflow-hidden" style={{ minHeight: "420px" }}>
@@ -22,13 +44,16 @@ export function PublicLandingHero({
         }} />
         <div className="relative z-10 px-[7%] py-20 md:py-24 max-w-3xl mx-auto text-center">
           <span className="inline-block text-xs font-bold tracking-widest text-[#BFE3E1] uppercase mb-3">
-            SIPANTAU - Sistem Informasi Monitoring Capaian Program
+            {APP_BRANDING.name}
           </span>
           <h1 className="text-3xl sm:text-4xl font-extrabold leading-tight text-white mb-4">
-            Data Tersimpan, Progres Terpantau.
+            {APP_BRANDING.definition}
           </h1>
+          <p className="text-lg font-semibold text-[#E2F0FD] mb-3">
+            &ldquo;{APP_BRANDING.tagline}&rdquo;
+          </p>
           <p className="text-base sm:text-lg text-[#E0EDF7] leading-relaxed max-w-2xl mx-auto">
-            Dokumentasi kegiatan PSU akan ditampilkan di sini setelah survey diunggah dan program selesai dikerjakan.
+            {APP_BRANDING.description}
           </p>
         </div>
       </section>
@@ -36,12 +61,17 @@ export function PublicLandingHero({
   }
 
   return (
-    <section className="relative text-white overflow-hidden" style={{ minHeight: "420px" }}>
+    <section
+      className="relative text-white overflow-hidden"
+      style={{ minHeight: "420px" }}
+      aria-roledescription="karusel"
+      aria-label="Dokumentasi kegiatan PSU"
+    >
       {heroSlides.map((slide, i) => (
         <div
           key={i}
           aria-hidden={i !== heroIndex}
-          className="absolute inset-0 transition-opacity duration-1000"
+          className="absolute inset-0 transition-opacity duration-1000 motion-reduce:transition-none"
           style={{ opacity: i === heroIndex ? 1 : 0 }}
         >
           <img
@@ -58,40 +88,27 @@ export function PublicLandingHero({
         background: "linear-gradient(to right, rgba(14,38,70,0.82) 0%, rgba(14,38,70,0.60) 55%, rgba(14,38,70,0.25) 100%)",
       }} />
 
-      <div className="relative z-10 px-[7%] py-16 md:py-20 max-w-3xl">
+      <div className="relative z-10 px-[7%] pt-16 pb-28 md:pt-20 md:pb-24 max-w-4xl">
         <span className="inline-block text-xs font-bold tracking-widest text-[#BFE3E1] uppercase mb-3">
-          SIPANTAU - Sistem Informasi Monitoring Capaian Program
+          {APP_BRANDING.name}
         </span>
         <h1 className="text-3xl sm:text-4xl md:text-5xl font-extrabold leading-tight text-white mb-4">
-          Data Tersimpan, Progres Terpantau.
+          {APP_BRANDING.definition}
         </h1>
+        <p className="text-lg sm:text-xl font-semibold text-[#E2F0FD] mb-3">
+          &ldquo;{APP_BRANDING.tagline}&rdquo;
+        </p>
         <p className="text-base sm:text-lg text-[#E0EDF7] leading-relaxed max-w-2xl">
-          SIPANTAU adalah Sistem Informasi Monitoring Capaian Program Kabupaten Kuningan.
-          Pantau kegiatan, target, realisasi, dokumentasi, dan penggunaan anggaran secara terbuka, akuntabel, dan terukur.
+          {APP_BRANDING.description}
         </p>
       </div>
 
-      <div className="absolute bottom-4 left-[7%] z-10">
+      <div className="absolute bottom-4 left-[7%] right-[7%] z-10">
         <span className="text-[11px] text-white/70 bg-black/30 px-2.5 py-1 rounded-full backdrop-blur-sm">
           {heroSlides[heroIndex].caption}
         </span>
       </div>
 
-      <div className="absolute bottom-4 right-[7%] z-10 flex items-center gap-2">
-        {heroSlides.map((_, i) => (
-          <button
-            key={i}
-            onClick={() => setHeroIndex(i)}
-            aria-label={`Slide ${i + 1}`}
-            className="transition-all duration-300 rounded-full"
-            style={{
-              width: i === heroIndex ? "24px" : "8px",
-              height: "8px",
-              background: i === heroIndex ? "#fff" : "rgba(255,255,255,0.4)",
-            }}
-          />
-        ))}
-      </div>
     </section>
   );
 }

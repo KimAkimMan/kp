@@ -1,6 +1,6 @@
-# SIPANTAU — Panduan Lengkap Proyek
+# SIPANTAU WASKIM — Panduan Lengkap Proyek
 
-**Sistem Informasi Pemantauan Program PSU Kabupaten Kuningan**
+**Sistem Informasi Penyimpanan Data dan Pemantauan Kegiatan PSU**
 
 Dokumen ini menjelaskan secara menyeluruh: apa yang dikerjakan aplikasi, siapa
 penggunanya, fitur apa saja yang tersedia, bagaimana alur bisnisnya dari ujung
@@ -8,7 +8,7 @@ ke ujung, serta bagaimana aplikasi dibangun secara teknis.
 
 | Item | Keterangan |
 | --- | --- |
-| Nama produk | **SIPANTAU** (Pemantauan PSU Kuningan) |
+| Nama produk | **SIPANTAU WASKIM** (Sistem Informasi Penyimpanan Data dan Pemantauan Kegiatan PSU) |
 | Instansi | Dinas Perumahan, Kawasan Permukiman dan Pertanahan (Disperkimtan) Kab. Kuningan |
 | Jenis aplikasi | Aplikasi web full-stack, modular monolith |
 | Framework | Next.js 16 (App Router) + React 19 + TypeScript 5 |
@@ -54,7 +54,7 @@ ke ujung, serta bagaimana aplikasi dibangun secara teknis.
 
 ## 1. Ringkasan Eksekutif
 
-SIPANTAU adalah aplikasi web untuk **memantau pekerjaan Penataan dan
+SIPANTAU WASKIM adalah aplikasi web untuk **memantau pekerjaan Penataan dan
 Peningkatan Sarana dan Utilitas Umum (PSU)** di Kabupaten Kuningan — mulai dari
 usulan hasil survey lapangan, penetapan kegiatan, penugasan operator,
 pencatatan progres fisik dan biaya, verifikasi oleh admin, hingga pelaporan
@@ -87,7 +87,7 @@ Pekerjaan PSU (jalan lingkungan, drainase, trotoar, dan konstruksi lain)
 melibatkan banyak pihak dan berlangsung bertahap. Tanpa sistem, masalah yang
 umum muncul:
 
-| Masalah manual | Penanganan di SIPANTAU |
+| Masalah manual | Penanganan di SIPANTAU WASKIM |
 | --- | --- |
 | Data survey lapangan berupa kertas/Excel terpisah | Form survey digital dengan koordinat, foto, dan estimasi biaya |
 | Usulan survey tidak jelas statusnya | Alur status survey 6 tahap + riwayat status |
@@ -169,7 +169,7 @@ Dashboard Pimpinan · Data Kegiatan · Laporan · Profil & Notifikasi
 ## 4. Peta Fitur
 
 ```
-SIPANTAU
+SIPANTAU WASKIM
 │
 ├── Publik
 │   ├── Landing page (ringkasan, daftar program selesai, filter tahun/kategori)
@@ -1668,7 +1668,7 @@ Daftar lengkap dan rencana perbaikan ada di dokumen audit terpisah.
 
 ## Penutup
 
-SIPANTAU dibangun untuk satu tujuan: **memastikan setiap angka dalam laporan
+SIPANTAU WASKIM dibangun untuk satu tujuan: **memastikan setiap angka dalam laporan
 pekerjaan PSU Kuningan punya asal-usul yang jelas** — dari foto survey di
 lapangan, progres yang diinput operator, sampai persetujuan admin dan
 dokumentasi yang dilihat publik.

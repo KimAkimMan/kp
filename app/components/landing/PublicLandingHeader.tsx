@@ -1,7 +1,8 @@
 "use client";
 
 import React from "react";
-import { Landmark, ExternalLink, RefreshCw } from "lucide-react";
+import { Landmark, RefreshCw } from "lucide-react";
+import { APP_BRANDING } from "@/lib/branding";
 
 interface PublicLandingHeaderProps {
   onOpenLogin: () => void;
@@ -13,23 +14,23 @@ export function PublicLandingHeader({
   triggerRefresh,
 }: PublicLandingHeaderProps) {
   return (
-    <header className="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-[#DCE5ED] px-[5%] py-3.5 flex justify-between items-center gap-4">
-      <div className="flex items-center gap-3">
+    <header className="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-[#DCE5ED] px-[5%] py-3.5 flex flex-wrap justify-between items-center gap-4">
+      <div className="flex items-center gap-3 min-w-0 flex-1 xl:flex-none">
         <div className="w-10 h-10 rounded-xl bg-[#1E4E8C] text-white flex items-center justify-center shrink-0 shadow-sm">
           <Landmark className="w-5 h-5" />
         </div>
         <div>
           <strong className="block text-[#143965] font-bold text-base leading-tight">
-            SIPANTAU
+            {APP_BRANDING.name}
           </strong>
-          <small className="block text-[#65778B] text-xs">
-            Sistem Informasi Monitoring Capaian Program
+          <small className="block max-w-xs text-[#65778B] text-xs">
+            {APP_BRANDING.definition}
           </small>
         </div>
       </div>
 
       <nav
-        className="hidden md:flex items-center gap-6"
+        className="hidden xl:flex items-center gap-6"
         aria-label="Navigasi publik"
       >
         <a
@@ -58,7 +59,7 @@ export function PublicLandingHeader({
         </a>
       </nav>
 
-      <div className="flex items-center gap-3">
+      <div className="flex items-center gap-3 shrink-0">
         <button
           onClick={triggerRefresh}
           className="p-2 rounded-lg text-[#65778B] hover:text-[#1E4E8C] transition bg-[#F5F8FB] hover:bg-[#E8EFF5]"

@@ -1,3 +1,11 @@
+# SIPANTAU WASKIM
+
+Sistem Informasi Penyimpanan Data dan Pemantauan Kegiatan PSU
+
+“Data Tersimpan, Progres Terpantau”
+
+Platform terpadu penyimpanan data teknis dan pemantauan target capaian fisik, realisasi lapangan, pagu, dan penyerapan anggaran PSU Dinas PKPP Kabupaten Kuningan.
+
 This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
 
 ## Getting Started

@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import { APP_BRANDING } from "@/lib/branding";
 
 export function PublicLandingFooter() {
   return (
@@ -8,10 +9,10 @@ export function PublicLandingFooter() {
       <div className="max-w-7xl mx-auto flex flex-col sm:flex-row justify-between items-center gap-4 text-center sm:text-left">
         <div>
           <strong className="block text-white font-bold text-base">
-            SIPANTAU - Sistem Informasi Monitoring Capaian Program
+            {APP_BRANDING.name} - {APP_BRANDING.definition}
           </strong>
           <p className="text-xs sm:text-sm text-[#B8D0E4] mt-1">
-            Data Tersimpan, Progres Terpantau · Dinas Perumahan, Kawasan Permukiman dan Pertanahan Kabupaten
+            {APP_BRANDING.tagline} · Dinas Perumahan, Kawasan Permukiman dan Pertanahan Kabupaten
             Kuningan © 2026. Seluruh hak cipta dilindungi undang-undang.
           </p>
         </div>
