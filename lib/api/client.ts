@@ -245,52 +245,56 @@ export class ApiClient {
   }
 
   async request<T>(path: string, options: RequestOptions = {}): Promise<T> {
-    const { body, query, headers, signal, timeout, onUploadProgress, idempotencyKey, ...init } = options;
-    validateQuery(query);
-    const method = (init.method ?? "GET").toUpperCase();
+    validateQuery(options.query);
+    const method = (options.method ?? "GET").toUpperCase();
 
     // Deduplikasi request baca yang identik masih berjalan selama request
     // pertama belum selesai. Idempotensi mutasi ditangani sepenuhnya di server
     // agar hasilnya konsisten lintas tab maupun instance.
+    let key: string | undefined;
     if (method === "GET" || method === "HEAD") {
-      const url = createUrl(this.baseUrl, path, query);
-      const key = this.requestKey(method, url);
+      const url = createUrl(this.baseUrl, path, options.query);
+      key = this.requestKey(method, url);
       const existing = this.inflight.get(key);
       if (existing) {
         return existing as Promise<T>;
       }
     }
 
-    // Tambahkan header Idempotency-Key untuk request mutasi agar backend dapat
-    // mendeteksi dan menolak duplikasi pada sisi server.
-    const requestHeaders = new Headers(headers);
-    if (idempotencyKey) {
-      requestHeaders.set("Idempotency-Key", idempotencyKey);
+    const execute = async (): Promise<T> => {
+      // Tambahkan header Idempotency-Key agar backend dapat mendeteksi duplikasi mutasi.
+      const requestHeaders = new Headers(options.headers);
+      if (options.idempotencyKey) {
+        requestHeaders.set("Idempotency-Key", options.idempotencyKey);
+      }
+
+      const result = await this.executeRequest<T>(path, {
+        ...options,
+        headers: requestHeaders,
+      });
+
+      if (!result.response.ok) {
+        // Backend membungkus error di dalam { error: { code, message, details, requestId } }
+        const payload = result.payload as { error?: ApiErrorPayload } | undefined;
+        const error = payload?.error ?? {
+          code: "UNKNOWN_API_ERROR",
+          message: `Request gagal dengan status ${result.response.status}.`,
+        };
+        throw new ApiClientError(result.response.status, error);
+      }
+
+      return result.payload;
+    };
+
+    if (!key) return execute();
+
+    const pending = Promise.resolve().then(execute);
+    this.inflight.set(key, pending);
+    try {
+      return await pending;
+    } finally {
+      if (this.inflight.get(key) === pending) this.inflight.delete(key);
     }
-
-    const result = await this.executeRequest<T>(path, {
-      ...options,
-      ...init,
-      headers: requestHeaders,
-    } as RequestOptions);
-
-    if (!result.response.ok) {
-      // Backend membungkus error di dalam { error: { code, message, details, requestId } }
-      const payload = result.payload as { error?: ApiErrorPayload } | undefined;
-      const error = payload?.error ?? {
-        code: "UNKNOWN_API_ERROR",
-        message: `Request gagal dengan status ${result.response.status}.`,
-      };
-      throw new ApiClientError(result.response.status, error);
-    }
-
-    if (method === "GET" || method === "HEAD") {
-      const url = createUrl(this.baseUrl, path, query);
-      const key = this.requestKey(method, url);
-      this.inflight.delete(key);
-    }
-
-    return result.payload;
   }
 
   private combineSignals(
@@ -323,9 +327,8 @@ export class ApiClient {
    * mentah (mis. 201 vs 200) atau header seperti `ETag`/`Location`.
    */
   async requestRaw<T>(path: string, options: RequestOptions = {}): Promise<RawApiResponse<T>> {
-    const { body, query, headers, signal, timeout, onUploadProgress, ...init } = options;
-    validateQuery(query);
-    const result = await this.executeRequest<T>(path, { ...options, ...init } as RequestOptions);
+    validateQuery(options.query);
+    const result = await this.executeRequest<T>(path, options);
     return {
       data: result.payload,
       status: result.response.status,
