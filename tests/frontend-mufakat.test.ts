@@ -206,3 +206,18 @@ describe("penugasan dan periode kegiatan", () => {
     expect(text(view)).toContain("Tidak ada kegiatan sesuai filter");
   });
 });
+
+it.each([
+  { sumber: "Master", target: 0, satuan: "Unit", kategori: "Drainase/TPT" },
+  { sumber: "Survei", target: 24, satuan: "Saluran", kategori: "Saluran Desa" },
+])("menugaskan operator pertama tanpa alasan alih tugas dari $sumber", async (source) => {
+  const activity = { ...program, ...source, kecamatan: "Kuningan", operatorPengelolaId: null };
+  state.values.set(7, String(operator.id));
+  const save = vi.fn();
+  const modal = ActivityModal({ activity, operators: [operator], onSave: save, onClose: vi.fn() });
+  await submit(modal);
+  expect(save).toHaveBeenCalledWith(expect.objectContaining({ operatorPengelolaId: operator.id }));
+  expect(save.mock.calls[0][0]).not.toHaveProperty("assignmentNotes");
+  const options = elements(modal).filter(el => el.type === "option").map(el => el.props.value);
+  expect(options).toEqual(expect.arrayContaining([source.kategori, source.satuan]));
+});

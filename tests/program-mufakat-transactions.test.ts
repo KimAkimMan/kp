@@ -343,3 +343,17 @@ it("menahan penyelesaian sampai semua biaya diproses", async () => {
   expect(tx.program.update).not.toHaveBeenCalled();
   expect(tx.programHistory.create).not.toHaveBeenCalled();
 });
+
+it.each([0, 24])("PATCH penugasan pertama tanpa alasan untuk target %i", async (target) => {
+  const { tx } = setup({ operatorPengelolaId: null, operatorPengelola: null, target, targetAwal: target, realisasi: 0 });
+  tx.programAssignment.findMany.mockResolvedValue([]);
+  await programRepository.update(1, { operatorPengelolaId: 7 }, 1);
+  expect(tx.programAssignment.create).toHaveBeenCalledOnce();
+  expect(tx.programAssignment.create).toHaveBeenCalledWith(expect.objectContaining({
+    data: expect.objectContaining({ programId: 1, operatorId: 7, assignedById: 1, status: "DITUGASKAN", notes: null }),
+  }));
+  expect(tx.program.update).toHaveBeenCalledWith(expect.objectContaining({
+    data: { operatorPengelolaId: 7, operatorPengelola: "Operator 7" },
+  }));
+  expect(tx.programAssignment.updateMany).not.toHaveBeenCalled();
+});

@@ -42,7 +42,9 @@ export const ActivityModal: React.FC<ActivityModalProps> = ({
       : ""
   );
   const [assignmentReason, setAssignmentReason] = useState("");
-  const ownerChanged = !!activity && operatorId !== String(activity.operatorPengelolaId ?? "");
+  const hasOwner = activity?.operatorPengelolaId != null;
+  const needsReason = hasOwner && operatorId !== String(activity.operatorPengelolaId);
+  const units = VOLUME_UNITS.filter((u) => u.value !== LAINNYA_UNIT);
   const [error, setError] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -61,7 +63,7 @@ export const ActivityModal: React.FC<ActivityModalProps> = ({
       setError("Satuan pengukuran wajib dipilih.");
       return;
     }
-    if (ownerChanged && !assignmentReason.trim()) {
+    if (needsReason && !assignmentReason.trim()) {
       setError("Alasan alih penugasan wajib diisi.");
       return;
     }
@@ -96,7 +98,7 @@ export const ActivityModal: React.FC<ActivityModalProps> = ({
         lokasi: fullLocation || activity?.lokasi || "Kabupaten Kuningan",
         operatorPengelola: assignedOp ? assignedOp.nama : null,
         operatorPengelolaId: assignedOp ? assignedOp.id : null,
-        ...(ownerChanged ? { assignmentNotes: assignmentReason.trim() } : {}),
+        ...(needsReason ? { assignmentNotes: assignmentReason.trim() } : {}),
       });
     } finally {
       setIsSubmitting(false);
@@ -120,6 +122,9 @@ export const ActivityModal: React.FC<ActivityModalProps> = ({
             required
           >
             <option value="">Pilih kategori...</option>
+            {kategori && !standardCategories.includes(kategori) && (
+              <option value={kategori}>{kategori}</option>
+            )}
             {standardCategories.map((c) => (
               <option key={c} value={c}>
                 {c}
@@ -153,7 +158,10 @@ export const ActivityModal: React.FC<ActivityModalProps> = ({
             required
           >
             <option value="">Pilih satuan...</option>
-            {VOLUME_UNITS.filter((u) => u.value !== LAINNYA_UNIT).map((u) => (
+            {satuan && !units.some((u) => u.value === satuan) && (
+              <option value={satuan}>{satuan}</option>
+            )}
+            {units.map((u) => (
               <option key={u.value} value={u.value}>
                 {u.label}
               </option>
@@ -222,7 +230,7 @@ export const ActivityModal: React.FC<ActivityModalProps> = ({
 
         <div>
           <label className="block text-xs font-bold text-[#35536F] uppercase tracking-wider mb-1">
-            {activity ? "Alihkan Penugasan Operator" : "Tugaskan Operator Pelaksana (Opsional)"}
+            {hasOwner ? "Alihkan Penugasan Operator" : "Tugaskan Operator Pelaksana (Opsional)"}
           </label>
           <select
             value={operatorId}
@@ -245,7 +253,7 @@ export const ActivityModal: React.FC<ActivityModalProps> = ({
           </span>
         </div>
 
-        {ownerChanged && (
+        {needsReason && (
           <div>
             <label className="block text-xs font-bold text-[#35536F] mb-1" htmlFor="assignment-reason">Alasan alih penugasan *</label>
             <Input id="assignment-reason" value={assignmentReason} onChange={(event) => setAssignmentReason(event.target.value)} required />
