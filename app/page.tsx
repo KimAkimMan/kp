@@ -4,24 +4,30 @@ import { ConfirmationProvider, useConfirmation } from "./components/ui/Confirmat
 import { currency, operatorAssignment } from "./utils/helpers";
 import type { PageType, Program, User } from "@/app/types";
 import { PublicLanding } from "@/app/components/PublicLanding";
-import { LoginScreen } from "@/app/components/LoginScreen";
 import { Sidebar } from "@/app/components/Sidebar";
 import { Topbar } from "@/app/components/Topbar";
 import { Toast } from "@/app/components/Toast";
-import { DashboardView } from "@/app/components/views/DashboardView";
-import { UsersView } from "@/app/components/views/UsersView";
-import { MasterActivitiesView } from "@/app/components/views/MasterActivitiesView";
-import { ProgramsView } from "@/app/components/views/ProgramsView";
-import { SurveyView } from "@/app/components/views/SurveyView";
-import { AdminSurveyView } from "@/app/components/views/AdminSurveyView";
-import { ScheduleView } from "@/app/components/views/ScheduleView";
-import { HistoryView } from "@/app/components/views/HistoryView";
-import { ReportsView } from "@/app/components/views/ReportsView";
-import { DetailView } from "@/app/components/views/DetailView";
-import { MasterActivityDetailView } from "@/app/components/views/MasterActivityDetailView";
-import { ProfileView } from "@/app/components/views/ProfileView";
-import { UserModal, ActivityModal, ScheduleModal, CostModal } from "@/app/components/Modals";
 import { useAppState } from "@/app/hooks/useAppState";
+
+import dynamic from "next/dynamic";
+
+const LoginScreen = dynamic(() => import("@/app/components/LoginScreen").then(m => m.LoginScreen));
+const DashboardView = dynamic(() => import("@/app/components/views/DashboardView").then(m => m.DashboardView));
+const UsersView = dynamic(() => import("@/app/components/views/UsersView").then(m => m.UsersView));
+const MasterActivitiesView = dynamic(() => import("@/app/components/views/MasterActivitiesView").then(m => m.MasterActivitiesView));
+const ProgramsView = dynamic(() => import("@/app/components/views/ProgramsView").then(m => m.ProgramsView));
+const SurveyView = dynamic(() => import("@/app/components/views/SurveyView").then(m => m.SurveyView));
+const AdminSurveyView = dynamic(() => import("@/app/components/views/AdminSurveyView").then(m => m.AdminSurveyView));
+const ScheduleView = dynamic(() => import("@/app/components/views/ScheduleView").then(m => m.ScheduleView));
+const HistoryView = dynamic(() => import("@/app/components/views/HistoryView").then(m => m.HistoryView));
+const ReportsView = dynamic(() => import("@/app/components/views/ReportsView").then(m => m.ReportsView));
+const DetailView = dynamic(() => import("@/app/components/views/DetailView").then(m => m.DetailView));
+const MasterActivityDetailView = dynamic(() => import("@/app/components/views/MasterActivityDetailView").then(m => m.MasterActivityDetailView));
+const ProfileView = dynamic(() => import("@/app/components/views/ProfileView").then(m => m.ProfileView));
+const UserModal = dynamic(() => import("@/app/components/modals/UserModal").then(m => m.UserModal));
+const ActivityModal = dynamic(() => import("@/app/components/modals/ActivityModal").then(m => m.ActivityModal));
+const ScheduleModal = dynamic(() => import("@/app/components/modals/ScheduleModal").then(m => m.ScheduleModal));
+const CostModal = dynamic(() => import("@/app/components/modals/CostModal").then(m => m.CostModal));
 
 export default function Home() {
   return <ConfirmationProvider><Application /></ConfirmationProvider>;

@@ -24,13 +24,13 @@ export function PublicLandingDocumentation({
     <section id="dokumentasi" className="scroll-mt-48 sm:scroll-mt-40 xl:scroll-mt-24 bg-[#EDF4F8] py-12 sm:py-16">
       <PublicLandingContainer>
         <div className="mb-8">
-          <span className="text-xs font-bold tracking-widest text-[#148B87] uppercase">
+          <span className="text-xs font-bold tracking-widest text-[#0B716E] uppercase">
             DOKUMENTASI LAPANGAN
           </span>
           <h2 className="text-2xl sm:text-3xl font-bold text-[#143965] mt-1 mb-2">
             Dokumentasi Kegiatan
           </h2>
-          <p className="text-[#65778B] text-sm sm:text-base max-w-2xl">
+          <p className="text-[#52677D] text-sm sm:text-base max-w-2xl">
             Dokumentasi lapangan sebagai bagian dari transparansi pembangunan
             dan pemantauan kegiatan dinas di setiap wilayah.
           </p>
@@ -62,7 +62,7 @@ export function PublicLandingDocumentation({
                   <strong className="block text-sm font-bold text-[#143965] mt-2">
                     {card.title}
                   </strong>
-                  <span className="block text-xs text-[#65778B] mt-1">
+                  <span className="block text-xs text-[#52677D] mt-1">
                     {card.location}
                   </span>
                 </div>
@@ -71,10 +71,10 @@ export function PublicLandingDocumentation({
           </div>
         ) : (
           <div className="text-center py-16 bg-white rounded-2xl border border-dashed border-[#CCD9E4]">
-            <span className="text-xs font-bold tracking-widest text-[#65778B] uppercase mb-2">
+            <span className="text-xs font-bold tracking-widest text-[#52677D] uppercase mb-2">
               Belum ada dokumentasi
             </span>
-            <p className="text-[#65778B] text-sm">
+            <p className="text-[#52677D] text-sm">
               Dokumentasi kegiatan akan ditampilkan di sini setelah survey diunggah
               dan program selesai dikerjakan.
             </p>

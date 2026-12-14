@@ -25,7 +25,7 @@ export function PublicLandingHeader({
             <strong className="public-landing-brand-name block text-[#143965] font-bold text-base leading-tight">
               {APP_BRANDING.name}
             </strong>
-            <small className="public-landing-brand-definition block text-[#65778B] text-xs">
+            <small className="public-landing-brand-definition block text-[#52677D] text-xs">
               {APP_BRANDING.definition}
             </small>
           </div>
@@ -64,7 +64,7 @@ export function PublicLandingHeader({
         <div className="public-landing-actions">
           <button
             onClick={triggerRefresh}
-            className="p-2 rounded-lg text-[#65778B] hover:text-[#1E4E8C] transition bg-[#F5F8FB] hover:bg-[#E8EFF5]"
+            className="p-2 rounded-lg text-[#52677D] hover:text-[#1E4E8C] transition bg-[#F5F8FB] hover:bg-[#E8EFF5]"
             title="Segarkan data"
             aria-label="Segarkan data"
           >

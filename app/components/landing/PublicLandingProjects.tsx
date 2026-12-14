@@ -42,13 +42,13 @@ export function PublicLandingProjects({
     <section id="proyek" className="scroll-mt-48 sm:scroll-mt-40 xl:scroll-mt-24 py-12 sm:py-16">
       <PublicLandingContainer>
         <div className="mb-6">
-          <span className="text-xs font-bold tracking-widest text-[#148B87] uppercase">
+          <span className="text-xs font-bold tracking-widest text-[#0B716E] uppercase">
             TRANSPARANSI PELAKSANAAN
           </span>
           <h2 className="text-2xl sm:text-3xl font-bold text-[#143965] mt-1 mb-2">
             Proyek Pembangunan Permukiman
           </h2>
-          <p className="text-[#65778B] text-sm sm:text-base max-w-2xl">
+          <p className="text-[#52677D] text-sm sm:text-base max-w-2xl">
             Pilih kategori tahun untuk menyortir dan melihat kegiatan prioritas yang terdaftar pada tahun anggaran tersebut.
           </p>
         </div>
@@ -90,7 +90,7 @@ export function PublicLandingProjects({
                         </span>
                         <span className={`badge ${bc}`}>{p.status}</span>
                       </div>
-                      <span className="min-w-0 max-w-[55%] break-all text-xs text-[#65778B] font-mono">
+                      <span className="min-w-0 max-w-[55%] break-all text-xs text-[#52677D] font-mono">
                         {p.kode}
                       </span>
                     </div>
@@ -100,18 +100,18 @@ export function PublicLandingProjects({
                     <h3 className="text-base font-bold text-[#143965] mb-2 leading-snug">
                       {p.nama}
                     </h3>
-                    <p className="text-xs text-[#65778B] mb-3">
+                    <p className="text-xs text-[#52677D] mb-3">
                       <strong className="text-[#143965]">{desaDisplay}</strong>, Kec. {kecamatanDisplay}
                     </p>
                   </div>
                   <div className="pt-3 border-t border-[#F0F4F8] text-xs sm:text-sm">
-                    <span className="text-[#65778B]">
+                    <span className="text-[#52677D]">
                       Target:{" "}
                       <strong className="text-[#143965]">
                         {quantity(p.target, p.satuan)}
                       </strong>
                     </span>
-                    <span className="block text-[#148B87] mt-0.5 font-medium">
+                    <span className="block text-[#0B716E] mt-0.5 font-medium">
                       Realisasi: {quantity(p.realisasi, p.satuan)}
                     </span>
                   </div>
@@ -120,7 +120,7 @@ export function PublicLandingProjects({
             })}
           </div>
         ) : (
-          <div className="text-center py-12 bg-white rounded-2xl border border-dashed border-[#CCD9E4] text-[#65778B] text-sm">
+          <div className="text-center py-12 bg-white rounded-2xl border border-dashed border-[#CCD9E4] text-[#52677D] text-sm">
             Tidak ada proyek yang sesuai dengan kategori tahun yang dipilih.
           </div>
         )}

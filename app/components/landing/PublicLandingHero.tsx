@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect } from "react";
+import React, { useEffect, useState } from "react";
 import { PublicLandingContainer } from "./PublicLandingContainer";
 import { APP_BRANDING } from "@/lib/branding";
 import { HERO_STATIC_FALLBACKS } from "./PublicLandingHeroData";
@@ -16,14 +16,18 @@ export function PublicLandingHero({
 }: PublicLandingHeroProps) {
   const heroSlides = HERO_STATIC_FALLBACKS;
 
+  const [prepared, setPrepared] = useState<number | null>(null);
   useEffect(() => {
     const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
     if (heroSlides.length < 2) return;
 
     let timeout: number | undefined;
+    let prepare: number | undefined;
     const scheduleSlide = () => {
       window.clearTimeout(timeout);
+      window.clearTimeout(prepare);
       if (!reducedMotion.matches) {
+        prepare = window.setTimeout(() => setPrepared((heroIndex + 1) % heroSlides.length), 2500);
         timeout = window.setTimeout(() => {
           setHeroIndex((heroIndex + 1) % heroSlides.length);
         }, 5000);
@@ -33,6 +37,7 @@ export function PublicLandingHero({
     reducedMotion.addEventListener("change", scheduleSlide);
     return () => {
       window.clearTimeout(timeout);
+      window.clearTimeout(prepare);
       reducedMotion.removeEventListener("change", scheduleSlide);
     };
   }, [heroIndex, heroSlides.length, setHeroIndex]);
@@ -71,19 +76,26 @@ export function PublicLandingHero({
       aria-label="Dokumentasi kegiatan PSU"
     >
       {heroSlides.map((slide, i) => (
+        i === heroIndex || i === prepared || (prepared !== null && i === (heroIndex + heroSlides.length - 1) % heroSlides.length && prepared === heroIndex)
+      ) && (
         <div
           key={i}
           aria-hidden={i !== heroIndex}
           className="absolute inset-0 transition-opacity duration-1000 motion-reduce:transition-none"
           style={{ opacity: i === heroIndex ? 1 : 0 }}
         >
-          <img
-            src={slide.src}
-            alt={slide.alt}
-            className="w-full h-full object-cover"
-            style={{ minHeight: "420px" }}
-            loading={i === 0 ? "eager" : "lazy"}
-          />
+          <picture>
+            <source type="image/avif" media="(max-width: 639px)" srcSet={slide.mobile} />
+            <source type="image/avif" srcSet={slide.desktop} />
+            <img
+              src={slide.src}
+              alt={slide.alt}
+              width={1024}
+              height={768}
+              className="w-full h-full object-cover"
+              fetchPriority={i === heroIndex ? "high" : "low"}
+            />
+          </picture>
         </div>
       ))}
 
@@ -110,7 +122,7 @@ export function PublicLandingHero({
 
       <div className="absolute bottom-16 inset-x-0 z-10">
         <PublicLandingContainer>
-          <span className="text-[11px] text-white/70 bg-black/30 px-2.5 py-1 rounded-full backdrop-blur-sm">
+          <span className="text-[11px] text-white bg-black/60 px-2.5 py-1 rounded-full backdrop-blur-sm">
             {heroSlides[heroIndex].caption}
           </span>
         </PublicLandingContainer>

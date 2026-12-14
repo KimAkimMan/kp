@@ -7,7 +7,6 @@ import { Program } from "../types";
 type AchievementRow = Pick<Program, "kategori" | "satuan" | "periode" | "target" | "realisasi">;
 import { HorizontalPercentageBarChart, HorizontalBarItem } from "./Charts";
 import { formatUnitSymbol } from "../utils/helpers";
-import { downloadAchievementExcel } from "../utils/achievement-export";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 type PeriodeType = "tahunan" | "triwulan" | "bulanan";
@@ -164,8 +163,9 @@ function overallPct(stats: CategoryStat[]): number {
 }
 
 // ─── CSV Export ───────────────────────────────────────────────────────────────
-function exportExcel(stats: CategoryStat[], periodeTitle: string, periodeLabel: string) {
-  void downloadAchievementExcel(stats, periodeTitle, periodeLabel);
+async function exportExcel(stats: CategoryStat[], periodeTitle: string, periodeLabel: string) {
+  const { downloadAchievementExcel } = await import("../utils/achievement-export");
+  await downloadAchievementExcel(stats, periodeTitle, periodeLabel);
 }
 
 // ─── Component ────────────────────────────────────────────────────────────────
@@ -270,6 +270,7 @@ export const PimpninAchievementSection: React.FC<Props> = ({ programs }) => {
         {/* Triwulan selector */}
         {periodeType === "triwulan" && (
           <select
+            aria-label="Triwulan pencapaian"
             value={selectedTriwulan}
             onChange={(e) => setSelectedTriwulan(Number(e.target.value))}
             className="border border-[#CCD9E4] rounded-xl px-3 py-2 text-xs bg-white text-[#18304B] font-semibold"
@@ -287,6 +288,7 @@ export const PimpninAchievementSection: React.FC<Props> = ({ programs }) => {
         {/* Month selector */}
         {periodeType === "bulanan" && (
           <select
+            aria-label="Bulan pencapaian"
             value={selectedMonth}
             onChange={(e) => setSelectedMonth(Number(e.target.value))}
             className="border border-[#CCD9E4] rounded-xl px-3 py-2 text-xs bg-white text-[#18304B] font-semibold"
@@ -301,6 +303,7 @@ export const PimpninAchievementSection: React.FC<Props> = ({ programs }) => {
 
         {/* Year selector */}
         <select
+          aria-label="Tahun pencapaian"
           value={selectedYear}
           onChange={(e) => setSelectedYear(Number(e.target.value))}
           className="border border-[#CCD9E4] rounded-xl px-3 py-2 text-xs bg-white text-[#18304B] font-semibold"

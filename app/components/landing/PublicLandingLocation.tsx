@@ -3,6 +3,7 @@
 import React from "react";
 import { PublicLandingContainer } from "./PublicLandingContainer";
 import { ExternalLink } from "lucide-react";
+import { NearViewport } from "./NearViewport";
 import { LeafletMap } from "../LeafletMap";
 
 export function PublicLandingLocation() {
@@ -10,13 +11,13 @@ export function PublicLandingLocation() {
     <section id="lokasi" className="scroll-mt-48 sm:scroll-mt-40 xl:scroll-mt-24 py-12 sm:py-16">
       <PublicLandingContainer>
         <div className="mb-8">
-          <span className="text-xs font-bold tracking-widest text-[#148B87] uppercase">
+          <span className="text-xs font-bold tracking-widest text-[#0B716E] uppercase">
             AREA PEMANTAUAN
           </span>
           <h2 className="text-2xl sm:text-3xl font-bold text-[#143965] mt-1 mb-2">
             Lokasi Kami
           </h2>
-          <p className="text-[#65778B] text-sm sm:text-base max-w-2xl">
+          <p className="text-[#52677D] text-sm sm:text-base max-w-2xl">
             Kantor kami berlokasi di Dinas Perumahan, Kawasan Permukiman dan
             Pertanahan Kabupaten Kuningan, Jawa Barat.
           </p>
@@ -28,7 +29,7 @@ export function PublicLandingLocation() {
               <h3 className="text-lg sm:text-xl font-bold text-[#143965]">
                 Disperkimtan Kabupaten Kuningan, Jawa Barat
               </h3>
-              <p className="text-sm text-[#65778B] mt-1">
+              <p className="text-sm text-[#52677D] mt-1">
                 Jl. RE. Martadinata No. 528 Ancaran, Kertawangunan, Kec.
                 Sindangagung, Kabupaten Kuningan, Jawa Barat 45513
               </p>
@@ -43,9 +44,9 @@ export function PublicLandingLocation() {
             </a>
           </div>
 
-          <div className="public-landing-map-frame">
+          <NearViewport className="public-landing-map-frame">
             <LeafletMap />
-          </div>
+          </NearViewport>
         </div>
       </PublicLandingContainer>
     </section>

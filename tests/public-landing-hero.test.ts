@@ -7,6 +7,7 @@ const hooks = vi.hoisted(() => ({
 }));
 vi.mock("react", async (original) => ({
   ...await original<typeof import("react")>(),
+  useState: () => [null, vi.fn()],
   useEffect: (effect: () => void | (() => void)) => { hooks.effects.push(effect); },
 }));
 
@@ -46,6 +47,14 @@ function render(index = 0) {
 }
 
 describe("landing hero carousel", () => {
+  it("requests only the active image before preparing the next slide", () => {
+    const { tree } = render();
+    const images = elements(tree).filter(element => element.type === "img");
+    expect(images).toHaveLength(1);
+    expect(images[0].props).toMatchObject({ fetchPriority: "high", src: HERO_STATIC_FALLBACKS[0].src });
+    expect(elements(tree).filter(element => element.type === "source")).toHaveLength(2);
+  });
+
   it("advances after five seconds and wraps from the last image", () => {
     const { select } = render(HERO_STATIC_FALLBACKS.length - 1);
     vi.advanceTimersByTime(4999);

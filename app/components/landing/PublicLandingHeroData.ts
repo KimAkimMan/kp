@@ -24,4 +24,7 @@ export const HERO_STATIC_FALLBACKS = [
     alt: "Konstruksi tembok penahan tanah Kabupaten Kuningan",
     caption: "Konstruksi Lainnya — Kec. Kuningan",
   },
-];
+].map(slide => {
+  const base = slide.src.replace("/dokumentasi/", "/dokumentasi/hero-v1/").replace(".jpg", "");
+  return { ...slide, mobile: base + "-mobile.avif", desktop: base + ".avif" };
+});
