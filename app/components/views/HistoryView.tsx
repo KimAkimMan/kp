@@ -3,7 +3,7 @@
 import React, { useState } from "react";
 import { Image as ImageIcon } from "lucide-react";
 import { Program, User } from "../../types";
-import { quantity, operatorAssignment, getProgramYear } from "../../utils/helpers";
+import { quantity, isAssignedToCurrentOperator, getProgramYear } from "../../utils/helpers";
 import { ActivityFilters } from "./ActivityFilters";
 import { PhotoLightbox, PhotoLightboxData } from "../PhotoLightbox";
 import { useHistoryPhotoUrls } from "../../hooks/useHistoryPhotoUrls";
@@ -22,22 +22,16 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
   selectedProgramId,
   onSelectProgramId,
 }) => {
-  const [photoViewer, setPhotoViewer] = React.useState<PhotoLightboxData | null>(null);
+  const [photoViewer, setPhotoViewer] = useState<PhotoLightboxData | null>(null);
   const [yearFilter, setYearFilter] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("");
 
-  const accessiblePrograms = programs.filter((p) => {
-    const owner = operatorAssignment(p);
-    return (
-      !owner ||
-      (owner.explicitId
-        ? owner.id === String(currentUser.id)
-        : owner.name === currentUser.nama)
-    );
-  });
+  const accessiblePrograms = currentUser.role === "Operator"
+    ? programs.filter((p) => isAssignedToCurrentOperator(p, currentUser))
+    : programs;
 
   const availableYears = Array.from(
-    new Set(["2026", "2025", "2024", ...accessiblePrograms.map((p) => getProgramYear(p))])
+    new Set(accessiblePrograms.map((p) => getProgramYear(p)).filter(Boolean))
   ).sort((a, b) => b.localeCompare(a));
 
   const availableCategories = Array.from(
@@ -52,14 +46,11 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
 
   const program =
     filteredPrograms.find((p) => p.id === selectedProgramId) ||
-    filteredPrograms[0] ||
-    programs.find((p) => p.id === selectedProgramId) ||
-    accessiblePrograms[0] ||
-    programs[0];
+    filteredPrograms[0];
 
   const { linksByHistoryId, loading: photosLoading } = useHistoryPhotoUrls(program?.histories);
 
-  if (!program) {
+  if (!accessiblePrograms.length) {
     return (
       <div className="text-center py-16 text-[#65778B] bg-white rounded-2xl border border-[#E1E9F0]">
         Belum ada kegiatan yang tersedia.
@@ -96,13 +87,14 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
             Pilih Kegiatan:
           </label>
           <Select
-            value={program.id}
+            value={program?.id ?? ""}
             onChange={(e) => onSelectProgramId(Number(e.target.value))}
             className="w-full sm:w-96 border border-[#CCD9E4] rounded-xl px-3 py-2 text-sm bg-white font-medium text-[#143965]"
           >
+            {!program && <option value="">Tidak ada kegiatan sesuai filter</option>}
             {filteredPrograms.map((p) => (
               <option key={p.id} value={p.id}>
-                [TA {getProgramYear(p)}] {p.nama}
+                [TA {getProgramYear(p) || "—"}] {p.nama}
               </option>
             ))}
           </Select>
@@ -122,7 +114,7 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
               </tr>
             </thead>
             <tbody className="divide-y divide-[#EAF0F4]">
-              {program.histories && program.histories.length > 0 ? (
+              {program?.histories && program.histories.length > 0 ? (
                 program.histories.map((h, i) => (
                   <tr key={i} className="hover:bg-[#FBFDFE] transition">
                     <td className="p-3.5 text-[#65778B] whitespace-nowrap font-medium">

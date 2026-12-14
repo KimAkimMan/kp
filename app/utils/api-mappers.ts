@@ -23,6 +23,7 @@ export function mapApiUserToUser(user: ApiUser): User {
     nama: user.nama,
     email: user.email,
     role: ROLE_LABELS[user.role],
+    ...(user.isActive === undefined ? {} : { isActive: user.isActive }),
   };
 }
 

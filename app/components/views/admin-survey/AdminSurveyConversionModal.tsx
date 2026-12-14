@@ -1,5 +1,6 @@
 "use client";
 
+import { isAvailableOperator } from "@/app/utils/helpers";
 import React from "react";
 import {
   FolderPlus,
@@ -70,7 +71,7 @@ export function AdminSurveyConversionModal({
 }: AdminSurveyConversionModalProps) {
   if (!convertingSurvey || !getSurveyWorkflow(convertingSurvey).isVerified || getSurveyWorkflow(convertingSurvey).isConverted || convertingSurvey.programId != null) return null;
 
-  const operatorOptions = operators.filter((u) => u.role === "Operator");
+  const operatorOptions = operators.filter(isAvailableOperator);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();

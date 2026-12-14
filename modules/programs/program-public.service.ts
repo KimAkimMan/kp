@@ -52,6 +52,7 @@ const num = (v: Prisma.Decimal | number | null | undefined) => Number(v ?? 0);
 function yearOf(row: PublicRow): string | null {
   const fromPeriode = row.periode?.match(/\b(20\d{2})\b/)?.[1];
   if (fromPeriode) return fromPeriode;
+  if (/^PKP-[a-f0-9]{8}-/i.test(row.kode)) return null;
   return row.kode.match(/\b(20\d{2})\b/)?.[1] ?? null;
 }
 

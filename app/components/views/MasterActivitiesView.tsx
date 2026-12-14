@@ -8,6 +8,7 @@ import {
   currency,
   quantity,
   matchProgram,
+  assignmentHint,
   operatorAssignment,
   getProgramYear,
   getProgramDesa,
@@ -39,7 +40,7 @@ export const MasterActivitiesView: React.FC<MasterActivitiesViewProps> = ({
 
   // Dynamic available years
   const availableYears = Array.from(
-    new Set(["2026", "2025", "2024", ...programs.map((p) => getProgramYear(p))])
+    new Set(programs.map((p) => getProgramYear(p)).filter(Boolean))
   ).sort((a, b) => b.localeCompare(a));
 
   // Dynamic available categories
@@ -150,7 +151,7 @@ export const MasterActivitiesView: React.FC<MasterActivitiesViewProps> = ({
                     <tr key={p.id} className="hover:bg-[#FBFDFE] transition">
                       <td className="p-3.5 whitespace-nowrap">
                         <span className="inline-block px-2 py-0.5 rounded-md text-[10px] font-bold bg-[#E8F2F8] text-[#1E4E8C] mb-1">
-                          TA {yearDisplay}
+                          TA {yearDisplay || "—"}
                         </span>
                         <div className="font-mono text-[#65778B] text-[11px]">
                           {p.noKontrak || p.kode}
@@ -177,7 +178,7 @@ export const MasterActivitiesView: React.FC<MasterActivitiesViewProps> = ({
                         {quantity(p.realisasi, p.satuan)}
                       </td>
                       <td className="p-3.5 text-[#65778B] whitespace-nowrap">
-                        {owner}
+                        <span title={assignmentHint(p)}>{owner}</span>
                       </td>
                       <td className="p-3.5 text-right whitespace-nowrap">
                         <div className="flex items-center justify-end gap-1.5">
@@ -188,6 +189,8 @@ export const MasterActivitiesView: React.FC<MasterActivitiesViewProps> = ({
                             <Eye className="w-3.5 h-3.5" /> Lihat
                           </button>
                           <button
+                            disabled={p.status === "Selesai Dikerjakan"}
+                            title={p.status === "Selesai Dikerjakan" ? "Kegiatan selesai sudah dikunci" : undefined}
                             onClick={() => onOpenEditActivity(p)}
                             className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-[#1E4E8C] text-white hover:bg-[#143965] transition"
                           >

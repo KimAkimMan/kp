@@ -1,5 +1,6 @@
 "use client";
 
+import { isAvailableOperator } from "@/app/utils/helpers";
 import React, { useState } from "react";
 import { AlertCircle } from "lucide-react";
 import { Program, User } from "../../types";
@@ -76,7 +77,7 @@ export const ActivityModal: React.FC<ActivityModalProps> = ({
       .join(", ");
 
     const assignedOp = operators.find((u) => String(u.id) === operatorId);
-    if (operatorId && (!assignedOp || assignedOp.role !== "Operator")) {
+    if (operatorId && (!assignedOp || !isAvailableOperator(assignedOp))) {
       setError("Operator yang dipilih tidak tersedia. Muat ulang daftar operator atau pilih belum ditugaskan.");
       return;
     }
@@ -232,7 +233,7 @@ export const ActivityModal: React.FC<ActivityModalProps> = ({
               -- Belum Ditugaskan (Operator harus mengambil kegiatan terlebih dahulu) --
             </option>
             {operators
-              .filter((u) => u.role === "Operator")
+              .filter(isAvailableOperator)
               .map((u) => (
                 <option key={u.id} value={u.id}>
                   {u.nama} ({u.email})

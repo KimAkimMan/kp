@@ -8,6 +8,7 @@ import {
   currency,
   quantity,
   matchProgram,
+  assignmentHint,
   operatorAssignment,
   canEditProgram,
   getProgramDesa,
@@ -57,7 +58,7 @@ export const ProgramsView: React.FC<ProgramsViewProps> = ({
 
   // Dynamic available years based on programs
   const availableYears = Array.from(
-    new Set(["2026", "2025", "2024", ...activePrograms.map((p) => getProgramYear(p))])
+    new Set(activePrograms.map((p) => getProgramYear(p)).filter(Boolean))
   ).sort((a, b) => b.localeCompare(a));
 
   // Dynamic available categories
@@ -281,7 +282,7 @@ export const ProgramsView: React.FC<ProgramsViewProps> = ({
                     >
                       <td className="p-3.5 whitespace-nowrap">
                         <span className="inline-block px-2 py-0.5 rounded-md text-[10px] font-bold bg-[#E8F2F8] text-[#1E4E8C] mb-1">
-                          TA {yearDisplay}
+                          TA {yearDisplay || "—"}
                         </span>
                         <div className="text-[#65778B] font-mono text-[11px]">
                           {p.noKontrak || p.kode}
@@ -302,7 +303,7 @@ export const ProgramsView: React.FC<ProgramsViewProps> = ({
                         {kecamatanDisplay}
                       </td>
                       <td className="p-3.5 text-[#143965] font-medium whitespace-nowrap">
-                        {assigned?.name || "Belum ditugaskan"}
+                        <span title={assignmentHint(p)}>{assigned?.name || "Belum ditugaskan"}</span>
                       </td>
                       <td className="p-3.5 text-[#65778B] whitespace-nowrap">
                         {p.penyedia || "-"}
@@ -408,7 +409,7 @@ export const ProgramsView: React.FC<ProgramsViewProps> = ({
                                       )
                                     }
                                     className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-bold bg-[#E7F6ED] text-[#258050] hover:bg-[#D4EFE0] transition shadow-xs"
-                                    title="Terima penugasan kegiatan ini"
+                                    title="Konfirmasi penerimaan tugas. Kegiatan sudah dapat dikerjakan."
                                   >
                                     <CheckCircle2 className="w-3.5 h-3.5" /> Terima
                                   </button>

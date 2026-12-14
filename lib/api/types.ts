@@ -5,6 +5,7 @@ import type { CreateUserInput, UpdateUserInput } from "@/modules/users/user.type
 
 export type ApiUser = {
   id: number;
+  isActive?: boolean;
   nama: string;
   email: string;
   role: "ADMIN" | "OPERATOR" | "PIMPINAN";

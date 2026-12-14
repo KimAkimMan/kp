@@ -9,7 +9,7 @@ import {
   currency,
   quantity,
   matchProgram,
-  operatorAssignment,
+  isAssignedToCurrentOperator,
   getProgramYear,
   getProgramDesa,
   getProgramKecamatan,
@@ -34,18 +34,8 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
   programs,
   onNotify,
 }) => {
-  const isOperator = currentUser.role === "Operator";
-
-  // Filter accessible programs
-  const accessiblePrograms = isOperator
-    ? programs.filter((p) => {
-        const owner = operatorAssignment(p);
-        return (
-          owner && (owner.explicitId
-            ? owner.id === String(currentUser.id)
-            : owner.name === currentUser.nama)
-        );
-      })
+  const accessiblePrograms = currentUser.role === "Operator"
+    ? programs.filter((p) => isAssignedToCurrentOperator(p, currentUser))
     : programs;
 
   const [searchTerm, setSearchTerm] = useState("");
@@ -282,7 +272,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                     <tr key={p.id} className="hover:bg-[#FBFDFE] print:break-inside-avoid">
                       <td className="p-3 whitespace-nowrap print:p-1.5 print:whitespace-normal">
                         <span className="inline-block px-1.5 py-0.5 rounded text-[10px] font-bold bg-[#E8F2F8] text-[#1E4E8C] mr-1.5 print:bg-transparent print:p-0">
-                          TA {yearDisplay}
+                          TA {yearDisplay || "—"}
                         </span>
                         <span className="text-[#65778B] font-mono print:text-black block print:text-[9px]">{p.noKontrak || p.kode}</span>
                       </td>

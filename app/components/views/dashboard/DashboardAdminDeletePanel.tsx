@@ -94,7 +94,7 @@ export function DashboardAdminDeletePanel({
                 <tr key={p.id} className="hover:bg-[#FBFDFE]">
                   <td className="p-3 whitespace-nowrap">
                     <span className="inline-block px-1.5 py-0.5 rounded text-[10px] font-bold bg-[#E8F2F8] text-[#1E4E8C] mr-1.5">
-                      TA {getProgramYear(p)}
+                      TA {getProgramYear(p) || "—"}
                     </span>
                     <span className="font-mono text-[#65778B]">{p.kode}</span>
                   </td>

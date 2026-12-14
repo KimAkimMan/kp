@@ -1,5 +1,6 @@
 "use client";
 
+import { isAvailableOperator } from "@/app/utils/helpers";
 import { useCallback, useState } from "react";
 import { FieldSurvey, Program, User } from "../../../types";
 import { getSurveyWorkflow } from "@/app/utils/survey-workflow";
@@ -93,7 +94,7 @@ export function useAdminSurveyForm({
   const [convertedDetailLokasi, setConvertedDetailLokasi] = useState("");
   const [convertedOperatorId, setConvertedOperatorId] = useState("");
 
-  const operatorOptions = operators.filter((u) => u.role === "Operator");
+  const operatorOptions = operators.filter(isAvailableOperator);
 
   const detailSurvey: FieldSurvey | null = selectedSurveyId
     ? surveys.find((s) => s.id === selectedSurveyId) ?? null

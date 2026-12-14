@@ -206,7 +206,7 @@ export function useDashboard({
 
   // Dynamic available years & categories
   const availableYears = Array.from(
-    new Set(["2026", "2025", "2024", ...displayPrograms.map((p) => getProgramYear(p))])
+    new Set(displayPrograms.map((p) => getProgramYear(p)).filter(Boolean))
   ).sort((a, b) => b.localeCompare(a));
 
   const availableCategories = Array.from(

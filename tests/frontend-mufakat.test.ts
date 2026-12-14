@@ -23,11 +23,12 @@ vi.mock("@/lib/api", async (original) => ({
 }));
 vi.mock("@/app/utils/report-export", () => ({ downloadReportExcel: api.excel, downloadReportPdf: api.pdf }));
 import { ReportsView } from "@/app/components/views/ReportsView";
+import { HistoryView } from "@/app/components/views/HistoryView";
 import { ScheduleModal } from "@/app/components/modals/ScheduleModal";
 import { ActivityModal } from "@/app/components/modals/ActivityModal";
 import { useAppState } from "@/app/hooks/useAppState";
 import { ApiClientError } from "@/lib/api/client";
-import { currency } from "@/app/utils/helpers";
+import { assignmentHint, currency, getProgramYear } from "@/app/utils/helpers";
 
 type Props = { children?: ReactNode; onSubmit?: (event: unknown) => void; onClick?: () => Promise<void>; value?: unknown; type?: string; readOnly?: boolean; targetLabel?: string };
 function elements(node: ReactNode | Promise<ReactNode>): ReactElement<Props>[] {
@@ -175,5 +176,33 @@ describe("A30 report dataset parity", () => {
     state.values.set(0, "Tidak ada");
     const tree = ReportsView({ currentUser: operator, programs: [program], onNotify: vi.fn() });
     expect(text(tree)).toContain(currency(0)); expect(text(tree)).not.toContain(currency(1000));
+  });
+});
+
+describe("penugasan dan periode kegiatan", () => {
+  it("tidak menawarkan atau menyimpan operator nonaktif", async () => {
+    const save = vi.fn();
+    const modal = ActivityModal({ activity: program, operators: [{ ...operator, isActive: false }], onSave: save, onClose: vi.fn() });
+    expect(text(modal)).not.toContain(operator.nama);
+    await submit(modal);
+    expect(save).not.toHaveBeenCalled();
+  });
+  it("mengabaikan angka tahun acak pada UUID dan membaca kode lama", () => {
+    expect(getProgramYear({ kode: "PKP-abcde123-2026-4bbb-8888-abcdef123456" })).toBe("");
+    expect(getProgramYear({ kode: "PKP-2025-1" })).toBe("2025");
+    expect(getProgramYear({ kode: "PKP-2025-1", periode: "TA 2028" })).toBe("2028");
+  });
+  it("menampilkan status penugasan yang cocok dengan pengelola", () => {
+    const assignments = [{operatorId: 8, status: "DITERIMA"}, {operatorId: 7, status: "DILEPAS"}, {operatorId: 7, status: "DITUGASKAN"}] as Program["assignments"];
+    expect(assignmentHint({ ...program, assignments })).toBe("Menunggu konfirmasi operator");
+  });
+  it("tidak membuka kembali riwayat yang telah dilepas", () => {
+    const view = HistoryView({ currentUser: operator, programs: [{ ...program, operatorPengelolaId: null }], selectedProgramId: 1, onSelectProgramId: vi.fn() });
+    expect(text(view)).toContain("Belum ada kegiatan");
+  });
+  it("tidak membuka pilihan lama saat hasil filter kosong", () => {
+    state.values.set(1, "2024");
+    const view = HistoryView({ currentUser: operator, programs: [program], selectedProgramId: 1, onSelectProgramId: vi.fn() });
+    expect(text(view)).toContain("Tidak ada kegiatan sesuai filter");
   });
 });

@@ -101,6 +101,15 @@ export const isRoadCategory = (category?: string | null): boolean => {
   return /jalan/i.test(category || "");
 };
 
+export const isAvailableOperator = (user: User) => user.role === "Operator" && user.isActive !== false;
+
+export function assignmentHint(p: Program) {
+  const current = p.assignments?.find(a => a.operatorId === Number(p.operatorPengelolaId) && a.status !== "DILEPAS");
+  if (current?.status === "DITUGASKAN") return "Menunggu konfirmasi operator";
+  if (current?.status === "DITERIMA") return "Penugasan sudah diterima";
+  return undefined;
+}
+
 export const operatorAssignment = (p: Program) => {
   if (!p) return null;
   const rawId = p.operatorPengelolaId;
@@ -227,12 +236,12 @@ export const getProgramKecamatan = (p?: Partial<Program> | null): string => {
 };
 
 export const getProgramYear = (p?: Partial<Program> | null): string => {
-  if (!p) return "2026";
+  if (!p) return "";
   if (p.periode) {
     const match = p.periode.match(/\b(20\d{2})\b/);
     if (match) return match[1];
   }
-  if (p.kode) {
+  if (p.kode && !/^PKP-[a-f0-9]{8}-/i.test(p.kode)) {
     const match = p.kode.match(/\b(20\d{2})\b/);
     if (match) return match[1];
   }
@@ -244,7 +253,7 @@ export const getProgramYear = (p?: Partial<Program> | null): string => {
     const match = p.tanggalMulai.match(/\b(20\d{2})\b/);
     if (match) return match[1];
   }
-  return "2026";
+  return "";
 };
 
 // Opsi kondisi jalan, sama dengan label kondisi pada survei.

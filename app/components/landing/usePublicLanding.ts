@@ -49,7 +49,6 @@ export interface UsePublicLandingReturn {
   triggerRefresh: () => void;
 }
 
-const DEFAULT_YEARS = ["2026", "2025", "2024"];
 
 export function usePublicLanding({
   onSelectProgram,
@@ -169,7 +168,7 @@ export function usePublicLanding({
   };
 
   const availableYears = Array.from(
-    new Set([...DEFAULT_YEARS, ...(stats?.years ?? [])]),
+    new Set(stats?.years ?? []),
   ).sort((a, b) => b.localeCompare(a));
 
   return {

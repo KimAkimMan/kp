@@ -89,7 +89,7 @@ export function DashboardProgramList({
                   <div className="flex justify-between items-start gap-2 mb-2">
                     <div className="flex flex-wrap items-center gap-1.5">
                       <span className="inline-block px-2 py-0.5 rounded-md text-[10px] font-bold bg-[#E8F2F8] text-[#1E4E8C]">
-                        TA {yearDisplay}
+                        TA {yearDisplay || "—"}
                       </span>
                       <span className={`badge ${badgeClass}`}>{p.status}</span>
                     </div>
