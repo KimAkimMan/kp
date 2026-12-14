@@ -27,7 +27,6 @@ export async function PATCH(request: NextRequest, context: Context) {
         throw new ApiError("RATE_LIMITED", "Terlalu banyak request. Coba lagi nanti.", 429);
       }
       const id = parsePositiveId((await context.params).id);
-      await programService.assertCanEdit(id, user);
       return successResponse(await programService.update(
         id,
         parseUpdateProgramInput(await parseRequestBody(request)),

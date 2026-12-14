@@ -137,19 +137,13 @@ export const programService = {
           403,
         );
       }
-      const { surveys, adviceRecords, ...rest } = program;
-      return toFlatProgram(rest);
     }
     return toFlatProgram(program);
   },
 
   async update(id: number, input: UpdateProgramInput, user: AuthenticatedUser) {
-    await this.get(id, user);
-    
-    // Load existing program first for validation
-    const existing = await programRepository.findById(id);
-    if (!existing) throw new ApiError("PROGRAM_NOT_FOUND", "Program tidak ditemukan.", 404);
-    
+    const existing = await this.assertCanEdit(id, user);
+
     // Sanitasi input teks dari client untuk mencegah XSS/injection.
     sanitizeInputObject(input as Record<string, unknown>);
     // Blokir field yang hanya boleh diubah melalui alur khusus (bukan PATCH langsung)
@@ -222,7 +216,7 @@ export const programService = {
   },
 
   async assertCanEdit(id: number, user: AuthenticatedUser) {
-    const program = await this.get(id, user);
+    const program = await programRepository.findById(id);
     if (!program) throw new ApiError("PROGRAM_NOT_FOUND", "Program tidak ditemukan.", 404);
     if (user.role === "ADMIN") return program;
     if (user.role !== "OPERATOR") {

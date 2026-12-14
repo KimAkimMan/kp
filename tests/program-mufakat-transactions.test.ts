@@ -348,6 +348,9 @@ it.each([0, 24])("PATCH penugasan pertama tanpa alasan untuk target %i", async (
   const { tx } = setup({ operatorPengelolaId: null, operatorPengelola: null, target, targetAwal: target, realisasi: 0 });
   tx.programAssignment.findMany.mockResolvedValue([]);
   await programRepository.update(1, { operatorPengelolaId: 7 }, 1);
+  expect(mocks.transaction).toHaveBeenCalledWith(expect.any(Function), { timeout: 10_000 });
+  expect(tx.program.update.mock.calls.at(-1)?.[0]).not.toHaveProperty("include.histories");
+  expect(tx.program.update.mock.calls.at(-1)?.[0]).not.toHaveProperty("include.costs");
   expect(tx.programAssignment.create).toHaveBeenCalledOnce();
   expect(tx.programAssignment.create).toHaveBeenCalledWith(expect.objectContaining({
     data: expect.objectContaining({ programId: 1, operatorId: 7, assignedById: 1, status: "DITUGASKAN", notes: null }),

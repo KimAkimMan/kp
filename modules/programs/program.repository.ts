@@ -92,15 +92,7 @@ export const programRepository = {
   findById(id: number) {
     return prisma.program.findFirst({
       where: { id, deletedAt: null },
-      include: {
-        operator: { select: publicUserSelect },
-        histories: true,
-        progressEntries: true,
-        costs: true,
-        assignments: { orderBy: { assignedAt: "desc" } },
-        surveys: true,
-        adviceRecords: true,
-      },
+      include: { operator: { select: publicUserSelect } },
     });
   },
 
@@ -229,10 +221,10 @@ export const programRepository = {
         ...data,
         ...(input.tanggalMulai === undefined ? {} : { tanggalMulai: input.tanggalMulai ? new Date(input.tanggalMulai) : null }),
         ...(input.tanggalSelesai === undefined ? {} : { tanggalSelesai: input.tanggalSelesai ? new Date(input.tanggalSelesai) : null }),
-      }, include: { operator: { select: publicUserSelect }, histories: true, costs: true } });
+      }, include: { operator: { select: publicUserSelect } } });
       await recordTargetChange(tx, existing, normalized, actor.id, actor.nama);
       return program;
-    });
+    }, { timeout: 10_000 });
   },
 
   async delete(id: number, deletedById: number) {
