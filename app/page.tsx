@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { ConfirmationProvider, useConfirmation } from "./components/ui/ConfirmationProvider";
+import { currency, operatorAssignment } from "./utils/helpers";
 import type { PageType, Program, User } from "@/app/types";
 import { PublicLanding } from "@/app/components/PublicLanding";
 import { LoginScreen } from "@/app/components/LoginScreen";
@@ -23,18 +24,23 @@ import { UserModal, ActivityModal, ScheduleModal, CostModal } from "@/app/compon
 import { useAppState } from "@/app/hooks/useAppState";
 
 export default function Home() {
+  return <ConfirmationProvider><Application /></ConfirmationProvider>;
+}
+
+function Application() {
+  const { ask, discard, hasDraft } = useConfirmation();
   const {
     screen, setScreen,
     currentPage, setCurrentPage,
-    previousPage, setPreviousPage,
+    previousPage,
     sidebarOpen, setSidebarOpen,
     selectedProgramId, setSelectedProgramId,
     targetAdviceProgramId, setTargetAdviceProgramId,
     currentUser, setCurrentUser,
-    users, setUsers,
-    programs, setPrograms,
-    adviceRecords, setAdviceRecords,
-    surveys, setSurveys,
+    users,
+    programs,
+    adviceRecords,
+    surveys,
     userModalOpen, setUserModalOpen,
     editingUser, setEditingUser,
     activityModalOpen, setActivityModalOpen,
@@ -101,6 +107,23 @@ export default function Home() {
     );
   }
 
+  const navigate = (page: PageType) => {
+    if (page !== currentPage) discard(() => setCurrentPage(page));
+  };
+  const programName = (id: number) => programs.find(p => p.id === id)?.nama ?? "kegiatan ini";
+  const saveActivity = (data: Partial<Program>) => {
+    const owner = editingActivity && operatorAssignment(editingActivity);
+    const previous = owner?.name || users.find(u => String(u.id) === owner?.id)?.nama || "operator saat ini";
+    const next = data.operatorPengelola;
+    const changed = owner?.id && owner.id !== String(data.operatorPengelolaId);
+    const assignment = changed
+      ? next ? `Alihkan penugasan dari ${previous} kepada ${next}?` : `Lepas penugasan ${previous}?`
+      : next ? `Operator yang ditugaskan adalah ${next}.` : "Kegiatan belum ditugaskan kepada operator.";
+    ask({ title: editingActivity ? "Simpan perubahan kegiatan?" : "Simpan kegiatan baru?",
+      message: `Simpan “${data.nama}”? ${assignment}`, danger: Boolean(changed && !next),
+      confirmLabel: "Ya, Simpan", onConfirm: () => handleSaveActivity(data) });
+  };
+
   // Active App Screen
   const selectedProgram = programs.find((p) => p.id === selectedProgramId) || programs[0];
 
@@ -111,8 +134,10 @@ export default function Home() {
           currentUser={currentUser}
           currentPage={currentPage}
           isOpen={sidebarOpen}
-          onNavigate={(page: PageType) => setCurrentPage(page)}
-          onLogout={handleLogout}
+          onNavigate={navigate}
+          onLogout={() => ask({ title: "Keluar dari aplikasi?", confirmLabel: "Ya, Keluar",
+            message: hasDraft() ? "Perubahan yang belum disimpan akan hilang jika Anda keluar." : "Anda perlu masuk kembali untuk menggunakan aplikasi.",
+            onConfirm: handleLogout })}
           onCloseMobile={() => setSidebarOpen(false)}
         />
       )}
@@ -124,7 +149,7 @@ export default function Home() {
             currentPage={currentPage}
             pendingNotificationCount={pendingNotificationCount}
             onToggleSidebar={() => setSidebarOpen(!sidebarOpen)}
-            onNavigate={(page: PageType) => setCurrentPage(page)}
+            onNavigate={navigate}
           />
         )}
 
@@ -135,8 +160,8 @@ export default function Home() {
               programs={programs}
               adviceRecords={adviceRecords}
               surveys={surveys}
-              onNavigate={(page: PageType) => setCurrentPage(page)}
-              onSelectProgram={handleViewProgram}
+              onNavigate={navigate}
+              onSelectProgram={id => discard(() => handleViewProgram(id))}
               onDeleteProgram={handleDeleteActivity}
               onDeleteSurvey={handleDeleteSurvey}
               onAdviceCreated={refreshAdvice}
@@ -172,11 +197,23 @@ export default function Home() {
               programs={programs}
               onViewProgram={handleViewProgram}
               onOpenScheduleModal={(p: Program) => { setTargetProgramForSchedule(p); setScheduleModalOpen(true); }}
-              onClaimProgram={handleClaimProgram}
+              onClaimProgram={(id) => ask({
+                title: "Ambil kegiatan?", message: `Ambil tanggung jawab untuk “${programName(id)}”?`,
+                confirmLabel: "Ya, Ambil", onConfirm: () => handleClaimProgram(id),
+              })}
               onNavigateSchedulePage={handleNavigateSchedulePage}
-              onAcceptAssignment={handleAcceptAssignment}
-              onReleaseAssignment={handleReleaseAssignment}
-              onDeleteAssignment={handleDeleteAssignment}
+              onAcceptAssignment={(id, assignment) => ask({
+                title: "Terima penugasan?", message: `Terima penugasan untuk “${programName(id)}”?`,
+                confirmLabel: "Ya, Terima", onConfirm: () => handleAcceptAssignment(id, assignment),
+              })}
+              onReleaseAssignment={(id, assignment) => ask({
+                title: "Lepas penugasan?", message: `“${programName(id)}” akan tersedia untuk operator lain.`,
+                confirmLabel: "Ya, Lepaskan", danger: true, onConfirm: () => handleReleaseAssignment(id, assignment),
+              })}
+              onDeleteAssignment={(id, assignment) => ask({
+                title: "Hapus penugasan?", message: `Hapus penugasan pada “${programName(id)}”? Kegiatan tetap tersimpan.`,
+                confirmLabel: "Ya, Hapus", danger: true, onConfirm: () => handleDeleteAssignment(id, assignment),
+              })}
             />
           )}
 
@@ -187,7 +224,7 @@ export default function Home() {
               surveys={surveys}
               onSaveSurvey={handleSaveSurvey}
               onDeleteSurvey={handleDeleteSurvey}
-              onNavigateToProgram={(progId: number) => { setSelectedProgramId(progId); setCurrentPage("schedule"); }}
+              onNavigateToProgram={id => discard(() => handleNavigateSchedulePage(id))}
             />
           )}
 
@@ -207,17 +244,18 @@ export default function Home() {
 
           {currentUser && currentPage === "schedule" && (
             <ScheduleView
+              key={selectedProgramId}
               currentUser={currentUser}
               programs={programs}
               selectedProgramId={selectedProgramId}
-              onSelectProgramId={setSelectedProgramId}
-              onBack={() => setCurrentPage("programs")}
+              onSelectProgramId={id => { if (id !== selectedProgramId) discard(() => setSelectedProgramId(id)); }}
+              onBack={() => navigate("programs")}
               onOpenScheduleModal={(p: Program) => { setTargetProgramForSchedule(p); setScheduleModalOpen(true); }}
               onOpenCostModal={(p: Program) => { setTargetProgramForCost(p); setCostModalOpen(true); }}
               onSaveProgress={handleSaveProgress}
               onMarkComplete={handleMarkComplete}
               onVerifyCost={handleVerifyCost}
-              onNotify={(msg: string, type?: "success" | "error") => showToast(msg, type)}
+              onNotify={showToast}
             />
           )}
 
@@ -244,7 +282,7 @@ export default function Home() {
               currentUser={currentUser}
               onBack={() => setCurrentPage(previousPage)}
               onNavigateToDashboardAdvice={(programId: number) => { setTargetAdviceProgramId(programId); setCurrentPage("dashboard"); }}
-              onNotify={(msg: string, type?: "success" | "error") => showToast(msg, type)}
+              onNotify={showToast}
             />
           )}
 
@@ -253,32 +291,46 @@ export default function Home() {
               program={selectedProgram}
               currentUser={currentUser}
               onBack={() => setCurrentPage("masteractivities")}
-              onNotify={(msg: string, type?: "success" | "error") => showToast(msg, type)}
+              onNotify={showToast}
             />
           )}
 
           {currentUser && currentPage === "profile" && (
             <ProfileView
+              onProfileSaved={changes => setCurrentUser({ ...currentUser, ...changes })}
+              onNotify={showToast}
               currentUser={currentUser}
               adviceRecords={adviceRecords}
-              onUpdateAdviceStatus={handleUpdateAdviceStatus}
-              onNavigateToProgram={(programId: number) => { setSelectedProgramId(programId); setCurrentPage("schedule"); }}
+              onUpdateAdviceStatus={(id) => ask({
+                title: "Perbarui status arahan?", message: `Tandai arahan ini sebagai sudah ditindaklanjuti?`,
+                confirmLabel: "Ya, Perbarui", onConfirm: () => handleUpdateAdviceStatus(id),
+              })}
+              onNavigateToProgram={id => discard(() => handleNavigateSchedulePage(id))}
             />
           )}
         </main>
       </div>
 
       {userModalOpen && (
-        <UserModal user={editingUser} onClose={() => { setUserModalOpen(false); setEditingUser(null); }} onSave={handleSaveUser} />
+        <UserModal user={editingUser} onClose={() => { setUserModalOpen(false); setEditingUser(null); }} onSave={(data) => ask({
+                title: "Simpan pengguna?", message: `Simpan data pengguna “${data.nama}”?`,
+                confirmLabel: "Ya, Simpan", onConfirm: () => handleSaveUser(data),
+              })} />
       )}
       {activityModalOpen && (
-        <ActivityModal activity={editingActivity} operators={users} onClose={() => { setActivityModalOpen(false); setEditingActivity(null); }} onSave={handleSaveActivity} />
+        <ActivityModal activity={editingActivity} operators={users} onClose={() => { setActivityModalOpen(false); setEditingActivity(null); }} onSave={saveActivity} />
       )}
       {scheduleModalOpen && targetProgramForSchedule && (
-        <ScheduleModal program={targetProgramForSchedule} sourceSurvey={surveys.find((sv) => sv.programId != null && String(sv.programId) === String(targetProgramForSchedule.id)) ?? null} onClose={() => { setScheduleModalOpen(false); setTargetProgramForSchedule(null); }} onSave={handleSaveSchedule} />
+        <ScheduleModal program={targetProgramForSchedule} sourceSurvey={surveys.find((sv) => sv.programId != null && String(sv.programId) === String(targetProgramForSchedule.id)) ?? null} onClose={() => { setScheduleModalOpen(false); setTargetProgramForSchedule(null); }} onSave={(data) => ask({
+                title: "Simpan pengaturan?", message: `Simpan jadwal dan target “${targetProgramForSchedule.nama}”?`,
+                confirmLabel: "Ya, Simpan", onConfirm: () => handleSaveSchedule(data),
+              })} />
       )}
       {costModalOpen && targetProgramForCost && (
-        <CostModal program={targetProgramForCost} onClose={() => { setCostModalOpen(false); setTargetProgramForCost(null); }} onSave={handleSaveCost} />
+        <CostModal program={targetProgramForCost} onClose={() => { setCostModalOpen(false); setTargetProgramForCost(null); }} onSave={(data) => ask({
+                title: "Simpan biaya?", message: `Catat biaya ${currency(data.nominal)} untuk “${targetProgramForCost.nama}”?`,
+                confirmLabel: "Ya, Simpan", onConfirm: () => handleSaveCost(data),
+              })} />
       )}
       <Toast message={toast.message} type={toast.type} onClose={() => setToast({ message: null })} />
     </div>

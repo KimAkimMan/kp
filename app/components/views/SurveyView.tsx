@@ -1,5 +1,7 @@
 "use client";
 
+import { useConfirmation } from "@/app/components/ui/ConfirmationProvider";
+
 import React, { useState } from "react";
 import { ClipboardCheck, Plus, FileSpreadsheet } from "lucide-react";
 import { FieldSurvey, Program, User } from "../../types";
@@ -26,6 +28,7 @@ export const SurveyView: React.FC<SurveyViewProps> = ({
   onDeleteSurvey,
   onNavigateToProgram,
 }) => {
+  const { ask, discard } = useConfirmation();
   const isAdmin = currentUser.role === "Admin";
 
   // Tab State: "form" | "list"
@@ -94,7 +97,7 @@ export const SurveyView: React.FC<SurveyViewProps> = ({
             {form.editingId ? "Edit Form Survey" : "Input Survey Baru"}
           </button>
           <button
-            onClick={() => setActiveTab("list")}
+            onClick={() => discard(() => setActiveTab("list"))}
             className={`px-3.5 py-2 rounded-lg text-xs font-bold transition flex items-center gap-1.5 ${
               activeTab === "list"
                 ? "bg-[#1E4E8C] text-white shadow-xs"
@@ -158,6 +161,7 @@ export const SurveyView: React.FC<SurveyViewProps> = ({
       {/* Main Content Area */}
       {activeTab === "form" ? (
         <SurveyFormSection
+          key={form.editingId ?? "new"}
           form={form}
           activeTab={activeTab}
           currentUser={currentUser}
@@ -177,7 +181,9 @@ export const SurveyView: React.FC<SurveyViewProps> = ({
           setFilterKondisi={setFilterKondisi}
           onViewSurvey={setViewingSurvey}
           onEditSurvey={form.handleEditSurvey}
-          onDeleteSurvey={onDeleteSurvey}
+          onDeleteSurvey={id => ask({ title: "Hapus survey?", danger: true,
+            message: `Hapus survey “${surveys.find(survey => survey.id === id)?.namaKegiatan ?? id}”? Tindakan ini tidak dapat dibatalkan.`,
+            confirmLabel: "Ya, Hapus", onConfirm: () => onDeleteSurvey(id) })}
           isAdmin={isAdmin}
           onAddSurvey={() => {
             form.resetForm();

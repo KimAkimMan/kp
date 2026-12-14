@@ -1,5 +1,7 @@
 "use client";
 
+import { useConfirmation } from "@/app/components/ui/ConfirmationProvider";
+
 import React from "react";
 import { Program } from "../../../types";
 import {
@@ -50,6 +52,7 @@ export function ScheduleProgressForm({
   onSaveProgress,
   onMarkComplete,
 }: ScheduleProgressFormProps) {
+  const { ask } = useConfirmation();
   return (
     <section className="bg-white rounded-2xl p-6 border border-[#E1E9F0] shadow-xs">
       <h3 className="text-base font-bold text-[#143965] mb-1">
@@ -247,7 +250,9 @@ export function ScheduleProgressForm({
               <span>Maksimal 3 foto dokumentasi telah terpenuhi.</span>
               <button
                 type="button"
-                onClick={() => setPhotos([])}
+                onClick={() => ask({ title: "Reset semua foto?", danger: true,
+                  message: "Semua foto yang dipilih akan dikeluarkan dari formulir ini.",
+                  confirmLabel: "Ya, Reset", onConfirm: () => setPhotos([]) })}
                 className="text-xs text-[#C44C3B] underline font-bold ml-2"
               >
                 Reset Semua Foto

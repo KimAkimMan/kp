@@ -1,5 +1,7 @@
 "use client";
 
+import { useDraft } from "@/app/components/ui/ConfirmationProvider";
+
 import React, { useState } from "react";
 import { AlertCircle } from "lucide-react";
 import { User, Role } from "../../types";
@@ -21,6 +23,8 @@ export const UserModal: React.FC<UserModalProps> = ({
   const [role, setRole] = useState<Role>(user?.role || "Operator");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
+
+  const close = useDraft([nama, email, role, Boolean(password)], onClose);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -47,7 +51,7 @@ export const UserModal: React.FC<UserModalProps> = ({
   return (
     <ModalFrame
       title={user ? "Ubah Data Pengguna" : "Tambah Pengguna Baru"}
-      onClose={onClose}
+      onClose={close}
     >
       <form onSubmit={handleSubmit} className="space-y-4">
         <div>
@@ -117,7 +121,7 @@ export const UserModal: React.FC<UserModalProps> = ({
         <div className="flex justify-end gap-2.5 pt-4 border-t border-[#EAF0F4]">
           <button
             type="button"
-            onClick={onClose}
+            onClick={close}
             className="px-4 py-2.5 rounded-xl text-sm font-semibold bg-[#E8F2F8] text-[#1E4E8C] hover:bg-[#D8EAF5]"
           >
             Batal

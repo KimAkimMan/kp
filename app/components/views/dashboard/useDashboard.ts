@@ -1,5 +1,7 @@
 "use client";
 
+import { useConfirmation, useDirtyForm } from "@/app/components/ui/ConfirmationProvider";
+
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Program, User, AdviceRecord, FieldSurvey, PageType } from "../../../types";
 import {
@@ -74,7 +76,7 @@ export interface UseDashboardReturn {
 
   // Actions
   refreshDashboardData: () => Promise<void>;
-  handleAdviceSubmit: (e: React.FormEvent) => Promise<void>;
+  handleAdviceSubmit: (e: React.FormEvent) => void;
   handleConfirmDeleteProgram: () => Promise<void>;
   handleConfirmDeleteSurvey: () => Promise<void>;
 }
@@ -238,6 +240,7 @@ export function useDashboard({
   const [selectedAdviceProgramId, setSelectedAdviceProgramId] = useState<number | "">(
     initialAdviceProgramId || ""
   );
+  const [originalSelection] = useState(initialAdviceProgramId || "");
   const [adviceText, setAdviceText] = useState("");
   const [adviceError, setAdviceError] = useState("");
   const adviceSectionRef = useRef<HTMLElement>(null);
@@ -256,13 +259,20 @@ export function useDashboard({
     ? operatorAssignment(selectedAdviceProgram)?.name || selectedAdviceProgram.operatorPengelola || "Belum ditugaskan"
     : "";
 
-  const handleAdviceSubmit = async (e: React.FormEvent) => {
+  const { ask } = useConfirmation();
+  useDirtyForm(Boolean(adviceText || (selectedAdviceProgramId && selectedAdviceProgramId !== originalSelection)));
+  const handleAdviceSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedAdviceProgramId || !adviceText.trim()) {
       setAdviceError("Kegiatan dan isi saran wajib diisi.");
       return;
     }
 
+    ask({ title: "Kirim arahan?", message: `Kirim arahan untuk “${selectedAdviceProgram?.nama}”?`,
+      confirmLabel: "Ya, Kirim", onConfirm: sendAdvice });
+  };
+
+  const sendAdvice = async () => {
     try {
       setIsSubmittingAdvice(true);
       setAdviceError("");
@@ -309,7 +319,6 @@ export function useDashboard({
       setIsDeleting(true);
       await programApi.remove(confirmDeleteProgram.id);
       setLivePrograms((prev) => prev.filter((p) => p.id !== confirmDeleteProgram.id));
-      setConfirmDeleteProgram(null);
       setFeedbackNotice(`Kegiatan "${confirmDeleteProgram.nama}" berhasil dihapus.`);
       setTimeout(() => setFeedbackNotice(null), 3500);
     } catch (err) {
@@ -317,6 +326,7 @@ export function useDashboard({
       setFeedbackError(msg);
       setTimeout(() => setFeedbackError(null), 4000);
     } finally {
+      setConfirmDeleteProgram(null);
       setIsDeleting(false);
     }
   };
@@ -327,7 +337,6 @@ export function useDashboard({
       setIsDeleting(true);
       await surveyApi.remove(confirmDeleteSurveyId);
       setLiveSurveys((prev) => prev.filter((s) => s.id !== confirmDeleteSurveyId));
-      setConfirmDeleteSurveyId(null);
       setFeedbackNotice("Data survey lapangan berhasil dihapus.");
       setTimeout(() => setFeedbackNotice(null), 3500);
     } catch (err) {
@@ -335,6 +344,7 @@ export function useDashboard({
       setFeedbackError(msg);
       setTimeout(() => setFeedbackError(null), 4000);
     } finally {
+      setConfirmDeleteSurveyId(null);
       setIsDeleting(false);
     }
   };

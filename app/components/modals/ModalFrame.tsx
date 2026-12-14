@@ -1,6 +1,8 @@
 "use client";
 
-import React, { useEffect } from "react";
+import { useEscapeClose } from "@/app/components/ui/ConfirmationProvider";
+
+import React from "react";
 import { X } from "lucide-react";
 
 interface ModalFrameProps {
@@ -14,13 +16,7 @@ export const ModalFrame: React.FC<ModalFrameProps> = ({
   onClose,
   children,
 }) => {
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [onClose]);
+  useEscapeClose(onClose);
 
   return (
     <div className="fixed inset-0 z-50 bg-[#0B2540]/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto animate-in fade-in">

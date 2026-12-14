@@ -1,5 +1,7 @@
 "use client";
 
+import { useConfirmation, useDirtyForm } from "@/app/components/ui/ConfirmationProvider";
+
 import React, { useEffect, useRef, useState } from "react";
 import {
   ArrowLeft,
@@ -55,7 +57,7 @@ interface ScheduleViewProps {
     catatan: string;
     hasPhoto: boolean;
     photoFiles?: File[];
-  }) => void;
+  }) => Promise<boolean>;
   onMarkComplete: (program: Program, hasPhoto: boolean, fotoUrls?: string[]) => void;
   onNotify: (message: string, type?: "success" | "error") => void;
   onVerifyCost?: (
@@ -142,24 +144,17 @@ export const ScheduleView: React.FC<ScheduleViewProps> = ({
       return;
     }
 
-    try {
-      await onVerifyCost(itemId, decision, rejectionReason);
-      onNotify(
-        `Laporan biaya berhasil ${decision === "APPROVED" ? "disetujui" : "ditolak"}.`,
-        "success"
-      );
-      if (program) {
+    // The dialog keeps the reason available if the decision fails.
+    await onVerifyCost(itemId, decision, rejectionReason);
+    setVerifyDialog(null);
+    onNotify(`Laporan biaya berhasil ${decision === "APPROVED" ? "disetujui" : "ditolak"}.`, "success");
+    if (program) {
+      try {
         const res = await programApi.costs(program.id);
         if (res.data) setCostItems(res.data as CostItem[]);
+      } catch {
+        onNotify("Keputusan tersimpan, tetapi daftar biaya gagal dimuat ulang.", "error");
       }
-    } catch (err) {
-      const msg =
-        err instanceof Error
-          ? err.message
-          : `Gagal ${decision === "APPROVED" ? "menyetujui" : "menolak"}`;
-      onNotify(msg, "error");
-    } finally {
-      setVerifyDialog(null);
     }
   };
 
@@ -183,6 +178,12 @@ export const ScheduleView: React.FC<ScheduleViewProps> = ({
   const [progressError, setProgressError] = useState("");
   const [isExporting, setIsExporting] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+  const { ask } = useConfirmation();
+  const draft = JSON.stringify([updateDate, progressStatus, progressStage, realizationInput, updateNote]);
+  const [savedDraft, setSavedDraft] = useState(draft);
+  const [savedPhotos, setSavedPhotos] = useState<File[]>([]);
+  useDirtyForm(!isLocked && (draft !== savedDraft || (photos.length > 0 && photos !== savedPhotos)));
 
   const handleProgressSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -215,7 +216,7 @@ export const ScheduleView: React.FC<ScheduleViewProps> = ({
       return;
     }
 
-    void onSaveProgressProp({
+    const progress = {
       tanggal: updateDate,
       status: progressStatus,
       tahap: progressStage.trim(),
@@ -223,7 +224,14 @@ export const ScheduleView: React.FC<ScheduleViewProps> = ({
       catatan: updateNote.trim(),
       hasPhoto: true,
       photoFiles: photos,
-    });
+    };
+    ask({ title: "Simpan realisasi?", message: `Tambahkan realisasi ${val} ${program.satuan} untuk “${program.nama}”?`,
+      confirmLabel: "Ya, Simpan", onConfirm: async () => {
+        if (await onSaveProgressProp(progress)) {
+          setSavedDraft(draft);
+          setSavedPhotos(photos);
+        }
+      } });
   };
 
   const handleTriggerMarkComplete = () => {
@@ -241,7 +249,9 @@ export const ScheduleView: React.FC<ScheduleViewProps> = ({
       return;
     }
 
-    void onMarkCompleteProp(program, true);
+    ask({ title: "Selesaikan kegiatan?", danger: true,
+      message: `“${program.nama}” akan dikunci dan tidak dapat diedit kembali. Isian realisasi yang belum disimpan tidak akan ditambahkan.`,
+      confirmLabel: "Ya, Selesaikan", onConfirm: () => onMarkCompleteProp(program, true) });
   };
 
   const handleDownloadPdf = async () => {
@@ -410,6 +420,8 @@ export const ScheduleView: React.FC<ScheduleViewProps> = ({
               : "Masukkan alasan penolakan laporan biaya ini:"
             : ""
         }
+        danger={verifyDialog?.decision === "REJECTED"}
+        showReasonInput={verifyDialog?.decision === "REJECTED"}
         onConfirm={handleVerifyConfirm}
         onCancel={handleVerifyCancel}
         confirmLabel={

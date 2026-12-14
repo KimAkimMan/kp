@@ -1,3 +1,8 @@
+vi.mock("@/app/components/ui/ConfirmationProvider", () => ({
+  useDraft: (_values: unknown[], close: () => void) => close,
+  useConfirmation: () => ({ discard: (leave: () => void) => leave(), ask: vi.fn() }),
+}));
+
 import React, { type ReactElement, type ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { FieldSurvey, Program, User } from "@/app/types";
@@ -115,8 +120,13 @@ describe("Mufakat frontend roundtrips", () => {
     expect(api.surveys.update).toHaveBeenCalledWith("s-1", expect.objectContaining({ tinggi: 2 }));
   });
   it("does not assign a calendar period or a year-based code during conversion", async () => {
-    await useTestApp().handleCreateProgramFromSurvey({ ...survey, workflowStatus: "DIVERIFIKASI" }, { operatorPengelolaId: null });
+    await expect(useTestApp().handleCreateProgramFromSurvey({ ...survey, workflowStatus: "DIVERIFIKASI" }, { operatorPengelolaId: null })).resolves.toBe(true);
     expect(api.surveys.convert).toHaveBeenCalledWith("s-1", expect.objectContaining({ periode: "", kode: expect.stringMatching(/^PKP-[a-f0-9-]{36}$/), operatorPengelolaId: null }));
+  });
+  it("keeps conversion open and stays on the survey when the server refuses it", async () => {
+    api.surveys.convert.mockRejectedValueOnce(new Error("failed"));
+    await expect(useTestApp().handleCreateProgramFromSurvey({ ...survey, workflowStatus: "DIVERIFIKASI" })).resolves.toBe(false);
+    expect(state.updates.get(1)).not.toHaveBeenCalled();
   });
   it("forwards the operator period and explicit target revision reason", async () => {
     await useTestApp().handleSaveSchedule({ periode: "2029", target: 30, targetChangeReason: "Lingkup bertambah" });

@@ -1,5 +1,7 @@
 "use client";
 
+import { useDraft, useConfirmation } from "@/app/components/ui/ConfirmationProvider";
+
 import React, { useState } from "react";
 import { ClipboardCheck, AlertTriangle } from "lucide-react";
 import { FieldSurvey, Program, User } from "../../../types";
@@ -94,6 +96,11 @@ export function SurveyFormSection({
     buildSurvey,
   } = form;
 
+  const reset = useDraft([selectedProgramId, namaKegiatan, kategori, tanggal, surveyor,
+    kontakPendamping, kecamatan, desaKelurahan, detailLokasi, koordinat, kondisi, tipeKonstruksi,
+    volume, estimasiBiaya, tingkatUrgensi, uraianTemuan, rekomendasi, status, Boolean(photoFile)], resetForm);
+  const { discard } = useConfirmation();
+
   if (activeTab !== "form") return null;
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -106,12 +113,12 @@ export function SurveyFormSection({
       title: editingId ? "Perbarui Data Survey" : "Simpan Survey Baru",
       message: editingId ? "Yakin ingin memperbarui data survey ini?" : "Yakin ingin menyimpan survey baru ini?",
       onConfirm: async () => {
-        setConfirmDialog(null);
         try {
           await onSaveSurvey(survey, photoFile ?? undefined);
           resetForm();
           form.setActiveTab("list");
         } catch (error) {
+          setConfirmDialog(null);
           setErrorMessage(error instanceof Error ? error.message : "Survey gagal disimpan.");
         }
       },
@@ -135,10 +142,10 @@ export function SurveyFormSection({
         {editingId && (
           <button
             type="button"
-            onClick={() => {
+            onClick={() => discard(() => {
               resetForm();
               onCancelEdit?.();
-            }}
+            })}
             className="px-3 py-1.5 rounded-lg text-xs font-bold bg-[#E8F2F8] text-[#1E4E8C] hover:bg-[#D5E6F3] transition"
           >
             Batal Edit & Buat Baru
@@ -224,7 +231,7 @@ export function SurveyFormSection({
         <div className="pt-5 border-t border-[#EAF0F4] flex flex-col sm:flex-row justify-end items-center gap-3">
           <button
             type="button"
-            onClick={resetForm}
+            onClick={reset}
             className="w-full sm:w-auto px-5 py-2.5 rounded-xl text-xs font-bold text-[#65778B] hover:text-[#143965] hover:bg-[#F4F7FA] border border-[#CCD9E4] transition text-center"
           >
             Reset Formulir

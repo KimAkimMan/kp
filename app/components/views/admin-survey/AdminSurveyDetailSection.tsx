@@ -116,19 +116,6 @@ export function AdminSurveyDetailSection({
 
   if (!detailSurvey) return null;
 
-  const askForReviewReason = (
-    action: (survey: FieldSurvey, reason: string) => void,
-    prompt: string,
-  ) => {
-    const reason = window.prompt(prompt);
-    if (reason === null) return;
-    if (!reason.trim()) {
-      window.alert("Alasan penolakan atau revisi wajib diisi.");
-      return;
-    }
-    action(detailSurvey, reason.trim());
-  };
-
   return (
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
@@ -236,7 +223,7 @@ export function AdminSurveyDetailSection({
                 </button>
                 <button
                   type="button"
-                  onClick={() => askForReviewReason(onRequestRevision, "Masukkan alasan revisi hasil survey:")}
+                  onClick={() => onRequestRevision(detailSurvey)}
                   className="px-4 py-2 rounded-xl text-xs font-bold bg-[#FFF3E8] text-[#BD6C1E] border border-[#FCDDC0] hover:bg-[#FFE8D2] flex items-center gap-1.5"
                 >
                   <RotateCcw className="w-4 h-4" />
@@ -244,7 +231,7 @@ export function AdminSurveyDetailSection({
                 </button>
                 <button
                   type="button"
-                  onClick={() => askForReviewReason(onRejectSurvey, "Masukkan alasan penolakan hasil survey:")}
+                  onClick={() => onRejectSurvey(detailSurvey)}
                   className="px-4 py-2 rounded-xl text-xs font-bold bg-[#FDEEED] text-[#BD493B] border border-[#F8C8C4] hover:bg-[#FBE0DE] flex items-center gap-1.5"
                 >
                   <X className="w-4 h-4" />

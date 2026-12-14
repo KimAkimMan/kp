@@ -12,7 +12,7 @@ import { DashboardPimpinanSection } from "./dashboard/DashboardPimpinanSection";
 import { DashboardBudgetSection } from "./dashboard/DashboardBudgetSection";
 import { DashboardProgramList } from "./dashboard/DashboardProgramList";
 import { DashboardAdminDeletePanel } from "./dashboard/DashboardAdminDeletePanel";
-import { DeleteConfirmModal } from "./dashboard/DeleteConfirmModal";
+import { ConfirmDialog } from "../ui/ConfirmDialog";
 
 interface DashboardViewProps {
   currentUser: User;
@@ -47,6 +47,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     liveAdviceRecords,
     isLoading,
     isSubmittingAdvice,
+    isDeleting,
     selectedAdviceProgramId,
     setSelectedAdviceProgramId,
     adviceText,
@@ -220,7 +221,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           onNavigateToAdminSurvey={() => onNavigate("adminsurvey")}
           onDeleteSurvey={onDeleteSurvey || (() => {})}
           setConfirmDeleteSurveyId={setConfirmDeleteSurveyId}
-          isDeleting={false}
+          isDeleting={isDeleting}
         />
       )}
 
@@ -295,32 +296,32 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           })}
           adminSearchTerm={adminSearchTerm}
           setAdminSearchTerm={setAdminSearchTerm}
-          isDeleting={false}
+          isDeleting={isDeleting}
           onDeleteProgram={(p: Program) => setConfirmDeleteProgram(p)}
           setConfirmDeleteProgram={setConfirmDeleteProgram}
         />
       )}
 
       {confirmDeleteProgram && (
-        <DeleteConfirmModal
+        <ConfirmDialog
           open={true}
           title="Hapus Kegiatan"
           message={`Apakah Anda yakin ingin menghapus kegiatan "${confirmDeleteProgram.nama}"? Data ini akan dihapus secara permanen dari server.`}
           onConfirm={handleConfirmDeleteProgram}
           onCancel={() => setConfirmDeleteProgram(null)}
-          isDeleting={false}
+          danger
           confirmLabel="Ya, Hapus"
         />
       )}
 
       {confirmDeleteSurveyId && (
-        <DeleteConfirmModal
+        <ConfirmDialog
           open={true}
           title="Hapus Survey Lapangan"
           message="Apakah Anda yakin ingin menghapus data survey lapangan ini?"
           onConfirm={handleConfirmDeleteSurvey}
           onCancel={() => setConfirmDeleteSurveyId(null)}
-          isDeleting={false}
+          danger
           confirmLabel="Ya, Hapus"
         />
       )}

@@ -1,3 +1,8 @@
+vi.mock("@/app/components/ui/ConfirmationProvider", () => ({
+  useDraft: (_values: unknown[], close: () => void) => close,
+  useConfirmation: () => ({ discard: (leave: () => void) => leave(), ask: vi.fn() }),
+}));
+
 import React, { type ReactElement, type ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { FieldSurvey, User } from "@/app/types";

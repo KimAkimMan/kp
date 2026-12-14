@@ -1,5 +1,7 @@
 "use client";
 
+import { useConfirmation, useDirtyForm } from "@/app/components/ui/ConfirmationProvider";
+
 import React, { useState } from "react";
 import {
   User,
@@ -12,7 +14,6 @@ import {
   Clock,
   Save,
   Lock,
-  LogOut,
 } from "lucide-react";
 import { User as UserType, AdviceRecord } from "../../types";
 import { authApi } from "@/lib/api";
@@ -20,13 +21,15 @@ import { ApiClientError } from "@/lib/api/client";
 
 interface ProfileViewProps {
   currentUser: UserType;
+  onProfileSaved: (changes: Pick<UserType, "nama" | "email">) => void;
+  onNotify: (message: string, type?: "success" | "error") => void;
   adviceRecords: AdviceRecord[];
   onUpdateAdviceStatus: (id: string, newStatus: string) => void;
   onNavigateToProgram: (programId: number) => void;
 }
 
 export const ProfileView: React.FC<ProfileViewProps> = ({
-  currentUser,
+  currentUser, onNotify, onProfileSaved,
   adviceRecords,
   onUpdateAdviceStatus,
   onNavigateToProgram,
@@ -47,40 +50,72 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
   const [profileLoading, setProfileLoading] = useState(false);
   const [passwordLoading, setPasswordLoading] = useState(false);
 
-  const handleUpdateProfile = async (e: React.FormEvent) => {
+  const { ask, discard } = useConfirmation();
+  const dirty = (editingProfile && (profileNama !== currentUser.nama || profileEmail !== currentUser.email)) ||
+    (editingPassword && Boolean(currentPassword || newPassword || confirmPassword));
+  useDirtyForm(dirty);
+  const switchForm = (mode?: "profile" | "password") => {
+    if ((mode === "profile" && editingProfile) || (mode === "password" && editingPassword)) return;
+    discard(() => {
+      setEditingProfile(mode === "profile");
+      setEditingPassword(mode === "password");
+      setProfileNama(currentUser.nama);
+      setProfileEmail(currentUser.email);
+      setCurrentPassword("");
+      setNewPassword("");
+      setConfirmPassword("");
+      setProfileError("");
+      setPasswordError("");
+    }, dirty);
+  };
+
+  const handleUpdateProfile = (e: React.FormEvent) => {
     e.preventDefault();
     setProfileError("");
+    ask({ title: "Simpan profil?", message: "Perbarui nama dan email akun Anda?",
+      confirmLabel: "Ya, Simpan", onConfirm: saveProfile });
+  };
+
+  const saveProfile = async () => {
     try {
       setProfileLoading(true);
       await authApi.updateProfile({ nama: profileNama, email: profileEmail });
+      onProfileSaved({ nama: profileNama, email: profileEmail });
+      onNotify("Profil berhasil diperbarui.");
       setEditingProfile(false);
     } catch (error) {
-      setProfileError(
-        error instanceof ApiClientError ? error.message : "Gagal memperbarui profil.",
-      );
+      const message = error instanceof ApiClientError ? error.message : "Gagal memperbarui profil.";
+      setProfileError(message);
+      onNotify(message, "error");
     } finally {
       setProfileLoading(false);
     }
   };
 
-  const handleChangePassword = async (e: React.FormEvent) => {
+  const handleChangePassword = (e: React.FormEvent) => {
     e.preventDefault();
     setPasswordError("");
     if (newPassword !== confirmPassword) {
       setPasswordError("Konfirmasi kata sandi baru tidak cocok.");
       return;
     }
+    ask({ title: "Ganti kata sandi?", message: "Gunakan kata sandi baru untuk masuk ke akun Anda?",
+      confirmLabel: "Ya, Ganti", onConfirm: savePassword });
+  };
+
+  const savePassword = async () => {
     try {
       setPasswordLoading(true);
       await authApi.changePassword({ currentPassword, newPassword });
+      onNotify("Kata sandi berhasil diubah.");
       setEditingPassword(false);
       setCurrentPassword("");
       setNewPassword("");
       setConfirmPassword("");
     } catch (error) {
-      setPasswordError(
-        error instanceof ApiClientError ? error.message : "Gagal mengubah kata sandi.",
-      );
+      const message = error instanceof ApiClientError ? error.message : "Gagal mengubah kata sandi.";
+      setPasswordError(message);
+      onNotify(message, "error");
     } finally {
       setPasswordLoading(false);
     }
@@ -147,19 +182,13 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
 
         <div className="flex gap-3 pt-4 border-t border-[#EAF0F4]">
           <button
-            onClick={() => {
-              setEditingProfile(true);
-              setEditingPassword(false);
-            }}
+            onClick={() => switchForm("profile")}
             className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-[#E8F2F8] text-[#1E4E8C] hover:bg-[#D8EAF5] transition"
           >
             <Save className="w-3.5 h-3.5" /> Ubah Profil
           </button>
           <button
-            onClick={() => {
-              setEditingPassword(true);
-              setEditingProfile(false);
-            }}
+            onClick={() => switchForm("password")}
             className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-[#E8F2F8] text-[#1E4E8C] hover:bg-[#D8EAF5] transition"
           >
             <Lock className="w-3.5 h-3.5" /> Ganti Kata Sandi
@@ -374,12 +403,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
             <div className="flex gap-3 justify-end pt-4 border-t border-[#EAF0F4]">
               <button
                 type="button"
-                onClick={() => {
-                  setEditingProfile(false);
-                  setProfileNama(currentUser.nama);
-                  setProfileEmail(currentUser.email);
-                  setProfileError("");
-                }}
+                onClick={() => switchForm()}
                 className="px-4 py-2 rounded-xl text-sm font-semibold bg-[#F0F4F8] text-[#35536F] hover:bg-[#E1E9F0] transition"
               >
                 Batal
@@ -449,13 +473,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
             <div className="flex gap-3 justify-end pt-4 border-t border-[#EAF0F4]">
               <button
                 type="button"
-                onClick={() => {
-                  setEditingPassword(false);
-                  setCurrentPassword("");
-                  setNewPassword("");
-                  setConfirmPassword("");
-                  setPasswordError("");
-                }}
+                onClick={() => switchForm()}
                 className="px-4 py-2 rounded-xl text-sm font-semibold bg-[#F0F4F8] text-[#35536F] hover:bg-[#E1E9F0] transition"
               >
                 Batal

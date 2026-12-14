@@ -80,7 +80,7 @@ export interface UseAppStateReturn {
   handleVerifySurvey: (survey: FieldSurvey) => Promise<void>;
   handleRejectSurvey: (survey: FieldSurvey, reason?: string) => Promise<void>;
   handleRequestRevision: (survey: FieldSurvey, reason?: string) => Promise<void>;
-  handleCreateProgramFromSurvey: (survey: FieldSurvey, customData?: Partial<Program>) => Promise<void>;
+  handleCreateProgramFromSurvey: (survey: FieldSurvey, customData?: Partial<Program>) => Promise<boolean>;
   handleSaveSchedule: (data: Partial<Program>) => Promise<void>;
   handleSaveProgress: (progressData: {
     tanggal: string;
@@ -91,7 +91,7 @@ export interface UseAppStateReturn {
     hasPhoto: boolean;
     fotoUrls?: string[];
     photoFiles?: File[];
-  }) => Promise<void>;
+  }) => Promise<boolean>;
   handleMarkComplete: (program: Program, hasPhoto: boolean) => Promise<void>;
   handleVerifyCost: (costId: number, decision: "APPROVED" | "REJECTED", rejectionReason?: string) => Promise<void>;
   handleSaveCost: (costData: { tanggal: string; tahap: string; uraian: string; nominal: number; hasProof: boolean }) => Promise<void>;
@@ -382,7 +382,6 @@ export function useAppState(): UseAppStateReturn {
 
   const handleDeleteAssignment = async (programId: number, assignmentId: number) => {
     if (!currentUser || currentUser.role !== "Admin") return;
-    if (!window.confirm("Yakin ingin menghapus penugasan ini?")) return;
     try {
       await programApi.removeAssignment(programId, assignmentId);
       await refreshPrograms();
@@ -537,7 +536,7 @@ export function useAppState(): UseAppStateReturn {
       await refreshSurveys();
       showToast(`Survey ${survey.kodeSurvey} telah ditolak.`);
     } catch (error) {
-      showToast(error instanceof ApiClientError ? error.message : "Penolakan survey gagal.", "error");
+      throw new Error(error instanceof ApiClientError ? error.message : "Penolakan survey gagal.");
     }
   };
 
@@ -551,7 +550,7 @@ export function useAppState(): UseAppStateReturn {
       await refreshSurveys();
       showToast(`Survey ${survey.kodeSurvey} diminta revisi.`);
     } catch (error) {
-      showToast(error instanceof ApiClientError ? error.message : "Permintaan revisi gagal.", "error");
+      throw new Error(error instanceof ApiClientError ? error.message : "Permintaan revisi gagal.");
     }
   };
 
@@ -559,7 +558,7 @@ export function useAppState(): UseAppStateReturn {
     const workflow = getSurveyWorkflow(survey);
     if (!workflow.isVerified || workflow.isConverted) {
       showToast("Survey harus sudah diverifikasi dan belum dikonversi sebelum dijadikan kegiatan.", "error");
-      return;
+      return false;
     }
     const newKode = `PKP-${crypto.randomUUID()}`;
     try {
@@ -576,8 +575,10 @@ export function useAppState(): UseAppStateReturn {
       await Promise.all([refreshPrograms(), refreshSurveys()]);
       showToast(`Kegiatan baru dari survey "${survey.namaKegiatan}" berhasil dibuat di Master Kegiatan!`);
       setCurrentPage("masteractivities");
+      return true;
     } catch (error) {
       showToast(error instanceof ApiClientError ? error.message : "Konversi survey gagal.", "error");
+      return false;
     }
   };
 
@@ -700,7 +701,7 @@ export function useAppState(): UseAppStateReturn {
       const program = programs.find((p) => p.id === selectedProgramId);
       if (!program) {
         showToast("Program tidak ditemukan.", "error");
-        return;
+        return false;
       }
       if (progressData.photoFiles && progressData.photoFiles.length > 0) {
         for (const photoFile of progressData.photoFiles) {
@@ -730,7 +731,7 @@ export function useAppState(): UseAppStateReturn {
           } catch (err) {
             await discardUploadedDrafts();
             showToast(`Gagal mengupload foto progres: ${err instanceof Error ? err.message : String(err)}`, "error");
-            return;
+            return false;
           }
           await apiClient.post<ApiResponse<unknown>>(
             `/programs/${selectedProgramId}/progress`,
@@ -752,9 +753,11 @@ export function useAppState(): UseAppStateReturn {
       });
       await refreshPrograms();
       showToast("Realisasi berhasil disimpan dan ringkasan diperbarui.");
+      return true;
     } catch (error) {
       await discardUploadedDrafts();
       showToast(error instanceof ApiClientError ? error.message : "Realisasi gagal disimpan.", "error");
+      return false;
     }
   };
 

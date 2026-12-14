@@ -1,5 +1,7 @@
 "use client";
 
+import { useConfirmation, useDraft, useEscapeClose } from "@/app/components/ui/ConfirmationProvider";
+
 import React from "react";
 import { FieldSurvey, Program, User, PageType } from "../../types";
 import { currency } from "../../utils/helpers";
@@ -20,7 +22,7 @@ interface AdminSurveyViewProps {
   onCreateProgramFromSurvey: (
     survey: FieldSurvey,
     customData?: Partial<Program>
-  ) => void;
+  ) => Promise<boolean>;
   onViewProgram?: (programId: number) => void;
 }
 
@@ -35,6 +37,7 @@ export const AdminSurveyView: React.FC<AdminSurveyViewProps> = ({
   onCreateProgramFromSurvey,
   onViewProgram,
 }) => {
+  const { ask } = useConfirmation();
   const form = useAdminSurveyForm({ currentUser, programs, surveys, operators });
 
   const {
@@ -99,11 +102,15 @@ export const AdminSurveyView: React.FC<AdminSurveyViewProps> = ({
     operatorPengelolaId: number | null;
     operatorPengelola: string | null;
   }) => {
-    const surveyForConversion = form.detailSurvey || convertingSurvey
-    if (!surveyForConversion) return
-    onCreateProgramFromSurvey(surveyForConversion, data);
-    setConvertingSurvey(null);
-    setSelectedSurveyId(null);
+    if (!convertingSurvey) return;
+    ask({ title: "Masukkan ke Master Kegiatan?",
+      message: `Simpan “${data.nama}” ${data.operatorPengelola ? `dengan operator ${data.operatorPengelola}` : "tanpa penugasan operator"}?`,
+      confirmLabel: "Ya, Simpan", onConfirm: async () => {
+        if (await onCreateProgramFromSurvey(convertingSurvey, data)) {
+          setConvertingSurvey(null);
+          setSelectedSurveyId(null);
+        }
+      } });
   };
 
   const detailWorkflow = getSurveyWorkflow(form.detailSurvey ?? { programId: null });
@@ -120,9 +127,14 @@ export const AdminSurveyView: React.FC<AdminSurveyViewProps> = ({
           isVerified={detailWorkflow.isVerified}
           canVerify={detailWorkflow.canVerify}
           onClose={() => setSelectedSurveyId(null)}
-          onVerifySurvey={onVerifySurvey}
-          onRejectSurvey={onRejectSurvey}
-          onRequestRevision={onRequestRevision}
+          onVerifySurvey={survey => ask({ title: "Verifikasi survey?", message: `Setujui hasil survey “${survey.namaKegiatan}”?`,
+            confirmLabel: "Ya, Verifikasi", onConfirm: () => onVerifySurvey(survey) })}
+          onRejectSurvey={survey => ask({ title: "Tolak survey?", message: survey.namaKegiatan,
+            showReasonInput: true, danger: true, confirmLabel: "Tolak",
+            onConfirm: reason => onRejectSurvey(survey, reason) })}
+          onRequestRevision={survey => ask({ title: "Minta revisi survey?", message: survey.namaKegiatan,
+            showReasonInput: true, danger: false, confirmLabel: "Minta Revisi",
+            onConfirm: reason => onRequestRevision(survey, reason) })}
           onOpenConversionModal={handleOpenConversionModal}
         />
       ) : (
@@ -218,7 +230,7 @@ export const AdminSurveyView: React.FC<AdminSurveyViewProps> = ({
       )}
 
       {convertingSurvey && (
-        <AdminSurveyConversionModal
+        <ConversionForm
           convertingSurvey={convertingSurvey}
           operators={operators}
           convertedNama={convertedNama}
@@ -246,3 +258,10 @@ export const AdminSurveyView: React.FC<AdminSurveyViewProps> = ({
     </div>
   );
 };
+
+function ConversionForm(props: React.ComponentProps<typeof AdminSurveyConversionModal>) {
+  const close = useDraft([props.convertedNama, props.convertedPagu, props.convertedTarget,
+    props.convertedSatuan, props.convertedOperatorId], props.onClose);
+  useEscapeClose(close);
+  return <AdminSurveyConversionModal {...props} onClose={close} />;
+}

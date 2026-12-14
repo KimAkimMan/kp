@@ -1,5 +1,7 @@
 "use client";
 
+import { useDraft } from "@/app/components/ui/ConfirmationProvider";
+
 import { isAvailableOperator } from "@/app/utils/helpers";
 import React, { useState } from "react";
 import { AlertCircle } from "lucide-react";
@@ -47,6 +49,8 @@ export const ActivityModal: React.FC<ActivityModalProps> = ({
   const units = VOLUME_UNITS.filter((u) => u.value !== LAINNYA_UNIT);
   const [error, setError] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const close = useDraft([kategori, nama, satuan, pagu, kecamatan, desa, detailLokasi, operatorId, assignmentReason], onClose);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -108,7 +112,7 @@ export const ActivityModal: React.FC<ActivityModalProps> = ({
   return (
     <ModalFrame
       title={activity ? "Ubah Master Kegiatan" : "Tambah Master Kegiatan"}
-      onClose={onClose}
+      onClose={close}
     >
       <form onSubmit={handleSubmit} className="space-y-4">
         <div>
@@ -269,7 +273,7 @@ export const ActivityModal: React.FC<ActivityModalProps> = ({
         <div className="flex justify-end gap-2.5 pt-4 border-t border-[#EAF0F4]">
           <button
             type="button"
-            onClick={onClose}
+            onClick={close}
             className="px-4 py-2.5 rounded-xl text-sm font-semibold bg-[#E8F2F8] text-[#1E4E8C] hover:bg-[#D8EAF5]"
           >
             Batal

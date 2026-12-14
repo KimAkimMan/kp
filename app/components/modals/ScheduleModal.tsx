@@ -1,5 +1,7 @@
 "use client";
 
+import { useDraft } from "@/app/components/ui/ConfirmationProvider";
+
 import React, { useState } from "react";
 import { AlertCircle } from "lucide-react";
 import { FieldSurvey, Program } from "../../types";
@@ -121,6 +123,8 @@ export const ScheduleModal: React.FC<ScheduleModalProps> = ({
     return u;
   };
 
+  const close = useDraft([volume, adjustTarget, targetChangeReason, targetVolume, penyedia, direktur, nilaiKontrak, pagu, noKontrak, tanggalMulai, tanggalSelesai, kondisiJalan], onClose);
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
 
@@ -230,7 +234,7 @@ export const ScheduleModal: React.FC<ScheduleModalProps> = ({
   };
 
   return (
-    <ModalFrame title="Isi & Sesuaikan Data Kegiatan" onClose={onClose}>
+    <ModalFrame title="Isi & Sesuaikan Data Kegiatan" onClose={close}>
       <form onSubmit={handleSubmit} className="space-y-4">
         <div className="bg-[#F6F9FB] border border-[#E0EBF2] p-4 rounded-xl text-xs space-y-1.5">
           <div>
@@ -442,7 +446,7 @@ export const ScheduleModal: React.FC<ScheduleModalProps> = ({
         <div className="flex justify-end gap-2.5 pt-4 border-t border-[#EAF0F4]">
           <button
             type="button"
-            onClick={onClose}
+            onClick={close}
             className="px-4 py-2.5 rounded-xl text-sm font-semibold bg-[#E8F2F8] text-[#1E4E8C] hover:bg-[#D8EAF5]"
           >
             Batal
