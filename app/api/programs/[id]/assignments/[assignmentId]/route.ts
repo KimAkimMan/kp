@@ -12,7 +12,7 @@ type Context = { params: Promise<{ id: string; assignmentId: string }> };
 export async function POST(request: NextRequest, context: Context) {
   return handleRoute(
     async () => {
-      const { assignmentId } = await context.params;
+      const { id, assignmentId } = await context.params;
       const user = await requireRole("OPERATOR");
       const rateLimit = await operationRateLimiter.check(request, user.id);
       if (!rateLimit.allowed) {
@@ -22,6 +22,7 @@ export async function POST(request: NextRequest, context: Context) {
       const result = await programAssignmentService.accept(
         assignmentIdNum,
         user.id,
+        parsePositiveId(id),
       );
       return successResponse(result, 200);
     },

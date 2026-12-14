@@ -109,6 +109,7 @@ export const userRepository = {
       if (input.role !== undefined && input.role !== "Admin") {
         await assertNotLastActiveAdmin(tx, id);
       }
+      if (input.role !== undefined && input.role !== "Operator") await assertNoActivePrograms(tx, id);
       const user = await tx.user.update({
         where: { id },
         data: {
@@ -137,6 +138,7 @@ export const userRepository = {
   delete(id: number) {
     return prisma.$transaction(async (tx) => {
       await assertNotLastActiveAdmin(tx, id);
+      await assertNoActivePrograms(tx, id);
       return tx.user.update({
         where: { id },
         data: { deletedAt: new Date(), isActive: false },
@@ -151,3 +153,15 @@ export const userRepository = {
     });
   },
 };
+
+async function assertNoActivePrograms(tx: Prisma.TransactionClient, id: number) {
+  // Serialize with the operator check performed by assignment writers.
+  await tx.$queryRawUnsafe("SELECT id FROM `User` WHERE id = ? FOR UPDATE", id);
+  const owned = await tx.program.findFirst({
+    where: { operatorPengelolaId: id, deletedAt: null, status: { not: "SELESAI_DIKERJAKAN" } },
+    select: { nama: true },
+  });
+  if (owned) {
+    throw new ApiError("ACTIVE_PROGRAM_OWNER", `Alihkan atau lepaskan penugasan kegiatan “${owned.nama}” terlebih dahulu.`, 409);
+  }
+}

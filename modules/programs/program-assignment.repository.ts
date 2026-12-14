@@ -62,7 +62,7 @@ export const programAssignmentRepository = {
     if (programId !== undefined && located.programId !== programId) throw new ApiError("ASSIGNMENT_NOT_FOUND", "Penugasan bukan milik kegiatan ini.", 404);
     if (!actorId) throw new ApiError("FORBIDDEN", "Pelaku perubahan wajib diketahui.", 403);
     return prisma.$transaction(async (tx) => {
-      await lockProgram(tx, located.programId);
+      await lockEditableProgram(tx, located.programId);
       await requireActiveProgramActor(tx, actorId, ["ADMIN"]);
       const current = await tx.programAssignment.findUnique({ where: { id } });
       if (!current || current.programId !== located.programId) throw new ApiError("ASSIGNMENT_NOT_FOUND", "Penugasan tidak ditemukan.", 404);
@@ -75,30 +75,14 @@ export const programAssignmentRepository = {
   },
 
   async delete(id: number, actorId: number, programId?: number) {
-    const located = await this.findById(id);
-    if (programId !== undefined && located.programId !== programId) throw new ApiError("ASSIGNMENT_NOT_FOUND", "Penugasan bukan milik kegiatan ini.", 404);
-    return prisma.$transaction(async (tx) => {
-      const program = await lockProgram(tx, located.programId);
-      const assignment = await tx.programAssignment.findUnique({ where: { id } });
-      if (!assignment || assignment.programId !== program.id) throw new ApiError("ASSIGNMENT_NOT_FOUND", "Penugasan tidak ditemukan.", 404);
-      await requireActiveProgramActor(tx, actorId, ["ADMIN"]);
-      const clearsOwner = program.operatorPengelolaId === assignment.operatorId && (assignment.status === "DITUGASKAN" || assignment.status === "DITERIMA");
-      if (clearsOwner) {
-        await tx.program.update({ where: { id: program.id, deletedAt: null },
-          data: { operatorPengelolaId: null, operatorPengelola: null } });
-      }
-      await tx.auditLog.create({ data: { userId: actorId, action: "DELETE", entity: "ProgramAssignment", entityId: String(id),
-        details: { programId: program.id, operatorId: assignment.operatorId, oldOwnerId: program.operatorPengelolaId,
-          newOwnerId: clearsOwner ? null : program.operatorPengelolaId, reason: "Hapus penugasan" } } });
-      return tx.programAssignment.delete({ where: { id } });
-    });
+    return this.release(id, actorId, true, programId);
   },
 
   async accept(assignmentId: number, operatorId: number, programId?: number) {
     const located = await this.findById(assignmentId);
     if (programId !== undefined && located.programId !== programId) throw new ApiError("ASSIGNMENT_NOT_FOUND", "Penugasan bukan milik kegiatan ini.", 404);
     return prisma.$transaction(async (tx) => {
-      const program = await lockProgram(tx, located.programId);
+      const program = await lockEditableProgram(tx, located.programId);
       const assignment = await tx.programAssignment.findUnique({ where: { id: assignmentId } });
       if (!assignment || assignment.programId !== program.id) throw new ApiError("ASSIGNMENT_NOT_FOUND", "Penugasan tidak ditemukan.", 404);
       await requireActiveProgramActor(tx, operatorId, ["OPERATOR"]);
@@ -120,7 +104,7 @@ export const programAssignmentRepository = {
     const located = await this.findById(assignmentId);
     if (programId !== undefined && located.programId !== programId) throw new ApiError("ASSIGNMENT_NOT_FOUND", "Penugasan bukan milik kegiatan ini.", 404);
     return prisma.$transaction(async (tx) => {
-      const program = await lockProgram(tx, located.programId);
+      const program = await lockEditableProgram(tx, located.programId);
       const assignment = await tx.programAssignment.findUnique({ where: { id: assignmentId } });
       if (!assignment || assignment.programId !== program.id) throw new ApiError("ASSIGNMENT_NOT_FOUND", "Penugasan tidak ditemukan.", 404);
       // Never trust the caller's boolean as an authorization bypass.
@@ -144,3 +128,11 @@ export const programAssignmentRepository = {
     });
   },
 };
+
+async function lockEditableProgram(...args: Parameters<typeof lockProgram>) {
+  const program = await lockProgram(...args);
+  if (program.status === "SELESAI_DIKERJAKAN") {
+    throw new ApiError("PROGRAM_COMPLETED", "Penugasan kegiatan yang sudah selesai tidak dapat diubah.", 409);
+  }
+  return program;
+}

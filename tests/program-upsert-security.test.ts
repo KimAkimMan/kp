@@ -20,7 +20,7 @@ const body = {
 
 function setup(row: typeof existing | null = existing) {
   const tx = {
-    $queryRawUnsafe: vi.fn().mockResolvedValue(row ? [{ id: row.id }] : []),
+$queryRawUnsafe: vi.fn().mockImplementation(async (sql: string, id: number) => sql.includes("User") ? [{ id }] : row ? [{ id: row.id }] : []),
     user: { findFirst: vi.fn().mockImplementation(async ({ where }) => ({
       id: where.id, nama: `Operator ${where.id}`, role: where.id === 1 ? "ADMIN" : "OPERATOR",
     })) },

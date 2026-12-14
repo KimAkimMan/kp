@@ -1,3 +1,4 @@
+import { lockEligibleOperator } from "../programs/program-mutation.guard";
 import { surveyRepository } from "./survey.repository";
 import { ApiError } from "@/lib/http/api-error";
 import { randomUUID } from "node:crypto";
@@ -181,6 +182,7 @@ export const surveyService = {
       if (targetOperatorId !== null && !targetOperator) {
         throw new ApiError("OPERATOR_NOT_FOUND", "Operator tidak ditemukan atau tidak aktif.", 404);
       }
+      if (targetOperatorId !== null) await lockEligibleOperator(tx, targetOperatorId);
       const targetOperatorName = targetOperator?.nama ?? null;
 
       // Pagu default dari estimasiBiaya survey, bisa di-override oleh input.pagu.

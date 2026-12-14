@@ -21,6 +21,7 @@ export async function requireActiveProgramActor(
     select: { id: true, nama: true, role: true },
   });
   if (!actor) throw new ApiError("FORBIDDEN", "Pengguna tidak aktif atau tidak berwenang mengubah kegiatan.", 403);
+  if (roles.length === 1 && roles[0] === "OPERATOR") await lockEligibleOperator(tx, id);
   return actor;
 }
 
@@ -157,4 +158,13 @@ export function assertProgramPatchFields(input: UpdateProgramInput, role: string
       throw new ApiError("FORBIDDEN", "Operator hanya dapat mengubah data teknis, jadwal, periode, dan anggaran kegiatan miliknya.", 403);
     }
   }
+}
+
+// A locking read sees the latest role even after an earlier transaction snapshot.
+export async function lockEligibleOperator(tx: Prisma.TransactionClient, id: number) {
+  const rows = await tx.$queryRawUnsafe<Array<{ id: number }>>(
+    "SELECT id FROM `User` WHERE id = ? AND role = ? AND isActive = true AND deletedAt IS NULL FOR UPDATE",
+    id, "Operator",
+  );
+  if (!rows.length) throw new ApiError("OPERATOR_NOT_FOUND", "Operator tidak ditemukan atau tidak aktif.", 404);
 }

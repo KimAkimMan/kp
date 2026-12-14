@@ -47,6 +47,7 @@ function setup(extra: Record<string, unknown> = {}) {
     programHistory: { create: vi.fn().mockResolvedValue({ id: 4 }) },
     programProgress: { create: vi.fn().mockResolvedValue({ id: 5 }) },
     programCost: {
+      findFirst: vi.fn().mockResolvedValue(null),
       create: vi.fn().mockResolvedValue({ id: 6 }), updateMany: vi.fn().mockResolvedValue({ count: 1 }),
       findUniqueOrThrow: vi.fn().mockResolvedValue({ id: 6, programId: 1, nominal: 10 }), findUnique: vi.fn(),
     },
@@ -121,9 +122,10 @@ describe("program mufakat K01 single-owner transaksi", () => {
   it("delete riwayat DILEPAS tidak mencabut owner dari penugasan baru operator yang sama", async () => {
     const { tx } = setup();
     tx.programAssignment.findUnique.mockResolvedValue({ ...assignment, status: "DILEPAS" });
-    await programAssignmentRepository.delete(2, 1, 1);
+    tx.programAssignment.updateMany.mockResolvedValue({ count: 0 });
+    await expect(programAssignmentRepository.delete(2, 1, 1)).rejects.toMatchObject({ code: "INVALID_ASSIGNMENT_STATUS" });
     expect(tx.program.update).not.toHaveBeenCalled();
-    expect(tx.programAssignment.delete).toHaveBeenCalledWith({ where: { id: 2 } });
+    expect(tx.programAssignment.delete).not.toHaveBeenCalled();
   });
   it("accept memeriksa assignment dan ownership ulang setelah lock", async () => {
     const { tx } = setup({ operatorPengelolaId: 9 });
@@ -311,4 +313,33 @@ describe("program mufakat progres immediate, biaya dan complete", () => {
     expect(tx.$queryRawUnsafe.mock.invocationCallOrder[0]).toBeLessThan(tx.programCost.updateMany.mock.invocationCallOrder[0]);
     expect(tx.program.update).not.toHaveBeenCalled();
   });
+});
+
+it.each(["accept", "delete", "release", "update"] as const)("arsip menolak %s", async (action) => {
+  const { tx } = setup({ status: "SELESAI_DIKERJAKAN" });
+  const task = action === "accept" ? programAssignmentRepository.accept(2, 7, 1)
+    : action === "delete" ? programAssignmentRepository.delete(2, 1, 1)
+    : action === "update" ? programAssignmentRepository.update(2, { notes: "edit" }, 1, 1)
+    : programAssignmentRepository.release(2, 7, false, 1);
+  await expect(task).rejects.toMatchObject({ code: "PROGRAM_COMPLETED" });
+  expect(tx.programAssignment.updateMany).not.toHaveBeenCalled();
+  expect(tx.program.update).not.toHaveBeenCalled();
+});
+
+it("hapus mempertahankan riwayat penugasan", async () => {
+  const { tx } = setup();
+  await programAssignmentRepository.delete(2, 1, 1);
+  expect(tx.programAssignment.delete).not.toHaveBeenCalled();
+  expect(tx.programAssignment.updateMany).toHaveBeenCalledWith(expect.objectContaining({
+    data: { status: "DILEPAS", releasedAt: expect.any(Date) },
+  }));
+});
+
+it("menahan penyelesaian sampai semua biaya diproses", async () => {
+  const { tx } = setup({ realisasi: 10 });
+  tx.programCost.findFirst.mockResolvedValue({ id: 6 });
+  await expect(programActions.markComplete(1, 7, "Operator")).rejects.toMatchObject({ code: "PENDING_COSTS" });
+  expect(tx.programCost.findFirst).toHaveBeenCalledWith({ where: { programId: 1, status: "DIAJUKAN" }, select: { id: true } });
+  expect(tx.program.update).not.toHaveBeenCalled();
+  expect(tx.programHistory.create).not.toHaveBeenCalled();
 });

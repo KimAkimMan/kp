@@ -256,6 +256,13 @@ export const programActions = {
       if (Number(program.realisasi) < Number(program.target)) {
         throw new ApiError("PROGRAM_NOT_READY_TO_COMPLETE", "Realisasi belum mencapai target.", 409);
       }
+      const pendingCost = await tx.programCost.findFirst({
+        where: { programId, status: "DIAJUKAN" },
+        select: { id: true },
+      });
+      if (pendingCost) {
+        throw new ApiError("PENDING_COSTS", "Proses semua pengajuan biaya yang menunggu verifikasi sebelum menyelesaikan kegiatan.", 409);
+      }
       const date = new Date();
       await tx.programHistory.create({
         data: {

@@ -43,6 +43,7 @@ function assignmentTx(owner: number | null = 7, other: { operatorId: number; ope
     user: { findFirst: vi.fn().mockImplementation(async ({ where }) => ({ id: where.id, nama: "Admin", role: "ADMIN" })) },
     program: { findFirst: vi.fn().mockResolvedValue({ id: 1, operatorPengelolaId: owner }), update: vi.fn() },
     programAssignment: { findUnique: vi.fn().mockResolvedValue(assignment),
+updateMany: vi.fn().mockResolvedValue({ count: 1 }), findUniqueOrThrow: vi.fn().mockResolvedValue(assignment),
       findFirst: vi.fn().mockResolvedValue(other), delete: vi.fn().mockResolvedValue(assignment) },
     auditLog: { create: vi.fn() },
   };
@@ -99,15 +100,15 @@ describe("A05 child reads follow parent access", () => {
 });
 
 describe("A14 assignment delete sync follows release", () => {
-  it("mengosongkan owner terakhir dan mencatat admin asli dalam transaksi sebelum delete", async () => {
+  it("mengosongkan owner terakhir dan mencatat admin asli dalam transaksi saat pelepasan", async () => {
     const tx = assignmentTx();
     await programAssignmentService.delete(2, { ...user("ADMIN"), id: 42 }, 1);
     expect(tx.program.update).toHaveBeenCalledWith({ where: { id: 1, deletedAt: null }, data: { operatorPengelolaId: null, operatorPengelola: null } });
     expect(tx.auditLog.create).toHaveBeenCalledWith({ data: {
-      userId: 42, action: "DELETE", entity: "ProgramAssignment", entityId: "2", details: { programId: 1, operatorId: 7, oldOwnerId: 7, newOwnerId: null, reason: "Hapus penugasan" },
+      userId: 42, action: "RELEASE", entity: "ProgramAssignment", entityId: "2", details: { programId: 1, operatorId: 7, oldOwnerId: 7, newOwnerId: null, reason: "Pelepasan penugasan" },
     } });
     expect(tx.$queryRawUnsafe.mock.invocationCallOrder[0]).toBeLessThan(tx.programAssignment.findUnique.mock.invocationCallOrder[0]);
-    expect(tx.auditLog.create.mock.invocationCallOrder[0]).toBeLessThan(tx.programAssignment.delete.mock.invocationCallOrder[0]);
+expect(tx.programAssignment.delete).not.toHaveBeenCalled();
   });
   it.each(["DITUGASKAN", "DITERIMA"])("tidak memindahkan owner ke assignment legacy lain (%s)", async () => {
     const tx = assignmentTx(7, { operatorId: 9, operator: { nama: "Operator Lain" } });
@@ -119,7 +120,7 @@ describe("A14 assignment delete sync follows release", () => {
     const tx = assignmentTx(99);
     await programAssignmentService.delete(2, user("ADMIN"), 1);
     expect(tx.program.update).not.toHaveBeenCalled();
-    expect(tx.programAssignment.delete).toHaveBeenCalledWith({ where: { id: 2 } });
+    expect(tx.programAssignment.delete).not.toHaveBeenCalled();
   });
   it("menolak mismatch program tanpa mutasi", async () => {
     await expect(programAssignmentService.delete(2, user("ADMIN"), 99)).rejects.toMatchObject({ status: 404 });

@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const mocks = vi.hoisted(() => ({ transaction: vi.fn(), update: vi.fn(), revoke: vi.fn(), lock: vi.fn() }));
+const mocks = vi.hoisted(() => ({ owned: vi.fn(), transaction: vi.fn(), update: vi.fn(), revoke: vi.fn(), lock: vi.fn() }));
 vi.mock("@/lib/prisma", () => ({ prisma: {
   $transaction: mocks.transaction, user: { update: mocks.update }, session: { deleteMany: mocks.revoke },
 } }));
@@ -11,7 +11,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   mocks.lock.mockResolvedValue([{ id: 1 }]);
   mocks.update.mockResolvedValue({ id: 1, nama: "Admin fixture" });
-  const tx = { $queryRawUnsafe: mocks.lock, user: { update: mocks.update }, session: { deleteMany: mocks.revoke } };
+  const tx = { program: { findFirst: mocks.owned }, $queryRawUnsafe: mocks.lock, user: { update: mocks.update }, session: { deleteMany: mocks.revoke } };
   mocks.transaction.mockImplementation((input) => typeof input === "function" ? input(tx) : Promise.all(input));
 });
 
@@ -47,6 +47,16 @@ describe("A10 perlindungan Admin terakhir", () => {
   it("update profil dan mempertahankan role Admin tidak mencabut sesi", async () => {
     await userRepository.update(1, { nama: "Nama baru", role: "Admin" });
     expect(mocks.revoke).not.toHaveBeenCalled();
-    expect(mocks.lock).not.toHaveBeenCalled();
+expect(mocks.lock).toHaveBeenCalledWith(expect.stringContaining("WHERE id = ? FOR UPDATE"), 1);
   });
+});
+
+it.each(["delete", "Admin", "Pimpinan"] as const)("menolak %s saat operator masih bertugas", async (action) => {
+  mocks.owned.mockResolvedValueOnce({ nama: "Jalan A" });
+  const task = action === "delete" ? userRepository.delete(7) : userRepository.update(7, { role: action });
+  await expect(task).rejects.toMatchObject({ code: "ACTIVE_PROGRAM_OWNER" });
+  expect(mocks.owned).toHaveBeenCalledWith(expect.objectContaining({
+    where: { operatorPengelolaId: 7, deletedAt: null, status: { not: "SELESAI_DIKERJAKAN" } },
+  }));
+  expect(mocks.update).not.toHaveBeenCalled();
 });

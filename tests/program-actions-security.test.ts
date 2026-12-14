@@ -20,6 +20,7 @@ function transaction() {
     $queryRawUnsafe: vi.fn().mockResolvedValue([program]),
     user: { findFirst: vi.fn().mockResolvedValue({ id: 7, nama: "Operator", role: "OPERATOR" }) },
     program: { findFirst: vi.fn().mockResolvedValue(program), update: mocks.update },
+    programCost: { findFirst: vi.fn().mockResolvedValue(null) },
     programHistory: { create: vi.fn().mockResolvedValue({ id: 1 }) },
     programProgress: { create: vi.fn().mockResolvedValue({ id: 2 }) },
   };
