@@ -4,6 +4,34 @@ Aplikasi memakai Prisma 7 dengan driver MariaDB untuk koneksi MySQL ke TiDB.
 Target deployment adalah satu proses Node.js 24 yang menjalankan `next start`.
 Database tetap di TiDB Cloud dan berkas tetap di Cloudflare R2.
 
+## Alternatif VPS Ubuntu 22.04 dengan MySQL lokal dan Caddy
+
+Script `scripts/setup-vps-ubuntu.sh` memasang Node.js 24, npm, Git, PM2,
+MySQL Server, dan Caddy. Jalankan dari root repository di VPS Ubuntu 22.04:
+
+```bash
+sudo bash scripts/setup-vps-ubuntu.sh
+```
+
+Script membuat database `kp_db` dan user `kp_app` yang hanya dapat terhubung
+dari VPS. Password acak disimpan dengan permission `0600` di
+`/root/kp-vps-credentials.env`; salin nilainya secara aman ke environment
+aplikasi. Script tidak memindahkan data dari TiDB Cloud, mengatur DNS, atau
+membuat konfigurasi domain Caddy.
+
+Setelah repository aplikasi tersedia di VPS, isi environment produksi dengan
+kredensial database lokal tersebut, `JWT_SECRET`, `APP_ORIGIN`, serta kredensial
+R2. Jalankan `npm ci`, `npm run build`, lalu jalankan `npm start` di bawah PM2
+sebagai user aplikasi non-root. Konfigurasikan Caddy untuk proxy domain HTTPS
+ke `127.0.0.1:3000`. Izinkan port 80 dan 443 pada firewall VPS/provider, dan
+jangan membuka port MySQL 3306 ke internet.
+
+Database lokal yang dibuat script masih kosong. Jika ingin mempertahankan data
+production dari TiDB Cloud, ekspor dan impor data secara terpisah sebelum
+mengarahkan aplikasi ke MySQL lokal. Untuk database baru yang kosong, terapkan
+migrasi dengan `npx prisma migrate deploy`; jangan jalankan seed production
+tanpa meninjau isi seed terlebih dahulu.
+
 Cloudflare tetap mengelola DNS domain `sipantaukng.dpdns.org`. Worker aplikasi
 lama digantikan oleh layanan Node.js. Konfigurasi ini tidak memakai Wrangler.
 

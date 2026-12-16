@@ -117,3 +117,5 @@ Run this application as one persistent Node.js 24 process using `npm run build`
 and `npm start`. TiDB Cloud and Cloudflare R2 remain the database and file storage.
 See [the deployment guide](docs/DEPLOY_NODE.md) for GitHub deployment, environment
 variables, health checks, and connecting the Cloudflare domain.
+For the alternative Ubuntu 22.04 VPS setup with local MySQL and Caddy, see the
+[VPS setup instructions](docs/DEPLOY_NODE.md#alternatif-vps-ubuntu-2204-dengan-mysql-lokal-dan-caddy).
