@@ -41,7 +41,6 @@ vi.mock("@/lib/prisma", () => ({
 
 import { programCostService } from "@/modules/programs/program-cost.service";
 import { programService } from "@/modules/programs/program.service";
-import { programProgressRepository } from "@/modules/programs/program-progress.repository";
 
 function authenticatedUser(
   id: number,

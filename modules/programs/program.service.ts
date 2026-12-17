@@ -64,7 +64,15 @@ function toFlatProgram(program: {
   operator?: { id: number; nama: string; email: string; role: string } | null;
 } | null) {
   if (!program) return null;
-  const { histories, costs, assignments, progressEntries, surveys, adviceRecords, operator, ...flat } = program;
+  const flat = { ...program };
+  const operator = flat.operator;
+  delete flat.histories;
+  delete flat.costs;
+  delete flat.assignments;
+  delete flat.progressEntries;
+  delete flat.surveys;
+  delete flat.adviceRecords;
+  delete flat.operator;
   return {
     ...flat,
     operatorPengelola: program.operatorPengelola ?? null,

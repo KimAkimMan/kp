@@ -13,18 +13,14 @@ interface DashboardAdminDeletePanelProps {
   adminFilteredPrograms: Program[];
   adminSearchTerm: string;
   setAdminSearchTerm: (v: string) => void;
-  isDeleting: boolean;
   onDeleteProgram: (p: Program) => void;
-  setConfirmDeleteProgram: (p: Program | null) => void;
 }
 
 export function DashboardAdminDeletePanel({
   adminFilteredPrograms,
   adminSearchTerm,
   setAdminSearchTerm,
-  isDeleting,
   onDeleteProgram,
-  setConfirmDeleteProgram,
 }: DashboardAdminDeletePanelProps) {
   return (
     <section className="bg-white rounded-2xl p-6 border border-[#E1E9F0] shadow-xs">

@@ -1,10 +1,8 @@
 "use client";
 
-import React, { useMemo } from "react";
 import {
   Search,
   ClipboardCheck,
-  Plus,
   Eye,
   RotateCcw,
 } from "lucide-react";
@@ -13,6 +11,7 @@ import { currency } from "../../../utils/helpers";
 import { defaultKecamatanList, standardCategories } from "../../../data/initialData";
 import { Select, Input } from "@/app/components/ui/Input";
 import { getSurveyWorkflow } from "@/app/utils/survey-workflow";
+import { useMemo } from "react";
 
 interface AdminSurveyListSectionProps {
   surveys: FieldSurvey[];
@@ -27,11 +26,7 @@ interface AdminSurveyListSectionProps {
   filterKecamatan: string;
   setFilterKecamatan: (v: string) => void;
   totalSurveys: number;
-  unconvertedCount: number;
-  convertedCount: number;
-  totalEstimasiUnconverted: number;
   onViewSurvey: (srv: FieldSurvey) => void;
-  onAddSurvey: () => void;
 }
 
 const badgeKondisi = (kondisi: string) =>
@@ -56,11 +51,7 @@ export function AdminSurveyListSection({
   filterKecamatan,
   setFilterKecamatan,
   totalSurveys,
-  unconvertedCount,
-  convertedCount,
-  totalEstimasiUnconverted,
   onViewSurvey,
-  onAddSurvey,
 }: AdminSurveyListSectionProps) {
   const filteredSurveys = surveys.filter((s) => {
     const isConverted = getSurveyWorkflow(s).isConverted;
@@ -233,9 +224,6 @@ export function AdminSurveyListSection({
               </thead>
               <tbody className="divide-y divide-[#EAF0F4]">
                 {filteredSurveys.map((srv) => {
-                  const connectedProgram = undefined; // resolved by parent
-                  const { isConverted, isVerified } = getSurveyWorkflow(srv);
-
                   return (
                     <tr key={srv.id} className="hover:bg-[#F9FBFC] transition">
                       <td className="p-3.5 whitespace-nowrap">

@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import Image from "next/image";
 import { PublicLandingContainer } from "./PublicLandingContainer";
 
 interface PublicLandingDocumentationProps {
@@ -46,9 +47,12 @@ export function PublicLandingDocumentation({
                   card.onClick ? "cursor-pointer" : ""
                 }`}
               >
-                <img
+                <Image
                   src={card.src}
                   alt={card.alt}
+                  width={640}
+                  height={416}
+                  unoptimized
                   className="w-full h-52 object-cover"
                   loading="lazy"
                 />

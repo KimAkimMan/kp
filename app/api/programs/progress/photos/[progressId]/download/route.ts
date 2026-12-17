@@ -1,6 +1,6 @@
 import { NextRequest } from "next/server";
 import { handleRoute } from "@/lib/http/route-handler";
-import { parsePositiveId, parseRequestBody } from "@/lib/http/request";
+import { parsePositiveId } from "@/lib/http/request";
 import { successResponse } from "@/lib/http/api-response";
 import { requireRole } from "@/modules/auth/auth.context";
 import { programProgressService } from "@/modules/programs/program-progress.service";

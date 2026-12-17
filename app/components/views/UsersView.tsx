@@ -6,8 +6,7 @@ import React, { useState } from "react";
 import { UserPlus, Search, RotateCcw, Edit2, Trash2, Key, AlertCircle } from "lucide-react";
 import { User } from "../../types";
 
-import { Button } from "@/app/components/ui/Button";
-import { Input, Select } from "@/app/components/ui/Input";
+import { Input } from "@/app/components/ui/Input";
 
 interface UsersViewProps {
   users: User[];

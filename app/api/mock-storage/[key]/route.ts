@@ -1,6 +1,5 @@
 import { NextRequest } from "next/server";
 import { handleRoute } from "@/lib/http/route-handler";
-import { successResponse } from "@/lib/http/api-response";
 import { requireUser } from "@/modules/auth/auth.context";
 import { getStorage } from "@/lib/storage";
 

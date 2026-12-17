@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import Image from "next/image";
 import {
   ArrowLeft,
   AlertTriangle,
@@ -437,10 +438,13 @@ export function AdminSurveyDetailSection({
                   className="relative rounded-xl overflow-hidden border border-[#DCE5ED] aspect-video bg-black/5 group"
                   title="Klik untuk melihat foto"
                 >
-                  <img
+                  <Image
                     src={photo.previewUrl}
                     alt={`Foto ${photo.originalName || "Survey"} ${index + 1}`}
-                    className="w-full h-full object-cover"
+                    fill
+                    unoptimized
+                    sizes="(max-width: 640px) 100vw, 33vw"
+                    className="object-cover"
                   />
                   <span className="absolute inset-0 flex items-center justify-center bg-black/0 group-hover:bg-black/30 transition">
                     <ImageIcon className="w-5 h-5 text-white opacity-0 group-hover:opacity-100 transition" />
@@ -461,11 +465,14 @@ export function AdminSurveyDetailSection({
             <strong className="block text-xs font-bold text-[#35536F] uppercase tracking-wider">
               Dokumentasi Fisik Lapangan (Kondisi Titik 0%)
             </strong>
-            <div className="rounded-2xl overflow-hidden border border-[#DCE5ED] aspect-video max-h-96 bg-black/5 shadow-xs">
-              <img
+            <div className="relative rounded-2xl overflow-hidden border border-[#DCE5ED] aspect-video max-h-96 bg-black/5 shadow-xs">
+              <Image
                 src={detailSurvey.fotoUrl}
                 alt="Dokumentasi Survey Lapangan"
-                className="w-full h-full object-cover"
+                fill
+                unoptimized
+                sizes="(max-width: 640px) 100vw, 50vw"
+                className="object-cover"
               />
             </div>
           </div>

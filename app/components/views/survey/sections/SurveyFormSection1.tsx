@@ -2,14 +2,12 @@
 
 import React from "react";
 import { Layers } from "lucide-react";
-import { FieldSurvey, Program, User } from "../../../../types";
+import { Program } from "../../../../types";
 import { Select, Input } from "@/app/components/ui/Input";
 
 interface SurveyFormSection1Props {
-  currentUser: User;
   programs: Program[];
   selectedProgramId: number | "";
-  setSelectedProgramId: (id: number | "") => void;
   namaKegiatan: string;
   setNamaKegiatan: (v: string) => void;
   kategori: string;
@@ -20,20 +18,12 @@ interface SurveyFormSection1Props {
   setSurveyor: (v: string) => void;
   kontakPendamping: string;
   setKontakPendamping: (v: string) => void;
-  kecamatan: string;
-  setKecamatan: (v: string) => void;
-  desaKelurahan: string;
-  setDesaKelurahan: (v: string) => void;
-  detailLokasi: string;
-  setDetailLokasi: (v: string) => void;
   handleProgramSelect: (progId: number | "") => void;
 }
 
 export function SurveyFormSection1({
-  currentUser,
   programs,
   selectedProgramId,
-  setSelectedProgramId,
   namaKegiatan,
   setNamaKegiatan,
   kategori,
@@ -44,12 +34,6 @@ export function SurveyFormSection1({
   setSurveyor,
   kontakPendamping,
   setKontakPendamping,
-  kecamatan,
-  setKecamatan,
-  desaKelurahan,
-  setDesaKelurahan,
-  detailLokasi,
-  setDetailLokasi,
   handleProgramSelect,
 }: SurveyFormSection1Props) {
   return (

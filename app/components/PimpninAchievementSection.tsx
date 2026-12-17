@@ -84,8 +84,6 @@ function computeStats(
   programs: AchievementRow[],
   periodeType: PeriodeType,
   year: number,
-  month: number,
-  triwulan: number,
 ): { stats: CategoryStat[]; isProportional: boolean } {
   const isAnnual = periodeType === "tahunan";
   let monthsInPeriod = 12;
@@ -185,8 +183,8 @@ export const PimpninAchievementSection: React.FC<Props> = ({ programs }) => {
 
   // ── Derived ──────────────────────────────────────────────────────────────
   const { stats, isProportional } = useMemo(
-    () => computeStats(programs, periodeType, selectedYear, selectedMonth, selectedTriwulan),
-    [programs, periodeType, selectedYear, selectedMonth, selectedTriwulan]
+    () => computeStats(programs, periodeType, selectedYear),
+    [programs, periodeType, selectedYear]
   );
 
   const overall = useMemo(() => overallPct(stats), [stats]);

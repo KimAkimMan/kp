@@ -17,7 +17,6 @@ interface SurveyViewProps {
   surveys: FieldSurvey[];
   onSaveSurvey: (survey: FieldSurvey, photoFile?: File) => Promise<void>;
   onDeleteSurvey: (id: string) => void;
-  onNavigateToProgram?: (programId: number) => void;
 }
 
 export const SurveyView: React.FC<SurveyViewProps> = ({
@@ -26,7 +25,6 @@ export const SurveyView: React.FC<SurveyViewProps> = ({
   surveys,
   onSaveSurvey,
   onDeleteSurvey,
-  onNavigateToProgram,
 }) => {
   const { ask, discard } = useConfirmation();
   const isAdmin = currentUser.role === "Admin";
@@ -164,7 +162,6 @@ export const SurveyView: React.FC<SurveyViewProps> = ({
           key={form.editingId ?? "new"}
           form={form}
           activeTab={activeTab}
-          currentUser={currentUser}
           programs={programs}
           surveys={surveys}
           onSaveSurvey={onSaveSurvey}

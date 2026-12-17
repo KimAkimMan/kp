@@ -3,15 +3,14 @@
 import { useConfirmation } from "@/app/components/ui/ConfirmationProvider";
 
 import React from "react";
+import Image from "next/image";
 import { Program } from "../../../types";
 import {
-  quantity,
   formatUnitSymbol,
 } from "../../../utils/helpers";
 
 interface ScheduleProgressFormProps {
   program: Program;
-  isLocked: boolean;
   updateDate: string;
   setUpdateDate: (v: string) => void;
   progressStatus: "Belum Dikerjakan" | "Sedang Dikerjakan";
@@ -33,7 +32,6 @@ interface ScheduleProgressFormProps {
 
 export function ScheduleProgressForm({
   program,
-  isLocked,
   updateDate,
   setUpdateDate,
   progressStatus,
@@ -158,10 +156,13 @@ export function ScheduleProgressForm({
                   key={index}
                   className="relative group rounded-xl overflow-hidden border-2 border-[#1E4E8C]/30 bg-[#F8FAFC] aspect-video sm:aspect-square flex items-center justify-center shadow-xs"
                 >
-                  <img
+                  <Image
                     src={URL.createObjectURL(file)}
                     alt={`Preview foto ${index + 1}`}
-                    className="w-full h-full object-cover"
+                    fill
+                    unoptimized
+                    sizes="(max-width: 640px) 33vw, 15vw"
+                    className="object-cover"
                   />
                   <span className="absolute bottom-1.5 left-1.5 bg-black/70 text-white text-[10px] font-bold px-1.5 py-0.5 rounded">
                     Foto {index + 1}

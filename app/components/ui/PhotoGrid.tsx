@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import Image from "next/image";
 
 interface PhotoGridProps {
   photos: Array<{
@@ -12,14 +13,12 @@ interface PhotoGridProps {
   }>;
   photoUrls: Record<string, string>;
   onRemove?: (photoId: string) => void;
-  maxHeight?: string;
 }
 
 export function PhotoGrid({
   photos,
   photoUrls,
   onRemove,
-  maxHeight = "max-h-48",
 }: PhotoGridProps) {
   if (photos.length === 0) return null;
 
@@ -33,10 +32,13 @@ export function PhotoGrid({
             className="relative rounded-xl overflow-hidden border border-[#DCE5ED] aspect-video bg-black/5"
           >
             {url ? (
-              <img
+              <Image
                 src={url}
                 alt={`Foto ${photo.originalName || "Lapangan"}`}
-                className="w-full h-full object-cover"
+                fill
+                unoptimized
+                sizes="(max-width: 640px) 50vw, 33vw"
+                className="object-cover"
               />
             ) : (
               <div className="w-full h-full flex items-center justify-center text-[10px] text-[#65778B] bg-[#F4F7FA]">

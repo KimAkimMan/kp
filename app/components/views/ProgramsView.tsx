@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { Search, RotateCcw, Eye, Edit3, Lock, Plus, CheckCircle2, X } from "lucide-react";
+import { Search, RotateCcw, Eye, Edit3, Plus, CheckCircle2, X } from "lucide-react";
 import { Program, User } from "../../types";
 import {
   calculateSummary,
@@ -17,7 +17,6 @@ import {
 } from "../../utils/helpers";
 import { defaultKecamatanList, standardCategories } from "../../data/initialData";
 import { ActivityFilters } from "./ActivityFilters";
-import { Button } from "@/app/components/ui/Button";
 import { Input, Select } from "@/app/components/ui/Input";
 
 interface ProgramsViewProps {
@@ -72,7 +71,7 @@ export const ProgramsView: React.FC<ProgramsViewProps> = ({
       ...defaultKecamatanList,
       ...activePrograms.map((p) => getProgramKecamatan(p)).filter((k) => k && k !== "—"),
     ])
-  ).sort((a, b) => a.localeCompare("id"));
+  ).sort((a, b) => a.localeCompare(b, "id"));
 
   // Filter accessible programs
   const accessiblePrograms = isOperator
@@ -256,7 +255,6 @@ export const ProgramsView: React.FC<ProgramsViewProps> = ({
                 filtered.map((p) => {
                   const assigned = operatorAssignment(p);
                   const editable = canEditProgram(p, currentUser);
-                  const isLocked = isOperator && p.status === "Selesai Dikerjakan";
                   const badgeClass =
                     p.status === "Belum Dikerjakan"
                       ? "belum"

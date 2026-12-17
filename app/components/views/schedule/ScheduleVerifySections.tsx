@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { Program, User } from "../../../types";
+import { User } from "../../../types";
 
 const formatCurrency = (val: number | string | undefined) => {
   if (!val) return "Rp 0";
@@ -16,7 +16,6 @@ const formatCurrency = (val: number | string | undefined) => {
 
 interface ScheduleVerifySectionsProps {
   currentUser: User;
-  program: Program | undefined;
   loadingCosts: boolean;
   costItems: Array<{
     id: number;
@@ -61,7 +60,6 @@ const statusBadge = (status: string) => {
 
 export function ScheduleVerifySections({
   currentUser,
-  program,
   loadingCosts,
   costItems,
   onVerifyOpen,

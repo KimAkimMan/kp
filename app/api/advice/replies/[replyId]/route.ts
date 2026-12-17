@@ -1,7 +1,7 @@
 import { NextRequest } from "next/server";
 import { handleRoute } from "@/lib/http/route-handler";
 import { successResponse } from "@/lib/http/api-response";
-import { requireRole, requireUser } from "@/modules/auth/auth.context";
+import { requireUser } from "@/modules/auth/auth.context";
 import { adviceReplyRepository } from "@/modules/advice/advice-reply.repository";
 import { operationRateLimiter } from "@/modules/auth/rate-limit";
 import { ApiError } from "@/lib/http/api-error";

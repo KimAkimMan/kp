@@ -1,19 +1,14 @@
 "use client";
 
 import React from "react";
-import { User, AdviceRecord, Program } from "../../../types";
-import { PageType } from "../../../types";
+import { AdviceRecord } from "../../../types";
 
 interface DashboardAdviceBannerProps {
-  user: User;
-  operatorAdvice: AdviceRecord[];
   pendingAdvice: AdviceRecord[];
   onNavigateToProfile: () => void;
 }
 
 export function DashboardAdviceBanner({
-  user,
-  operatorAdvice,
   pendingAdvice,
   onNavigateToProfile,
 }: DashboardAdviceBannerProps) {

@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { Program, PageType } from "../../../types";
+import { Program } from "../../../types";
 import {
   getProgramDesa,
   getProgramKecamatan,

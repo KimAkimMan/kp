@@ -87,11 +87,9 @@ function validateConfig(config: StorageConfig): void {
 }
 
 let _provider: StorageProvider | null = null;
-let _config: StorageConfig | null = null;
 
 export function initStorage(config: StorageConfig): StorageProvider {
   validateConfig(config);
-  _config = config;
 
   switch (config.provider) {
     case "r2":
@@ -139,7 +137,6 @@ export function getStorage(): StorageProvider {
 
 export function resetStorage(): void {
   _provider = null;
-  _config = null;
 }
 
 // ============================================
@@ -168,14 +165,13 @@ function createLocalProvider(config: StorageConfig): StorageProvider {
   /* eslint-disable @typescript-eslint/no-require-imports */
   const fs: typeof import("fs") = require("fs");
   const path: typeof import("path") = require("path");
-  const crypto: typeof import("crypto") = require("crypto");
   /* eslint-enable @typescript-eslint/no-require-imports */
 
   const uploadDir = config.localUploadDir!;
   if (!fs.existsSync(uploadDir)) fs.mkdirSync(uploadDir, { recursive: true });
 
   return {
-    async upload({ key, contentType, body }) {
+    async upload({ key, body }) {
       const buffer = body instanceof Buffer ? body : Buffer.from(await new Response(body as BodyInit).arrayBuffer());
       const fullPath = path.join(uploadDir, key);
       const dir = path.dirname(fullPath);

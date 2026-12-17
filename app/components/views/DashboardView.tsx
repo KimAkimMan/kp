@@ -21,8 +21,6 @@ interface DashboardViewProps {
   surveys?: FieldSurvey[];
   onNavigate: (page: PageType) => void;
   onSelectProgram: (id: number) => void;
-  onDeleteProgram?: (program: Program) => void | Promise<void>;
-  onDeleteSurvey?: (surveyId: string) => void;
   onAdviceCreated?: () => void | Promise<void>;
   initialAdviceProgramId?: number | null;
   onClearInitialAdviceProgramId?: () => void;
@@ -35,19 +33,15 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   surveys = [],
   onNavigate,
   onSelectProgram,
-  onDeleteProgram,
-  onDeleteSurvey,
   onAdviceCreated,
   initialAdviceProgramId,
   onClearInitialAdviceProgramId,
 }) => {
   const {
-    livePrograms,
     liveSurveys,
     liveAdviceRecords,
     isLoading,
     isSubmittingAdvice,
-    isDeleting,
     selectedAdviceProgramId,
     setSelectedAdviceProgramId,
     adviceText,
@@ -68,7 +62,6 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     availableYears,
     availableCategories,
     filteredDashboardPrograms,
-    operatorAdvice,
     pendingAdvice,
     dashboardYearFilter,
     setDashboardYearFilter,
@@ -89,7 +82,6 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     programs,
     adviceRecords,
     surveys,
-    onNavigate,
     onAdviceCreated,
     initialAdviceProgramId,
     onClearInitialAdviceProgramId,
@@ -219,16 +211,12 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         <DashboardSurveyBanner
           surveys={liveSurveys}
           onNavigateToAdminSurvey={() => onNavigate("adminsurvey")}
-          onDeleteSurvey={onDeleteSurvey || (() => {})}
           setConfirmDeleteSurveyId={setConfirmDeleteSurveyId}
-          isDeleting={isDeleting}
         />
       )}
 
       {isOperator && (
         <DashboardAdviceBanner
-          user={currentUser}
-          operatorAdvice={operatorAdvice}
           pendingAdvice={pendingAdvice}
           onNavigateToProfile={() => onNavigate("profile")}
         />
@@ -236,7 +224,6 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
       {isOperator && (
         <DashboardOperatorSurveySection
-          user={currentUser}
           surveys={liveSurveys}
           onNavigateToSurvey={() => onNavigate("survey")}
         />
@@ -296,9 +283,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           })}
           adminSearchTerm={adminSearchTerm}
           setAdminSearchTerm={setAdminSearchTerm}
-          isDeleting={isDeleting}
           onDeleteProgram={(p: Program) => setConfirmDeleteProgram(p)}
-          setConfirmDeleteProgram={setConfirmDeleteProgram}
         />
       )}
 

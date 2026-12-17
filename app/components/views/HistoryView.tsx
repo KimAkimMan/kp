@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import Image from "next/image";
 import { Image as ImageIcon } from "lucide-react";
 import { Program, User } from "../../types";
 import { quantity, isAssignedToCurrentOperator, getProgramYear } from "../../utils/helpers";
@@ -156,9 +157,12 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
                               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-[#E8F2F8] text-[#1E4E8C] hover:bg-[#1E4E8C] hover:text-white transition shadow-xs group"
                               title="Klik untuk melihat dokumentasi foto"
                             >
-                              <img
+                              <Image
                                 src={photoLinks[0].previewUrl}
                                 alt=""
+                                width={36}
+                                height={28}
+                                unoptimized
                                 className="h-7 w-9 rounded object-cover"
                               />
                               <ImageIcon className="w-3.5 h-3.5 text-[#1E4E8C] group-hover:text-white transition" />

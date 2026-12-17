@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import Image from "next/image";
 import { Camera, X } from "lucide-react";
 
 interface SurveyFormSection5Props {
@@ -55,7 +56,14 @@ export function SurveyFormSection5({
           </label>
           {photoFile ? (
             <div className="relative rounded-xl overflow-hidden border border-[#DCE5ED] bg-black/5 aspect-video max-h-48 flex items-center justify-center">
-              <img src={URL.createObjectURL(photoFile)} alt="Pratinjau Survey Lapangan" className="w-full h-full object-cover" />
+              <Image
+                src={URL.createObjectURL(photoFile)}
+                alt="Pratinjau Survey Lapangan"
+                fill
+                unoptimized
+                sizes="(max-width: 640px) 100vw, 50vw"
+                className="object-cover"
+              />
               <button
                 type="button"
                 onClick={() => setPhotoFile(null)}

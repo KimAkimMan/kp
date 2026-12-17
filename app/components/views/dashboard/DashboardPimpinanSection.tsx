@@ -3,7 +3,6 @@
 import React from "react";
 import { Program, AdviceRecord } from "../../../types";
 import { PimpinanAchievementSection } from "../../PimpinanAchievementSection";
-import { currency } from "../../../utils/helpers";
 
 interface DashboardPimpinanSectionProps {
   programs: Program[];

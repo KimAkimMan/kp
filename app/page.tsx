@@ -168,8 +168,6 @@ function Application() {
               surveys={surveys}
               onNavigate={navigate}
               onSelectProgram={id => discard(() => handleViewProgram(id))}
-              onDeleteProgram={handleDeleteActivity}
-              onDeleteSurvey={handleDeleteSurvey}
               onAdviceCreated={refreshAdvice}
               initialAdviceProgramId={targetAdviceProgramId}
               onClearInitialAdviceProgramId={() => setTargetAdviceProgramId(null)}
@@ -230,7 +228,6 @@ function Application() {
               surveys={surveys}
               onSaveSurvey={handleSaveSurvey}
               onDeleteSurvey={handleDeleteSurvey}
-              onNavigateToProgram={id => discard(() => handleNavigateSchedulePage(id))}
             />
           )}
 
@@ -244,7 +241,6 @@ function Application() {
               onRejectSurvey={handleRejectSurvey}
               onRequestRevision={handleRequestRevision}
               onCreateProgramFromSurvey={handleCreateProgramFromSurvey}
-              onViewProgram={handleViewProgram}
             />
           )}
 

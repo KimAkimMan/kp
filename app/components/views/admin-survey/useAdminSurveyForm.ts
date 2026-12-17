@@ -167,14 +167,10 @@ export function useAdminSurveyForm({
       e.preventDefault();
       if (!convertingSurvey) return;
 
-      const selectedOperator = operatorOptions.find(
-        (op) => String(op.id) === convertedOperatorId
-      );
-
       // This is called from the modal form onSubmit; parent handles the actual API call
       // via onCreateProgramFromSurvey prop. Here we just prepare data.
     },
-    [convertingSurvey, convertedOperatorId, operatorOptions]
+    [convertingSurvey]
   );
 
   const resetFilters = useCallback(() => {

@@ -220,19 +220,6 @@ export const ScheduleModal: React.FC<ScheduleModalProps> = ({
     });
   };
 
-  const formatIndoDateShort = (dateStr: string) => {
-    try {
-      const d = new Date(dateStr);
-      return d.toLocaleDateString("id-ID", {
-        day: "2-digit",
-        month: "long",
-        year: "numeric",
-      });
-    } catch {
-      return dateStr;
-    }
-  };
-
   return (
     <ModalFrame title="Isi & Sesuaikan Data Kegiatan" onClose={close}>
       <form onSubmit={handleSubmit} className="space-y-4">

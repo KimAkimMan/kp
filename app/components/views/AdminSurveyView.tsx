@@ -3,7 +3,7 @@
 import { useConfirmation, useDraft, useEscapeClose } from "@/app/components/ui/ConfirmationProvider";
 
 import React from "react";
-import { FieldSurvey, Program, User, PageType } from "../../types";
+import { FieldSurvey, Program, User } from "../../types";
 import { currency } from "../../utils/helpers";
 import { getSurveyWorkflow } from "../../utils/survey-workflow";
 import { useAdminSurveyForm } from "./admin-survey/useAdminSurveyForm";
@@ -23,7 +23,6 @@ interface AdminSurveyViewProps {
     survey: FieldSurvey,
     customData?: Partial<Program>
   ) => Promise<boolean>;
-  onViewProgram?: (programId: number) => void;
 }
 
 export const AdminSurveyView: React.FC<AdminSurveyViewProps> = ({
@@ -35,7 +34,6 @@ export const AdminSurveyView: React.FC<AdminSurveyViewProps> = ({
   onRejectSurvey,
   onRequestRevision,
   onCreateProgramFromSurvey,
-  onViewProgram,
 }) => {
   const { ask } = useConfirmation();
   const form = useAdminSurveyForm({ currentUser, programs, surveys, operators });
@@ -84,7 +82,6 @@ export const AdminSurveyView: React.FC<AdminSurveyViewProps> = ({
     totalEstimasiUnconverted,
     // Handlers
     handleOpenConversionModal,
-    resetFilters,
   } = form;
 
   const handleConfirmConversion = (data: {
@@ -220,11 +217,7 @@ export const AdminSurveyView: React.FC<AdminSurveyViewProps> = ({
             filterKecamatan={filterKecamatan}
             setFilterKecamatan={setFilterKecamatan}
             totalSurveys={totalSurveys}
-            unconvertedCount={unconvertedCount}
-            convertedCount={convertedCount}
-            totalEstimasiUnconverted={totalEstimasiUnconverted}
             onViewSurvey={(srv) => setSelectedSurveyId(srv.id)}
-            onAddSurvey={() => resetFilters()}
           />
         </>
       )}

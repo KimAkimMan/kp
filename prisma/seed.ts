@@ -12,7 +12,7 @@ async function main() {
   const passwordHash = await hashPassword(password);
 
   // Seed login-only users (Admin, Operator, Pimpinan)
-  const [admin, operator, pimpinan] = await Promise.all([
+  await Promise.all([
     prisma.user.upsert({
       where: { email: "admin@kp.local" },
       update: {

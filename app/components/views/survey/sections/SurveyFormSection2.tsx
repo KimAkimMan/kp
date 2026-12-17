@@ -14,7 +14,6 @@ interface SurveyFormSection2Props {
   koordinat: string;
   setKoordinat: (v: string) => void;
   isGettingLocation: boolean;
-  setIsGettingLocation: (v: boolean) => void;
   handleGetLocation: () => void;
 }
 
@@ -28,7 +27,6 @@ export function SurveyFormSection2({
   koordinat,
   setKoordinat,
   isGettingLocation,
-  setIsGettingLocation,
   handleGetLocation,
 }: SurveyFormSection2Props) {
   return (

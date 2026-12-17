@@ -20,7 +20,6 @@ import {
 } from "../../utils/report-export";
 import { ActivityFilters } from "./ActivityFilters";
 
-import { Button } from "@/app/components/ui/Button";
 import { Input, Select } from "@/app/components/ui/Input";
 
 interface ReportsViewProps {

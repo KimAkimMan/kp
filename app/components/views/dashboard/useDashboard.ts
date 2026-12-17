@@ -3,14 +3,11 @@
 import { useConfirmation, useDirtyForm } from "@/app/components/ui/ConfirmationProvider";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Program, User, AdviceRecord, FieldSurvey, PageType } from "../../../types";
+import { Program, User, AdviceRecord, FieldSurvey } from "../../../types";
 import {
   calculateSummary,
   statusCount,
-  currency,
   operatorAssignment,
-  getProgramDesa,
-  getProgramKecamatan,
   getProgramYear,
 } from "../../../utils/helpers";
 import { standardCategories } from "../../../data/initialData";
@@ -86,7 +83,6 @@ export function useDashboard({
   programs,
   adviceRecords,
   surveys = [],
-  onNavigate,
   onAdviceCreated,
   initialAdviceProgramId,
   onClearInitialAdviceProgramId,
@@ -95,7 +91,6 @@ export function useDashboard({
   programs: Program[];
   adviceRecords: AdviceRecord[];
   surveys?: FieldSurvey[];
-  onNavigate: (page: PageType) => void;
   onAdviceCreated?: () => void | Promise<void>;
   initialAdviceProgramId?: number | null;
   onClearInitialAdviceProgramId?: () => void;

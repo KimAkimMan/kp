@@ -1,6 +1,5 @@
 import { prisma } from "@/lib/prisma";
 import { ApiError } from "@/lib/http/api-error";
-import { publicUserSelect } from "@/modules/auth/auth.repository";
 
 export const programProgressRepository = {
   async list(programId: number) {

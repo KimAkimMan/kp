@@ -7,17 +7,13 @@ import { currency } from "../../../utils/helpers";
 interface DashboardSurveyBannerProps {
   surveys: FieldSurvey[];
   onNavigateToAdminSurvey: () => void;
-  onDeleteSurvey: (id: string) => void;
   setConfirmDeleteSurveyId: (id: string | null) => void;
-  isDeleting: boolean;
 }
 
 export function DashboardSurveyBanner({
   surveys,
   onNavigateToAdminSurvey,
-  onDeleteSurvey,
   setConfirmDeleteSurveyId,
-  isDeleting,
 }: DashboardSurveyBannerProps) {
   const unconverted = surveys.filter((s) => !s.programId);
 

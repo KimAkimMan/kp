@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import Image from "next/image";
 import {
   ChevronLeft,
   ChevronRight,
@@ -105,10 +106,13 @@ export const PhotoLightbox: React.FC<PhotoLightboxProps> = ({ data, onClose }) =
         </div>
 
         <div className="relative flex min-h-[260px] flex-1 items-center justify-center bg-[#07101B] p-3 sm:min-h-[420px]">
-          <img
+          <Image
             src={currentPhoto}
             alt={`Dokumentasi ${data.tahap}, foto ${activeIndex + 1}`}
-            className="max-h-[58vh] max-w-full object-contain"
+            fill
+            unoptimized
+            sizes="100vw"
+            className="object-contain"
           />
           {photos.length > 1 && (
             <>
@@ -142,12 +146,19 @@ export const PhotoLightbox: React.FC<PhotoLightboxProps> = ({ data, onClose }) =
                 type="button"
                 key={`${photo}-${index}`}
                 onClick={() => setActiveIndex(index)}
-                className={`h-14 w-16 shrink-0 overflow-hidden rounded-lg border-2 ${
+                className={`relative h-14 w-16 shrink-0 overflow-hidden rounded-lg border-2 ${
                   index === activeIndex ? "border-[#1E4E8C]" : "border-transparent"
                 }`}
                 aria-label={`Tampilkan foto ${index + 1}`}
               >
-                <img src={photo} alt="" className="h-full w-full object-cover" />
+                <Image
+                  src={photo}
+                  alt=""
+                  fill
+                  unoptimized
+                  sizes="64px"
+                  className="object-cover"
+                />
               </button>
             ))}
           </div>

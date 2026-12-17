@@ -17,8 +17,7 @@ import {
   getProgramKecamatan,
 } from "../../utils/helpers";
 import { ActivityFilters } from "./ActivityFilters";
-import { Button } from "@/app/components/ui/Button";
-import { Input, Select } from "@/app/components/ui/Input";
+import { Input } from "@/app/components/ui/Input";
 
 interface MasterActivitiesViewProps {
   programs: Program[];

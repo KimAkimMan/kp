@@ -4,7 +4,7 @@ import { useDraft, useConfirmation } from "@/app/components/ui/ConfirmationProvi
 
 import React, { useState } from "react";
 import { ClipboardCheck, AlertTriangle } from "lucide-react";
-import { FieldSurvey, Program, User } from "../../../types";
+import { FieldSurvey, Program } from "../../../types";
 
 import { ConfirmDialog } from "@/app/components/ui/ConfirmDialog";
 import { useSurveyForm } from "./useSurveyForm";
@@ -18,7 +18,6 @@ import { SurveyReviewNotes } from "./SurveyReviewNotes";
 interface SurveyFormSectionProps {
   form: ReturnType<typeof useSurveyForm>;
   activeTab: "form" | "list";
-  currentUser: User;
   programs: Program[];
   surveys: FieldSurvey[];
   onSaveSurvey: (survey: FieldSurvey, photoFile?: File) => Promise<void>;
@@ -28,7 +27,6 @@ interface SurveyFormSectionProps {
 export function SurveyFormSection({
   form,
   activeTab,
-  currentUser,
   programs,
 
   onSaveSurvey,
@@ -47,7 +45,6 @@ export function SurveyFormSection({
     editingId,
 
     selectedProgramId,
-    setSelectedProgramId,
     namaKegiatan,
     setNamaKegiatan,
     kategori,
@@ -67,7 +64,6 @@ export function SurveyFormSection({
     koordinat,
     setKoordinat,
     isGettingLocation,
-    setIsGettingLocation,
     kondisi,
     setKondisi,
     tipeKonstruksi,
@@ -163,10 +159,8 @@ export function SurveyFormSection({
         )}
 
         <SurveyFormSection1
-          currentUser={currentUser}
           programs={programs}
           selectedProgramId={selectedProgramId}
-          setSelectedProgramId={setSelectedProgramId}
           namaKegiatan={namaKegiatan}
           setNamaKegiatan={setNamaKegiatan}
           kategori={kategori}
@@ -177,12 +171,6 @@ export function SurveyFormSection({
           setSurveyor={setSurveyor}
           kontakPendamping={kontakPendamping}
           setKontakPendamping={setKontakPendamping}
-          kecamatan={kecamatan}
-          setKecamatan={setKecamatan}
-          desaKelurahan={desaKelurahan}
-          setDesaKelurahan={setDesaKelurahan}
-          detailLokasi={detailLokasi}
-          setDetailLokasi={setDetailLokasi}
           handleProgramSelect={handleProgramSelect}
         />
 
@@ -196,7 +184,6 @@ export function SurveyFormSection({
           koordinat={koordinat}
           setKoordinat={setKoordinat}
           isGettingLocation={isGettingLocation}
-          setIsGettingLocation={setIsGettingLocation}
           handleGetLocation={handleGetLocation}
         />
 

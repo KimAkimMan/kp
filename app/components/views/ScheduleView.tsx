@@ -10,17 +10,9 @@ import {
   Lock,
 } from "lucide-react";
 import { Program, User } from "../../types";
-import {
-  currency,
-  quantity,
-  remTarget,
-  operatorAssignment,
-  formatUnitSymbol,
-} from "../../utils/helpers";
+import { operatorAssignment } from "../../utils/helpers";
 import { programApi } from "@/modules/programs/program.client";
-import { Button } from "@/app/components/ui/Button";
-import { Input, Select } from "@/app/components/ui/Input";
-import { Badge } from "@/app/components/ui/Badge";
+import { Select } from "@/app/components/ui/Input";
 import { ConfirmDialog } from "@/app/components/ui/ConfirmDialog";
 import { ScheduleMetricsGrid } from "./schedule/ScheduleMetricsGrid";
 import { ScheduleProgramDetails } from "./schedule/ScheduleProgramDetails";
@@ -74,7 +66,6 @@ export const ScheduleView: React.FC<ScheduleViewProps> = ({
   onSelectProgramId,
   onBack,
   onOpenScheduleModal,
-  onOpenCostModal,
   onSaveProgress: onSaveProgressProp,
   onMarkComplete: onMarkCompleteProp,
   onNotify,
@@ -97,6 +88,7 @@ export const ScheduleView: React.FC<ScheduleViewProps> = ({
       : programs.find((p) => p.id === selectedProgramId) ?? programs[0]);
 
   const isLocked = program?.status === "Selesai Dikerjakan";
+  const programId = program?.id;
 
   // Verification state (biaya)
   const [costItems, setCostItems] = useState<CostItem[]>([]);
@@ -109,12 +101,12 @@ export const ScheduleView: React.FC<ScheduleViewProps> = ({
 
   // Fetch costs when program changes
   useEffect(() => {
-    if (currentUser.role !== "Admin" || !program || !onVerifyCost) return;
+    if (currentUser.role !== "Admin" || programId === undefined || !onVerifyCost) return;
 
     const fetchData = async () => {
       setLoadingCosts(true);
       try {
-        const costRes = await programApi.costs(program.id);
+        const costRes = await programApi.costs(programId);
         if (costRes.data) setCostItems(costRes.data as CostItem[]);
       } catch (err) {
         const msg =
@@ -126,7 +118,7 @@ export const ScheduleView: React.FC<ScheduleViewProps> = ({
     };
 
     fetchData();
-  }, [program?.id, currentUser.role, onVerifyCost, onNotify]);
+  }, [programId, currentUser.role, onVerifyCost, onNotify]);
 
   const handleVerifyOpen = (
     itemId: number,
@@ -281,17 +273,6 @@ export const ScheduleView: React.FC<ScheduleViewProps> = ({
     }
   };
 
-  const formatCurrency = (val: number | string | undefined) => {
-    if (!val) return "Rp 0";
-    const num = typeof val === "string" ? parseFloat(val) : val;
-    if (isNaN(num)) return "Rp 0";
-    return new Intl.NumberFormat("id-ID", {
-      style: "currency",
-      currency: "IDR",
-      minimumFractionDigits: 0,
-    }).format(num);
-  };
-
   return (
     <div className="space-y-6">
       {!program && (
@@ -374,7 +355,6 @@ export const ScheduleView: React.FC<ScheduleViewProps> = ({
       {!isLocked && (
         <ScheduleProgressForm
           program={program}
-          isLocked={isLocked}
           updateDate={updateDate}
           setUpdateDate={setUpdateDate}
           progressStatus={progressStatus}
@@ -398,7 +378,6 @@ export const ScheduleView: React.FC<ScheduleViewProps> = ({
       {currentUser.role === "Admin" && (
         <ScheduleVerifySections
           currentUser={currentUser}
-          program={program}
           loadingCosts={loadingCosts}
           costItems={costItems}
           onVerifyOpen={handleVerifyOpen}

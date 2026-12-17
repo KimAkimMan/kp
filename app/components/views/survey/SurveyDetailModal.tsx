@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import Image from "next/image";
 import { X, MapPin, Compass, ExternalLink, Printer, ClipboardCheck } from "lucide-react";
 import { FieldSurvey } from "../../../types";
 import { currency } from "../../../utils/helpers";
@@ -13,6 +14,7 @@ interface SurveyDetailModalProps {
 }
 
 export function SurveyDetailModal({ viewingSurvey, onClose }: SurveyDetailModalProps) {
+  const surveyId = viewingSurvey?.id;
   const [surveyPhotos, setSurveyPhotos] = React.useState<Array<{
     id: string;
     storageKey: string;
@@ -23,11 +25,11 @@ export function SurveyDetailModal({ viewingSurvey, onClose }: SurveyDetailModalP
   const [surveyPhotoUrls, setSurveyPhotoUrls] = React.useState<Record<string, string>>({});
 
   React.useEffect(() => {
-    if (!viewingSurvey) return;
+    if (!surveyId) return;
     let cancelled = false;
     void (async () => {
       try {
-        const response = await surveyApi.photos(viewingSurvey.id);
+        const response = await surveyApi.photos(surveyId);
         const photos = (response.data || []) as Array<{
           id: string;
           storageKey: string;
@@ -47,18 +49,9 @@ export function SurveyDetailModal({ viewingSurvey, onClose }: SurveyDetailModalP
       } catch {}
     })();
     return () => { cancelled = true; };
-  }, [viewingSurvey?.id]);
+  }, [surveyId]);
 
   if (!viewingSurvey) return null;
-
-  const badgeKondisi =
-    viewingSurvey.kondisi === "Baik"
-      ? "bg-[#E7F6ED] text-[#258050] border-[#C8E8D5]"
-      : viewingSurvey.kondisi === "Rusak Ringan"
-      ? "bg-[#FEF7E9] text-[#B07300] border-[#FCE6BD]"
-      : viewingSurvey.kondisi === "Rusak Sedang"
-      ? "bg-[#FFF3E8] text-[#BD6C1E] border-[#FCDDC0]"
-      : "bg-[#FDEEED] text-[#BD493B] border-[#F8C8C4]";
 
   return (
     <div className="fixed inset-0 z-50 bg-[#0B2540]/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto animate-in fade-in">
@@ -162,7 +155,14 @@ export function SurveyDetailModal({ viewingSurvey, onClose }: SurveyDetailModalP
                   return (
                     <div key={photo.id} className="relative rounded-xl overflow-hidden border border-[#DCE5ED] aspect-video max-h-48 bg-black/5">
                       {url ? (
-                        <img src={url} alt={`Foto ${photo.originalName || "Lapangan"}`} className="w-full h-full object-cover" />
+                        <Image
+                          src={url}
+                          alt={`Foto ${photo.originalName || "Lapangan"}`}
+                          fill
+                          unoptimized
+                          sizes="(max-width: 640px) 100vw, 50vw"
+                          className="object-cover"
+                        />
                       ) : (
                         <div className="w-full h-full flex items-center justify-center text-[10px] text-[#65778B] bg-[#F4F7FA]">Memuat...</div>
                       )}

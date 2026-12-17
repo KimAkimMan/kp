@@ -1,18 +1,15 @@
 "use client";
 
 import React from "react";
-import { FieldSurvey, User } from "../../../types";
+import { FieldSurvey } from "../../../types";
 import { currency } from "../../../utils/helpers";
-import { PageType } from "../../../types";
 
 interface DashboardOperatorSurveySectionProps {
-  user: User;
   surveys: FieldSurvey[];
   onNavigateToSurvey: () => void;
 }
 
 export function DashboardOperatorSurveySection({
-  user,
   surveys,
   onNavigateToSurvey,
 }: DashboardOperatorSurveySectionProps) {
