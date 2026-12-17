@@ -39,7 +39,7 @@ Tidak semua perilaku yang disebut dalam evaluasi sebelumnya merupakan perubahan 
 
 ## 3. K01 — Satu atau beberapa pengelola kegiatan
 
-Terkait: A14 dan temuan berdekatan A13.
+Terkait: A14 dan temuan berdekatan A13
 
 ### Kondisi aktual
 
