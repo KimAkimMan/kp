@@ -6,7 +6,7 @@
 
 ## 📊 Ringkasan Status Keseluruhan
 
-| Area | Status | Catatan |
+| Area | Status | Catatan |.
 | --- | --- | --- |
 | **Arsitektur & Fondasi** | ✅ **Solid** | Route→Service→Repository konsisten, auth/session aman, transaksi verifikasi benar |
 | **Alur Inti (survey→program→progres→biaya)** | 🟡 **Sebagian besar jalan** | Beberapa bug kritis tetap ada (foto progres, tolak survey, dll.) |
