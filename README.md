@@ -114,8 +114,8 @@ You can check out [the Next.js GitHub repository](https://github.com/vercel/next
 ## Deployment with Node.js
 
 Run this application as one persistent Node.js 24 process using `npm run build`
-and `npm start`. TiDB Cloud and Cloudflare R2 remain the database and file storage.
-See [the deployment guide](docs/DEPLOY_NODE.md) for GitHub deployment, environment
-variables, health checks, and connecting the Cloudflare domain.
-For the alternative Ubuntu 22.04 VPS setup with local MySQL and Caddy, see the
-[VPS setup instructions](docs/DEPLOY_NODE.md#alternatif-vps-ubuntu-2204-dengan-mysql-lokal-dan-caddy).
+and `npm start`. The VPS deployment uses local MySQL and Cloudflare R2 for file
+storage. See [the deployment guide](docs/DEPLOY_NODE.md) for GitHub Actions,
+VPS setup, environment variables, health checks, and domain configuration.
+The GitHub Actions CI/CD workflow and required VPS secrets are documented in the
+[VPS CI/CD guide](docs/DEPLOY_NODE.md#cicd-github-actions-ke-vps).

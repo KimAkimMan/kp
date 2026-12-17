@@ -1,10 +1,107 @@
-# Deployment Node.js dengan TiDB dan R2
+# Deployment Node.js ke VPS
 
-Aplikasi memakai Prisma 7 dengan driver MariaDB untuk koneksi MySQL ke TiDB.
-Target deployment adalah satu proses Node.js 24 yang menjalankan `next start`.
-Database tetap di TiDB Cloud dan berkas tetap di Cloudflare R2.
+Aplikasi memakai Prisma 7 untuk database MySQL-compatible. Panduan VPS ini
+menggunakan MySQL lokal dan satu proses Node.js 24 (`next start`); berkas tetap
+di Cloudflare R2. Data TiDB Cloud yang sudah ada tidak otomatis dipindahkan ke
+MySQL VPS, jadi migrasikan data terlebih dahulu jika ingin mempertahankannya.
 
-## Alternatif VPS Ubuntu 22.04 dengan MySQL lokal dan Caddy
+## CI/CD GitHub Actions ke VPS
+
+Workflow `.github/workflows/deploy-vps.yml` berjalan pada pull request ke
+`main` untuk lint, test, dan build. Setelah push ke `main` atau menjalankan
+workflow secara manual, GitHub Actions SSH ke VPS dan menjalankan
+`scripts/deploy-vps.sh`. Script di VPS melakukan fast-forward `git pull`,
+`npm ci`, build, migrasi Prisma, restart PM2, dan pemeriksaan `/api/ready`.
+Workflow tidak menggunakan Docker.
+
+Build di GitHub memakai nilai dummy untuk pemeriksaan compile. Build release
+tetap dilakukan di VPS dengan `.env` production, sehingga konfigurasi publik
+R2 yang dimasukkan oleh `next.config.ts` ikut dibaca saat build. Simpan `.env`
+di direktori aplikasi pada VPS, jangan di GitHub.
+
+Siapkan dua SSH key yang berbeda:
+
+1. **VPS menarik repository:** sebagai user aplikasi di VPS, buat key khusus:
+
+   ```bash
+   ssh-keygen -t ed25519 -f ~/.ssh/kp_github_deploy -N ""
+   cat ~/.ssh/kp_github_deploy.pub
+   ```
+
+   Tambahkan public key yang ditampilkan sebagai read-only deploy key pada
+   repository GitHub. Tambahkan alias ini ke `~/.ssh/config`:
+
+   ```sshconfig
+   Host github-kp
+     HostName github.com
+     User git
+     IdentityFile ~/.ssh/kp_github_deploy
+     IdentitiesOnly yes
+   ```
+
+   Lalu clone ke path aplikasi, misalnya
+   `git clone git@github-kp:dika1005/kp.git /home/dinas/kp`, dan pastikan
+   checkout berada di branch `main`. Private key ini hanya tinggal di VPS dan
+   tidak masuk GitHub Actions.
+2. **GitHub Actions masuk ke VPS:** buat key pair deployment di mesin admin:
+
+   ```bash
+   ssh-keygen -t ed25519 -f kp-vps-actions -N ""
+   ```
+
+   Tambahkan isi `kp-vps-actions.pub` ke `~/.ssh/authorized_keys` milik user
+   aplikasi di VPS. Simpan isi `kp-vps-actions` sebagai repository secret
+   `VPS_SSH_PRIVATE_KEY`. Jangan unggah private key ini ke repository.
+
+Atur repository **Settings → Secrets and variables → Actions**:
+
+| Jenis | Nama | Nilai |
+| --- | --- | --- |
+| Variable | `VPS_HOST` | IP atau hostname VPS |
+| Variable | `VPS_PORT` | Port SSH, biasanya `22` |
+| Variable | `VPS_USER` | User Linux non-root untuk aplikasi, misalnya `dinas` |
+| Variable | `VPS_APP_DIR` | Path absolut checkout, misalnya `/home/dinas/kp` |
+| Secret | `VPS_SSH_PRIVATE_KEY` | Private key khusus GitHub Actions → VPS |
+| Secret | `VPS_KNOWN_HOSTS` | Baris host key VPS yang sudah diverifikasi |
+
+Jangan menaruh password database, `JWT_SECRET`, atau kredensial R2 di GitHub
+Actions untuk workflow ini. Aplikasi membaca nilai tersebut langsung dari
+`.env` di VPS. Pastikan `DATABASE_*`, `JWT_SECRET`, `APP_ORIGIN`,
+`STORAGE_PROVIDER=r2`, kredensial `R2_*`, serta `NEXT_PUBLIC_API_URL=/api`
+terisi di file itu. Karena `next.config.ts` membaca nilai publik R2 saat
+build, perubahan R2 memerlukan deployment baru.
+
+Jalankan workflow pertama kali setelah direktori VPS berisi clone branch
+`main`, `.env` valid, domain/Caddy sudah disiapkan, dan proses dapat terhubung
+ke database. User deployment harus memiliki Git, Node.js 24, npm, PM2, dan
+akses tulis ke checkout serta `~/.pm2`. Setelah aplikasi berjalan pertama kali,
+konfigurasi PM2 startup sebagai user yang sama supaya proses pulih saat VPS
+reboot. Jalankan `pm2 startup systemd` sebagai user aplikasi, lalu ikuti
+perintah `sudo` yang dicetak PM2. Deployment memperbarui database melalui
+migrasi, jadi backup database sebelum rilis yang mengubah schema.
+
+### Domain dan Caddy (sekali saja)
+
+Setelah repository di-clone ke VPS, arahkan DNS record untuk
+`sipantaukng.dpdns.org` ke IP publik VPS (`163.52.135.175`) dan pastikan port
+80 serta 443 terbuka pada firewall VPS/provider. Untuk penerbitan sertifikat
+awal, gunakan DNS-only di Cloudflare sampai HTTPS Caddy berhasil. Setelah itu,
+Cloudflare proxy bisa diaktifkan dengan mode SSL/TLS **Full (strict)**.
+
+Jalankan konfigurasi Caddy satu kali dari folder repository di VPS:
+
+```bash
+cd /home/dinas/kp
+sudo install -o root -g root -m 0755 scripts/configure-vps-domain.sh /usr/local/sbin/kp-configure-vps-domain
+sudo /usr/local/sbin/kp-configure-vps-domain
+```
+
+Script root-owned itu menambahkan site Caddy untuk domain tersebut,
+memvalidasi konfigurasi, lalu me-reload layanan Caddy tanpa reboot VPS.
+Workflow deploy tidak memerlukan root/sudo. Pastikan
+`APP_ORIGIN=https://sipantaukng.dpdns.org` di `.env`.
+
+## Persiapan VPS Ubuntu 22.04 dengan MySQL lokal dan Caddy
 
 Script `scripts/setup-vps-ubuntu.sh` memasang Node.js 24, npm, Git, PM2,
 MySQL Server, dan Caddy. Jalankan dari root repository di VPS Ubuntu 22.04:
@@ -16,15 +113,24 @@ sudo bash scripts/setup-vps-ubuntu.sh
 Script membuat database `kp_db` dan user `kp_app` yang hanya dapat terhubung
 dari VPS. Password acak disimpan dengan permission `0600` di
 `/root/kp-vps-credentials.env`; salin nilainya secara aman ke environment
-aplikasi. Script tidak memindahkan data dari TiDB Cloud, mengatur DNS, atau
-membuat konfigurasi domain Caddy.
+aplikasi. Script setup ini tidak memindahkan data dari TiDB Cloud atau
+Cloudflare R2, dan tidak mengatur DNS.
 
-Setelah repository aplikasi tersedia di VPS, isi environment produksi dengan
-kredensial database lokal tersebut, `JWT_SECRET`, `APP_ORIGIN`, serta kredensial
-R2. Jalankan `npm ci`, `npm run build`, lalu jalankan `npm start` di bawah PM2
-sebagai user aplikasi non-root. Konfigurasikan Caddy untuk proxy domain HTTPS
-ke `127.0.0.1:3000`. Izinkan port 80 dan 443 pada firewall VPS/provider, dan
-jangan membuka port MySQL 3306 ke internet.
+Setelah repository aplikasi tersedia di VPS, buat dan isi environment production:
+
+```bash
+cd /home/dinas/kp
+cp .env.example .env
+nano .env
+chmod 600 .env
+```
+
+Isi `DATABASE_HOST=127.0.0.1`, port/user/password/database MySQL lokal,
+`JWT_SECRET` baru yang acak (minimal 32 karakter), `APP_ORIGIN`,
+`STORAGE_PROVIDER=r2`, dan kredensial R2. Jangan simpan `.env` di GitHub.
+Deploy pertama dijalankan oleh workflow setelah clone dan `.env` siap.
+Konfigurasikan domain dengan langkah sekali jalan di atas. Izinkan port 80 dan
+443 pada firewall VPS/provider, dan jangan membuka port MySQL 3306 ke internet.
 
 Database lokal yang dibuat script masih kosong. Jika ingin mempertahankan data
 production dari TiDB Cloud, ekspor dan impor data secara terpisah sebelum

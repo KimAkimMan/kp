@@ -1,0 +1,116 @@
+name: CI and deploy to VPS
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: production-vps
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    name: Test and build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      DATABASE_HOST: 127.0.0.1
+      DATABASE_PORT: "3306"
+      DATABASE_USER: ci
+      DATABASE_PASSWORD: ci-placeholder
+      DATABASE_NAME: ci
+      JWT_SECRET: ci-only-secret-that-is-long-enough-for-builds
+      APP_ORIGIN: http://localhost:3000
+      STORAGE_PROVIDER: mock
+      NEXT_PUBLIC_API_URL: /api
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+
+      - name: Set up Node.js 24
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Run tests
+        run: npm test
+
+      - name: Build production app
+        run: npm run build
+
+  deploy:
+    name: Pull and deploy on VPS
+    needs: verify
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out deployment script
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+
+      - name: Deploy over SSH
+        env:
+          VPS_HOST: ${{ vars.VPS_HOST }}
+          VPS_PORT: ${{ vars.VPS_PORT }}
+          VPS_USER: ${{ vars.VPS_USER }}
+          VPS_APP_DIR: ${{ vars.VPS_APP_DIR }}
+          VPS_SSH_PRIVATE_KEY: ${{ secrets.VPS_SSH_PRIVATE_KEY }}
+          VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
+        run: |
+          set -Eeuo pipefail
+
+          : "${VPS_HOST:?Set the VPS_HOST repository variable}"
+          : "${VPS_USER:?Set the VPS_USER repository variable}"
+          : "${VPS_APP_DIR:?Set the VPS_APP_DIR repository variable}"
+          : "${VPS_SSH_PRIVATE_KEY:?Set the VPS_SSH_PRIVATE_KEY repository secret}"
+          : "${VPS_KNOWN_HOSTS:?Set the VPS_KNOWN_HOSTS repository secret}"
+          VPS_PORT="${VPS_PORT:-22}"
+
+          if [[ ! "$VPS_PORT" =~ ^[0-9]+$ ]]; then
+            echo "VPS_PORT must be a number." >&2
+            exit 1
+          fi
+          if [[ ! "$VPS_APP_DIR" =~ ^/[A-Za-z0-9._/-]+$ || "$VPS_APP_DIR" == *".."* ]]; then
+            echo "VPS_APP_DIR must be a safe absolute path without spaces or '..'." >&2
+            exit 1
+          fi
+
+          install -m 700 -d "$HOME/.ssh"
+          printf '%s\n' "$VPS_SSH_PRIVATE_KEY" > "$HOME/.ssh/vps_deploy_key"
+          printf '%s\n' "$VPS_KNOWN_HOSTS" > "$HOME/.ssh/known_hosts"
+          chmod 600 "$HOME/.ssh/vps_deploy_key" "$HOME/.ssh/known_hosts"
+
+          ssh \
+            -i "$HOME/.ssh/vps_deploy_key" \
+            -p "$VPS_PORT" \
+            -o BatchMode=yes \
+            -o StrictHostKeyChecking=yes \
+            "$VPS_USER@$VPS_HOST" \
+            "bash -s -- '$VPS_APP_DIR'" < scripts/deploy-vps.sh
+
+      - name: Verify public HTTPS endpoint
+        run: |
+          set -Eeuo pipefail
+          for attempt in $(seq 1 12); do
+            if curl --fail --silent --show-error --max-time 10 \
+              https://sipantaukng.dpdns.org/api/ready >/dev/null; then
+              echo "Public HTTPS health check passed."
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "Public HTTPS health check failed." >&2
+          exit 1
