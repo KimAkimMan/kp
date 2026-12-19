@@ -17,6 +17,61 @@ const PimpninAchievementSection = dynamic(() =>
   import("./PimpninAchievementSection").then(m => m.PimpninAchievementSection)
 );
 
+export function PublicLandingSkeleton() {
+  return (
+    <div aria-label="Memuat data landing" aria-busy="true">
+      <section className="-mt-10 sm:-mt-12 relative z-10">
+        <PublicLandingContainer>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            {[0, 1, 2, 3].map((item) => (
+              <div
+                key={item}
+                className="h-28 bg-white rounded-2xl border border-[#E1E9F0] animate-pulse"
+              />
+            ))}
+          </div>
+        </PublicLandingContainer>
+      </section>
+
+      <section className="py-12 sm:py-16">
+        <PublicLandingContainer>
+          <div className="h-24 mb-6 rounded-xl bg-[#EDF3F7] animate-pulse" />
+          <div className="h-14 mb-8 rounded-xl bg-white border border-[#E1E9F0] animate-pulse" />
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+            {[0, 1, 2].map((item) => (
+              <div
+                key={item}
+                className="h-56 bg-white rounded-2xl border border-[#E1E9F0] animate-pulse"
+              />
+            ))}
+          </div>
+        </PublicLandingContainer>
+      </section>
+
+      <section className="bg-[#EDF4F8] py-12 sm:py-16">
+        <PublicLandingContainer>
+          <div className="h-24 mb-8 rounded-xl bg-white/70 animate-pulse" />
+          <div className="h-80 bg-white rounded-2xl border border-[#E1E9F0] animate-pulse" />
+        </PublicLandingContainer>
+      </section>
+
+      <section className="bg-[#F5F8FB] py-12 sm:py-16">
+        <PublicLandingContainer>
+          <div className="h-24 mb-6 rounded-xl bg-[#EDF3F7] animate-pulse" />
+          <div className="h-[28rem] bg-white rounded-2xl border border-[#E1E9F0] animate-pulse" />
+        </PublicLandingContainer>
+      </section>
+
+      <section className="py-12 sm:py-16">
+        <PublicLandingContainer>
+          <div className="h-24 mb-8 rounded-xl bg-[#EDF3F7] animate-pulse" />
+          <div className="h-[28rem] bg-white rounded-2xl border border-[#E1E9F0] animate-pulse" />
+        </PublicLandingContainer>
+      </section>
+    </div>
+  );
+}
+
 interface PublicLandingProps {
   onOpenLogin: () => void;
   onSelectProgram: (id: number) => void;
@@ -58,26 +113,26 @@ export const PublicLanding: React.FC<PublicLandingProps> = ({
       <main>
         <PublicLandingHero heroIndex={heroIndex} setHeroIndex={setHeroIndex} />
 
-        {loading && !error && (
-          <div className="flex flex-col items-center justify-center py-20">
-            <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-[#1E4E8C] mb-4"></div>
-            <p className="text-[#52677D] text-sm">Memuat data kegiatan...</p>
-          </div>
+        {(loading || error) && (
+          <>
+            {error && !loading && (
+              <div className="relative z-20 mx-auto max-w-7xl px-4 sm:px-6 -mt-10">
+                <div className="rounded-2xl border border-[#F5C8C2] bg-white px-5 py-4 text-center shadow-sm">
+                  <p className="text-[#52677D] text-sm mb-3">{error}</p>
+                  <button
+                    onClick={triggerRefresh}
+                    className="px-4 py-2 rounded-lg text-sm bg-[#1E4E8C] text-white hover:bg-[#143965] transition"
+                  >
+                    Coba lagi
+                  </button>
+                </div>
+              </div>
+            )}
+            <PublicLandingSkeleton />
+          </>
         )}
 
-        {error && !loading && (
-          <div className="flex flex-col items-center justify-center py-20 text-center">
-            <p className="text-[#52677D] text-sm mb-3">{error}</p>
-            <button
-              onClick={triggerRefresh}
-              className="px-4 py-2 rounded-lg text-sm bg-[#1E4E8C] text-white hover:bg-[#143965] transition"
-            >
-              Coba lagi
-            </button>
-          </div>
-        )}
-
-        {!loading && (
+        {!loading && !error && (
           <>
             <PublicLandingStats
               activeCount={activeCount}

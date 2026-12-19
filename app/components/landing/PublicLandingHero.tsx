@@ -69,12 +69,20 @@ export function PublicLandingHero({
   }
 
   return (
-    <section
-      className="relative text-white overflow-hidden"
-      style={{ minHeight: "420px" }}
-      aria-roledescription="karusel"
-      aria-label="Dokumentasi kegiatan PSU"
-    >
+    <>
+      <link
+        rel="preload"
+        as="image"
+        type="image/avif"
+        href={heroSlides[heroIndex].desktop}
+        fetchPriority="high"
+      />
+      <section
+        className="relative text-white overflow-hidden"
+        style={{ minHeight: "420px" }}
+        aria-roledescription="karusel"
+        aria-label="Dokumentasi kegiatan PSU"
+      >
       {heroSlides.map((slide, i) => (
         i === heroIndex || i === prepared || (prepared !== null && i === (heroIndex + heroSlides.length - 1) % heroSlides.length && prepared === heroIndex)
       ) && (
@@ -127,6 +135,7 @@ export function PublicLandingHero({
           </span>
         </PublicLandingContainer>
       </div>
-    </section>
+      </section>
+    </>
   );
 }

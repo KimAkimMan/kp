@@ -1,10 +1,24 @@
 "use client";
 
 import React from "react";
+import dynamic from "next/dynamic";
 import { PublicLandingContainer } from "./PublicLandingContainer";
 import { ExternalLink } from "lucide-react";
 import { NearViewport } from "./NearViewport";
-import { LeafletMap } from "../LeafletMap";
+
+const LeafletMap = dynamic(
+  () => import("../LeafletMap").then((module) => module.LeafletMap),
+  {
+    ssr: false,
+    loading: () => (
+      <div
+        className="w-full h-full rounded-xl bg-[#E8F0F5] animate-pulse"
+        role="status"
+        aria-label="Memuat peta lokasi"
+      />
+    ),
+  },
+);
 
 export function PublicLandingLocation() {
   return (
