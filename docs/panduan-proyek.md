@@ -9,7 +9,7 @@ ke ujung, serta bagaimana aplikasi dibangun secara teknis.
 | Item | Keterangan |
 | --- | --- |
 | Nama produk | **SIPANTAU WASKIM** (Sistem Informasi Penyimpanan Data dan Pemantauan Kegiatan PSU) |
-| Instansi | Dinas Perumahan, Kawasan Permukiman dan Pertanahan (Disperkimtan) Kab. Kuningan |
+| Instansi | Dinas Perumahan, Kawasan Permukiman dan Pertanahan (Disperkimtan) Kabupaten Kuningan |
 | Jenis aplikasi | Aplikasi web full-stack, modular monolith |
 | Framework | Next.js 16 (App Router) + React 19 + TypeScript 5 |
 | Database | MariaDB/MySQL via Prisma 7 |
