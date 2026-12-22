@@ -138,6 +138,18 @@ mengarahkan aplikasi ke MySQL lokal. Untuk database baru yang kosong, terapkan
 migrasi dengan `npx prisma migrate deploy`; jangan jalankan seed production
 tanpa meninjau isi seed terlebih dahulu.
 
+Setelah migrasi dan dependency terpasang, buat akun admin awal secara
+interaktif dari root repository:
+
+```bash
+bash scripts/create-admin.sh
+```
+
+Masukkan nama, email, dan password saat diminta. Password tidak ditampilkan,
+di-hash dengan mekanisme autentikasi aplikasi sebelum disimpan, dan tidak
+dicetak ke log. Script hanya membuat akun baru, menolak email yang sudah
+terdaftar, dan tidak memakai akun demo dari seed.
+
 Cloudflare tetap mengelola DNS domain `sipantaukng.dpdns.org`. Worker aplikasi
 lama digantikan oleh layanan Node.js. Konfigurasi ini tidak memakai Wrangler.
 

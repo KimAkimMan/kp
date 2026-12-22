@@ -13,6 +13,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "db:seed": "prisma db seed",
+    "db:create-admin": "tsx scripts/create-admin.ts",
     "openapi:generate": "tsx scripts/generate-openapi-types.ts"
   },
   "dependencies": {
