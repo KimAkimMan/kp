@@ -690,11 +690,16 @@ Update isi:
 
 ### Delete Advice
 
+Hanya akun `PIMPINAN` yang dapat menghapus arahan. Gunakan ID arahan uji
+karena penghapusan juga menghapus semua balasannya secara permanen.
+
 ```http
-DELETE http://localhost:3000/api/advice/seed-advice-001
+DELETE http://localhost:3000/api/advice/{{adviceId}}
 ```
 
-Tidak membutuhkan body.
+Tanpa body. Respons sukses `200` memuat `data.id`. Permintaan tanpa sesi
+mendapat `401`, Admin dan Operator mendapat `403`, dan ID yang sudah dihapus
+menghasilkan `404` bagi Pimpinan.
 
 ## 10. Reports API
 

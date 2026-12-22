@@ -2,6 +2,7 @@
 
 import React from "react";
 import { Program, AdviceRecord } from "../../../types";
+import { DeleteAdviceButton } from "../../DeleteAdviceButton";
 import { PimpinanAchievementSection } from "../../PimpinanAchievementSection";
 
 interface DashboardPimpinanSectionProps {
@@ -15,6 +16,7 @@ interface DashboardPimpinanSectionProps {
   adviceError: string;
   isSubmitting: boolean;
   onSubmit: (e: React.FormEvent) => void | Promise<void>;
+  onDeleteAdvice: (id: string) => Promise<void>;
 }
 
 export function DashboardPimpinanSection({
@@ -28,6 +30,7 @@ export function DashboardPimpinanSection({
   adviceError,
   isSubmitting,
   onSubmit,
+  onDeleteAdvice,
 }: DashboardPimpinanSectionProps) {
   return (
     <>
@@ -110,35 +113,40 @@ export function DashboardPimpinanSection({
           </h4>
           {adviceRecords.length > 0 ? (
             <div className="overflow-x-auto border border-[#E3EBF0] rounded-xl">
-              <table className="w-full text-xs text-left">
-                <thead className="bg-[#F6F9FB] text-[#61738A] uppercase font-bold text-[11px]">
+              <table className="w-full text-xs text-left max-md:block">
+                <thead className="bg-[#F6F9FB] text-[#61738A] uppercase font-bold text-[11px] max-md:sr-only">
                   <tr>
                     <th className="p-3">Kegiatan</th>
                     <th className="p-3">Operator</th>
                     <th className="p-3">Saran / Arahan</th>
                     <th className="p-3">Tanggal</th>
                     <th className="p-3">Status</th>
+                    <th className="p-3 text-right">Aksi</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#EAF0F4]">
+                <tbody className="divide-y divide-[#EAF0F4] max-md:block">
                   {[...adviceRecords]
                     .reverse()
                     .map((r) => (
-                      <tr key={r.id} className="hover:bg-[#FBFDFE]">
-                        <td className="p-3 font-semibold text-[#143965]">
+                      <tr key={r.id} className="hover:bg-[#FBFDFE] max-md:flex max-md:flex-col max-md:items-start max-md:gap-2 max-md:p-3">
+                        <td className="md:p-3 font-semibold text-[#143965] wrap-anywhere">
                           {r.namaKegiatan}
                         </td>
-                        <td className="p-3 text-[#65778B]">
+                        <td className="md:p-3 text-[#65778B] wrap-anywhere">
+                          <span className="md:hidden">Operator: </span>
                           {r.operatorPenerima}
                         </td>
-                        <td className="p-3 text-[#18304B]">{r.isi}</td>
-                        <td className="p-3 text-[#65778B] whitespace-nowrap">
+                        <td className="md:p-3 text-[#18304B] wrap-anywhere">{r.isi}</td>
+                        <td className="md:p-3 text-[#65778B] whitespace-nowrap">
                           {r.tanggal}
                         </td>
-                        <td className="p-3">
+                        <td className="md:p-3">
                           <span className={`badge ${r.status === "Sudah ditindaklanjuti" ? "selesai" : "belum"}`}>
                             {r.status}
                           </span>
+                        </td>
+                        <td className="md:p-3 text-right max-md:self-end">
+                          <DeleteAdviceButton advice={r} onDelete={onDeleteAdvice} />
                         </td>
                       </tr>
                     ))}

@@ -225,6 +225,7 @@ export function mapApiAdviceToAdvice(a: Record<string, unknown>): AdviceRecord {
     idKegiatan: Number(a.idKegiatan),
     namaKegiatan: String(a.namaKegiatan || ""),
     identitasPimpinan: String(a.identitasPimpinan || ""),
+    pimpinanId: a.pimpinanId ? Number(a.pimpinanId) : null,
     operatorPenerima: String(a.operatorPenerima || ""),
     operatorId: a.operatorId ? Number(a.operatorId) : null,
     isi: String(a.isi || ""),

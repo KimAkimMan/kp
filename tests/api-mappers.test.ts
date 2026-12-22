@@ -121,6 +121,7 @@ describe("API boundary mappers", () => {
       idKegiatan: 10,
       namaKegiatan: "Drainase",
       identitasPimpinan: "Pak Bupati",
+      pimpinanId: 15,
       operatorPenerima: "Asep",
       isi: "Percepat pekerjaan",
       status: "BELUM_DITINDAKLANJUTI",
@@ -129,5 +130,6 @@ describe("API boundary mappers", () => {
 
     expect(advice.status).toBe("Belum ditindaklanjuti");
     expect(advice.identitasPimpinan).toBe("Pak Bupati");
+    expect(advice.pimpinanId).toBe(15);
   });
 });

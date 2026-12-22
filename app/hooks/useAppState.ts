@@ -10,6 +10,11 @@ import { useAppData, type WorkspaceSession } from "./useAppData";
 import { operatorAssignment, isAdviceForOperator, isAssignedToCurrentOperator } from "../utils/helpers";
 import { getSurveyWorkflow } from "../utils/survey-workflow";
 
+function isMissingAdvice(error: unknown) {
+  return error instanceof ApiClientError && error.status === 404 &&
+    (error.code === "ADVICE_NOT_FOUND" || error.code === "NOT_FOUND");
+}
+
 export interface UseAppStateReturn {
   // Navigation
   currentPage: PageType;
@@ -84,6 +89,7 @@ export interface UseAppStateReturn {
   handleVerifyCost: (costId: number, decision: "APPROVED" | "REJECTED", rejectionReason?: string) => Promise<void>;
   handleSaveCost: (costData: { tanggal: string; tahap: string; uraian: string; nominal: number; hasProof: boolean }) => Promise<void>;
   handleUpdateAdviceStatus: (id: string) => Promise<void>;
+  handleDeleteAdvice: (id: string) => Promise<void>;
   refreshAdvice: () => Promise<void>;
   pendingNotificationCount: number;
   toast: { message: string | null; type?: "success" | "error" };
@@ -110,7 +116,7 @@ export function useAppState(session: WorkspaceSession & {
 
   const {
     users, programs, adviceRecords, surveys, refreshAll, isRefreshing, refreshFailed,
-    refreshPrograms, refreshUsers, refreshSurveys, refreshAdvice,
+    refreshPrograms, refreshUsers, refreshSurveys, refreshAdvice, removeAdviceFromList,
   } = useAppData(session);
 
   // Modals state
@@ -702,12 +708,36 @@ export function useAppState(session: WorkspaceSession & {
     }
   };
 
+  const handleDeleteAdvice = async (id: string) => {
+    if (currentUser.role !== "Pimpinan") {
+      throw new Error("Hanya Pimpinan yang dapat menghapus arahan.");
+    }
+    try {
+      await adviceApi.remove(id);
+    } catch (error) {
+      if (isMissingAdvice(error)) {
+        removeAdviceFromList(id);
+        showToast("Arahan ini sudah dihapus.");
+        return;
+      }
+      if (error instanceof ApiClientError) throw error;
+      throw new Error("Gagal menghapus arahan. Periksa koneksi Anda dan coba lagi.");
+    }
+    removeAdviceFromList(id);
+    showToast("Arahan berhasil dihapus.");
+  };
+
   const handleUpdateAdviceStatus = async (id: string) => {
     try {
       await adviceApi.updateStatus(id, "SUDAH_DITINDAKLANJUTI");
       await refreshAdvice();
       showToast("Status arahan pimpinan berhasil diperbarui.");
     } catch (error) {
+      if (isMissingAdvice(error)) {
+        removeAdviceFromList(id);
+        showToast("Arahan ini sudah dihapus oleh Pimpinan.", "error");
+        return;
+      }
       showToast(error instanceof ApiClientError ? error.message : "Status arahan gagal diperbarui.", "error");
     }
   };
@@ -760,6 +790,7 @@ export function useAppState(session: WorkspaceSession & {
     handleVerifyCost,
     handleSaveCost,
     handleUpdateAdviceStatus,
+    handleDeleteAdvice,
     refreshAdvice,
     pendingNotificationCount,
     toast, setToast,

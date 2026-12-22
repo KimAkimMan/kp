@@ -113,6 +113,7 @@ export interface AdviceRecord {
   idKegiatan: number;
   namaKegiatan: string;
   identitasPimpinan: string;
+  pimpinanId?: number | null;
   operatorPenerima: string;
   operatorId?: number | null;
   isi: string;

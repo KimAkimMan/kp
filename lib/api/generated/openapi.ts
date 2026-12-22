@@ -1592,6 +1592,7 @@ export interface paths {
         };
         put?: never;
         post?: never;
+        /** Hapus arahan dan semua balasannya secara permanen (khusus Pimpinan) */
         delete: {
             parameters: {
                 query?: never;
@@ -1605,6 +1606,40 @@ export interface paths {
             responses: {
                 /** @description Arahan dihapus */
                 200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: {
+                                id: string;
+                            };
+                        };
+                    };
+                };
+                /** @description Sesi tidak valid */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Hanya Pimpinan yang dapat menghapus arahan */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Arahan tidak ditemukan */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Terlalu banyak permintaan */
+                429: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -2504,6 +2539,7 @@ export interface components {
             idKegiatan?: number;
             namaKegiatan?: string;
             identitasPimpinan?: string;
+            pimpinanId?: number | null;
             operatorPenerima?: string;
             isi?: string;
             status?: string;

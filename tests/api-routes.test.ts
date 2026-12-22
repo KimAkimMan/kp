@@ -149,6 +149,7 @@ async function expectAuthFailure(handler: () => Promise<Response>, status = 401)
 describe("API route contracts", () => {
   beforeEach(() => {
     state.auth = "valid";
+    state.user.role = "ADMIN";
     vi.clearAllMocks();
   });
 
@@ -307,7 +308,6 @@ describe("API route contracts", () => {
       [surveyRoute.GET(request("/api/surveys/1", "GET"), context), 200],
       [surveyRoute.DELETE(request("/api/surveys/1", "DELETE"), context), 200],
       [adviceItemRoute.GET(request("/api/advice/1", "GET"), context), 200],
-      [adviceItemRoute.DELETE(request("/api/advice/1", "DELETE"), context), 200],
     ];
     for (const [responsePromise, expectedStatus] of validReadDeleteHandlers) {
       const response = await json(await responsePromise);
@@ -334,6 +334,21 @@ describe("API route contracts", () => {
       expect(response.status).toBe(200);
       expect(response.body).toHaveProperty("data");
     }
+  });
+
+  it.each(["ADMIN", "OPERATOR"] as const)("rejects advice deletion for %s", async role => {
+    state.user.role = role;
+    const response = await json(await adviceItemRoute.DELETE(request("/api/advice/1", "DELETE"), context));
+    expect(response.status).toBe(403);
+    expect(response.body.error).toMatchObject({ code: "FORBIDDEN" });
+    expect(serviceMethods.remove).not.toHaveBeenCalled();
+  });
+
+  it("allows Pimpinan to delete advice with their authenticated identity", async () => {
+    state.user.role = "PIMPINAN";
+    const response = await json(await adviceItemRoute.DELETE(request("/api/advice/1", "DELETE"), context));
+    expect(response.status).toBe(200);
+    expect(serviceMethods.remove).toHaveBeenCalledWith("1", state.user);
   });
 
   it("serves OpenAPI JSON and Swagger HTML without authentication", async () => {

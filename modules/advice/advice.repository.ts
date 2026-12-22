@@ -84,10 +84,10 @@ export const adviceRepository = {
     });
   },
 
-  delete(id: string, userId?: number) {
-    // Audit log sebelum hard delete
-    if (userId !== undefined) {
-      void prisma.auditLog.create({
+  async delete(id: string, userId: number) {
+    const [deleted] = await prisma.$transaction([
+      prisma.adviceRecord.delete({ where: { id }, select: { id: true } }),
+      prisma.auditLog.create({
         data: {
           userId,
           action: "DELETE",
@@ -95,8 +95,9 @@ export const adviceRepository = {
           entityId: id,
           details: {},
         },
-      });
-    }
-    return prisma.adviceRecord.delete({ where: { id }, select: { id: true } });
+        select: { id: true },
+      }),
+    ]);
+    return deleted;
   },
 };

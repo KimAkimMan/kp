@@ -56,13 +56,13 @@ export const adviceApi = {
   },
 
   /**
-   * Hapus saran/arahan berdasarkan ID.
+   * Hapus saran/arahan beserta balasannya (khusus Pimpinan).
    * @param id - ID advice
-   * @returns Promise berisi `data` advice yang dihapus
+   * @returns Promise berisi ID arahan yang dihapus
    * @throws {ApiClientError} 404 jika tidak ditemukan, 403 jika tidak berhak
    */
   remove(id: string) {
-    return apiClient.delete<ApiResponse<Advice>>(`/advice/${encodeURIComponent(id)}`);
+    return apiClient.delete<ApiResponse<Pick<Advice, "id">>>(`/advice/${encodeURIComponent(id)}`);
   },
 
   /**

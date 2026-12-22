@@ -154,6 +154,7 @@ Dashboard Pimpinan · Data Kegiatan · Laporan · Profil & Notifikasi
 | Konversi survey → program | ✅ | — | — |
 | Melihat hasil survey operator | ✅ | — | — |
 | Membuat arahan | — | — | ✅ |
+| Menghapus saran atau arahan | — | — | ✅ |
 | Membalas arahan | ✅ | ✅ | ✅ |
 | Menandai arahan selesai | ✅ | ✅ | — |
 | Melihat & mengekspor laporan | ✅ | ✅ | ✅ |
@@ -814,6 +815,17 @@ menempel pada arahan aslinya.
 
 Status ini tampil di dashboard dan panel notifikasi.
 
+### 15.5 Menghapus saran atau arahan
+
+Hanya Pimpinan yang dapat menghapus arahan, termasuk yang sudah ditindaklanjuti.
+Di dashboard, pilih **Hapus** pada **Riwayat Arahan Tersimpan**. Riwayat ini
+mencakup kiriman semua Pimpinan. Di **Profil & Notifikasi**, tombol yang sama
+tersedia untuk arahan yang dikirim oleh akun sendiri.
+
+Periksa cuplikan pesan, pengirim, dan kegiatan sebelum memilih **Ya, Hapus**.
+Arahan dan semua balasannya akan terhapus permanen. Penghapusan dicatat
+dalam log audit. Daftar dan notifikasi di akun lain mengikuti pembaruan otomatis.
+
 ---
 
 ## 16. Laporan & Ekspor
@@ -1350,7 +1362,7 @@ Semua endpoint berada di bawah `/api`. Ringkasan per domain:
 | --- | --- | --- |
 | GET | `/advice` | Login (operator: miliknya) |
 | POST | `/advice` | Pimpinan |
-| GET/PATCH/DELETE | `/advice/{id}` | Login / Admin+Operator |
+| GET/PATCH/DELETE | `/advice/{id}` | Login / Admin+Operator / Pimpinan |
 | GET/POST | `/advice/{id}/replies` | Login |
 | DELETE | `/advice/replies/{replyId}` | Login |
 

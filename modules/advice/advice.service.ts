@@ -71,8 +71,11 @@ export const adviceService = {
     return adviceRepository.update(id, { status });
   },
 
-  async remove(id: string, userId?: number) {
+  async remove(id: string, user: AuthenticatedUser) {
+    if (user.role !== "PIMPINAN") {
+      throw new ApiError("FORBIDDEN", "Hanya Pimpinan yang dapat menghapus arahan.", 403);
+    }
     await this.get(id);
-    return adviceRepository.delete(id, userId);
+    return adviceRepository.delete(id, user.id);
   },
 };

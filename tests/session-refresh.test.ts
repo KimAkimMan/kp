@@ -148,6 +148,20 @@ describe("shared data across roles", () => {
     expect(hooks.writes.flat()).not.toContainEqual(expect.objectContaining({ nama: "Data lama" }));
   });
 
+  it("drops just the deleted advice and ignores a late poll containing its old copy", async () => {
+    const previous = page([{ id: "keep" }, { id: "delete" }]);
+    api.advice.mockResolvedValueOnce(previous);
+    const state = await useTestData({ ...user, role: "Pimpinan" });
+    let finish!: (value: unknown) => void;
+    api.advice.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+    const pending = state.refreshAdvice();
+    hooks.writes = [];
+    state.removeAdviceFromList("delete");
+    finish(previous);
+    await pending;
+    expect(hooks.writes).toEqual([[expect.objectContaining({ id: "keep" })]]);
+  });
+
   it("preserves data on a network error and returns to login on session expiry", async () => {
     await useTestData();
     api.me.mockRejectedValueOnce(new TypeError("offline")).mockRejectedValueOnce(unauthorized());

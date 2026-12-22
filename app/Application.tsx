@@ -170,6 +170,7 @@ function Workspace({ currentUser, onSessionChange, onLogout, initialProgramId, w
     handleVerifyCost,
     handleSaveCost,
     handleUpdateAdviceStatus,
+    handleDeleteAdvice,
     refreshAdvice, refreshAll, isRefreshing, refreshFailed,
     pendingNotificationCount,
     toast, setToast,
@@ -245,6 +246,7 @@ function Workspace({ currentUser, onSessionChange, onLogout, initialProgramId, w
               onNavigate={navigate}
               onSelectProgram={id => discard(() => handleViewProgram(id))}
               onAdviceCreated={refreshAdvice}
+              onDeleteAdvice={handleDeleteAdvice}
               onRefresh={refreshAll}
               isRefreshing={isRefreshing}
               onDeleteProgram={handleDeleteActivity}
@@ -383,6 +385,7 @@ function Workspace({ currentUser, onSessionChange, onLogout, initialProgramId, w
               onNotify={showToast}
               currentUser={currentUser}
               adviceRecords={adviceRecords}
+              onDeleteAdvice={handleDeleteAdvice}
               onUpdateAdviceStatus={(id) => ask({
                 title: "Perbarui status arahan?", message: `Tandai arahan ini sebagai sudah ditindaklanjuti?`,
                 confirmLabel: "Ya, Perbarui", onConfirm: () => handleUpdateAdviceStatus(id),

@@ -33,7 +33,7 @@ const loadAdvice = async () => (await allPages(adviceApi.list)).map(mapApiAdvice
 const loadUsers = async () => (await allPages(userApi.list)).map(mapApiUserToUser);
 
 // A slow background read must not overwrite a newer read after a mutation.
-function useList<T>(load: () => Promise<T[]>) {
+function useList<T extends { id: number | string }>(load: () => Promise<T[]>) {
   const [items, setItems] = useState<T[]>([]);
   const sequence = useRef(0);
   const refresh = useCallback(async (canApply?: () => boolean) => {
@@ -43,7 +43,12 @@ function useList<T>(load: () => Promise<T[]>) {
     // Preserve references on unchanged polls, including histories used to load photos.
     setItems((previous) => JSON.stringify(previous) === JSON.stringify(next) ? previous : next);
   }, [load]);
-  return [items, refresh] as const;
+  const removeById = useCallback((id: T["id"]) => {
+    // A response started before the deletion can still contain this row.
+    ++sequence.current;
+    setItems(previous => previous.filter(item => item.id !== id));
+  }, []);
+  return [items, refresh, removeById] as const;
 }
 
 export interface WorkspaceSession {
@@ -55,7 +60,7 @@ export interface WorkspaceSession {
 export function useAppData({ currentUser, onSessionChange, hasDraft }: WorkspaceSession) {
   const [users, refreshUsers] = useList(loadUsers);
   const [programs, refreshPrograms] = useList(loadPrograms);
-  const [adviceRecords, refreshAdvice] = useList(loadAdvice);
+  const [adviceRecords, refreshAdvice, removeAdviceFromList] = useList(loadAdvice);
   const [surveys, refreshSurveys] = useList(loadSurveys);
   const [status, setStatus] = useState<"loading" | "current" | "failed">("loading");
   const pending = useRef<Promise<void> | null>(null);
@@ -126,6 +131,6 @@ export function useAppData({ currentUser, onSessionChange, hasDraft }: Workspace
     users, programs, adviceRecords, surveys,
     isRefreshing: status === "loading",
     refreshFailed: status === "failed",
-    refreshAll, refreshPrograms, refreshSurveys, refreshAdvice, refreshUsers,
+    refreshAll, refreshPrograms, refreshSurveys, refreshAdvice, refreshUsers, removeAdviceFromList,
   };
 }

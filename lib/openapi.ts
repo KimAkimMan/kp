@@ -116,6 +116,7 @@ export const openapiDocument = {
           idKegiatan: { type: "integer" },
           namaKegiatan: { type: "string" },
           identitasPimpinan: { type: "string" },
+          pimpinanId: { type: ["integer", "null"] },
           operatorPenerima: { type: "string" },
           isi: { type: "string" },
           status: { type: "string" },
@@ -570,7 +571,23 @@ export const openapiDocument = {
       parameters: [{ $ref: "#/components/parameters/StringId" }],
       get: { tags: ["Advice"], security: [{ sessionCookie: [] }], responses: { "200": { description: "Detail arahan" } } },
       patch: { tags: ["Advice"], security: [{ sessionCookie: [] }], requestBody: { required: true, content: { "application/json": { schema: { $ref: "#/components/schemas/AdviceStatusInput" } } } }, responses: { "200": { description: "Status arahan diubah" } } },
-      delete: { tags: ["Advice"], security: [{ sessionCookie: [] }], responses: { "200": { description: "Arahan dihapus" } } },
+      delete: {
+        tags: ["Advice"], security: [{ sessionCookie: [] }],
+        summary: "Hapus arahan dan semua balasannya secara permanen (khusus Pimpinan)",
+        responses: {
+          "200": {
+            description: "Arahan dihapus",
+            content: { "application/json": { schema: {
+              type: "object", required: ["data"],
+              properties: { data: { type: "object", required: ["id"], properties: { id: { type: "string" } } } },
+            } } },
+          },
+          "401": { description: "Sesi tidak valid" },
+          "403": { description: "Hanya Pimpinan yang dapat menghapus arahan" },
+          "404": { description: "Arahan tidak ditemukan" },
+          "429": { description: "Terlalu banyak permintaan" },
+        },
+      },
     },
     "/reports/summary": { get: { tags: ["Reports"], security: [{ sessionCookie: [] }], responses: { "200": { description: "Ringkasan laporan" } } } },
     "/programs/{id}/assignments": {

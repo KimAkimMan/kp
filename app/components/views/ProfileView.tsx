@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import { User as UserType, AdviceRecord } from "../../types";
 import { isAdviceForOperator } from "../../utils/helpers";
+import { DeleteAdviceButton } from "../DeleteAdviceButton";
 import { authApi } from "@/lib/api";
 import { ApiClientError } from "@/lib/api/client";
 
@@ -26,6 +27,7 @@ interface ProfileViewProps {
   onNotify: (message: string, type?: "success" | "error") => void;
   adviceRecords: AdviceRecord[];
   onUpdateAdviceStatus: (id: string, newStatus: string) => void;
+  onDeleteAdvice: (id: string) => Promise<void>;
   onNavigateToProgram: (programId: number) => void;
 }
 
@@ -33,6 +35,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
   currentUser, onNotify, onProfileSaved,
   adviceRecords,
   onUpdateAdviceStatus,
+  onDeleteAdvice,
   onNavigateToProgram,
 }) => {
   const isOperator = currentUser.role === "Operator";
@@ -126,7 +129,9 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
   const relevantAdvice = isOperator
     ? adviceRecords.filter((advice) => isAdviceForOperator(advice, currentUser))
     : isPimpinan
-    ? adviceRecords.filter((a) => a.identitasPimpinan === currentUser.nama)
+    ? adviceRecords.filter((a) => a.pimpinanId != null
+        ? a.pimpinanId === currentUser.id
+        : a.identitasPimpinan === currentUser.nama)
     : adviceRecords;
 
   const pendingCount = relevantAdvice.filter(
@@ -316,8 +321,9 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                   )}
 
                   {!isOperator && (
-                    <div className="text-xs text-[#65778B]">
-                      Penerima: <strong className="text-[#143965]">{advice.operatorPenerima}</strong>
+                    <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-[#65778B]">
+                      <span>Penerima: <strong className="text-[#143965]">{advice.operatorPenerima}</strong></span>
+                      {isPimpinan && <DeleteAdviceButton advice={advice} onDelete={onDeleteAdvice} />}
                     </div>
                   )}
                 </article>

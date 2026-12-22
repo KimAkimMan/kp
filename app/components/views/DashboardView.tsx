@@ -22,6 +22,7 @@ interface DashboardViewProps {
   onNavigate: (page: PageType) => void;
   onSelectProgram: (id: number) => void;
   onAdviceCreated: () => Promise<void>;
+  onDeleteAdvice: (id: string) => Promise<void>;
   onRefresh: () => Promise<void>;
   isRefreshing: boolean;
   onDeleteProgram: (program: Program) => Promise<void>;
@@ -38,6 +39,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   onNavigate,
   onSelectProgram,
   onAdviceCreated,
+  onDeleteAdvice,
   onRefresh,
   isRefreshing,
   onDeleteProgram,
@@ -228,6 +230,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           adviceError={adviceError}
           isSubmitting={isSubmittingAdvice}
           onSubmit={handleAdviceSubmit}
+          onDeleteAdvice={onDeleteAdvice}
         />
       )}
 

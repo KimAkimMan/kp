@@ -37,12 +37,12 @@ export async function PATCH(request: NextRequest, context: Context) {
 export async function DELETE(request: NextRequest, context: Context) {
   return handleRoute(
     async () => {
-      const user = await requireRole("PIMPINAN", "ADMIN");
+      const user = await requireRole("PIMPINAN");
       const rateLimit = await operationRateLimiter.check(request, user.id);
       if (!rateLimit.allowed) {
         throw new ApiError("RATE_LIMITED", "Terlalu banyak request. Coba lagi nanti.", 429);
       }
-      return successResponse(await adviceService.remove((await context.params).id, user.id));
+      return successResponse(await adviceService.remove((await context.params).id, user));
     },
     undefined,
     { idempotencyScope: { method: "DELETE", path: "/api/advice/[id]" } },

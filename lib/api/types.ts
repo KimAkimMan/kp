@@ -24,7 +24,7 @@ export type Advice = {
   idKegiatan: number;
   namaKegiatan: string;
   identitasPimpinan: string;
-  pimpinanId?: number;
+  pimpinanId?: number | null;
   operatorPenerima: string;
   operatorId?: number | null;
   isi: string;
