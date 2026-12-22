@@ -77,4 +77,21 @@ describe("API client", () => {
     resolveFetch?.(new Response(JSON.stringify({ data: [] }), { status: 200 }));
     await third;
   });
+
+  it("never reuses a pending list from before logout or a successful edit", async () => {
+    let finishOld!: (response: Response) => void;
+    const fetcher = vi.fn<typeof fetch>()
+      .mockImplementationOnce(() => new Promise(resolve => { finishOld = resolve; }))
+      .mockResolvedValueOnce(Response.json({ data: { loggedOut: true } }))
+      .mockResolvedValueOnce(Response.json({ data: ["new"] }));
+    const client = new ApiClient({ fetcher });
+    const old = client.get("/programs");
+    await Promise.resolve();
+    await client.post("/auth/logout");
+    const fresh = client.get("/programs");
+    finishOld(Response.json({ data: ["old"] }));
+    await expect(old).resolves.toEqual({ data: ["old"] });
+    await expect(fresh).resolves.toEqual({ data: ["new"] });
+    expect(fetcher.mock.calls[2][1]).toMatchObject({ cache: "no-store", credentials: "include" });
+  });
 });

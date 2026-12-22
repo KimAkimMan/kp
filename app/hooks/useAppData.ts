@@ -1,0 +1,131 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import { adviceApi, ApiClientError, programApi, surveyApi, userApi } from "@/lib/api";
+import type { User } from "../types";
+import { readSessionUser } from "../utils/session";
+import {
+  mapApiAdviceToAdvice,
+  mapApiProgramToProgram,
+  mapApiSurveyToSurvey,
+  mapApiUserToUser,
+} from "../utils/api-mappers";
+
+const REFRESH_INTERVAL = 30_000;
+
+async function allPages<T>(load: (params: { page: number; pageSize: number }) => Promise<{
+  data: T[];
+  meta: { totalPages: number };
+}>) {
+  const items: T[] = [];
+  let totalPages = 1;
+  for (let page = 1; page <= totalPages; page++) {
+    const response = await load({ page, pageSize: 100 });
+    items.push(...response.data);
+    totalPages = response.meta.totalPages;
+  }
+  return items;
+}
+
+const loadPrograms = async () => (await allPages(programApi.list)).map(mapApiProgramToProgram);
+const loadSurveys = async () => (await allPages(surveyApi.list)).map(mapApiSurveyToSurvey);
+const loadAdvice = async () => (await allPages(adviceApi.list)).map(mapApiAdviceToAdvice);
+const loadUsers = async () => (await allPages(userApi.list)).map(mapApiUserToUser);
+
+// A slow background read must not overwrite a newer read after a mutation.
+function useList<T>(load: () => Promise<T[]>) {
+  const [items, setItems] = useState<T[]>([]);
+  const sequence = useRef(0);
+  const refresh = useCallback(async (canApply?: () => boolean) => {
+    const request = ++sequence.current;
+    const next = await load();
+    if (request !== sequence.current || (canApply && !canApply())) return;
+    // Preserve references on unchanged polls, including histories used to load photos.
+    setItems((previous) => JSON.stringify(previous) === JSON.stringify(next) ? previous : next);
+  }, [load]);
+  return [items, refresh] as const;
+}
+
+export interface WorkspaceSession {
+  currentUser: User;
+  onSessionChange: (user: User | null) => void;
+  hasDraft: () => boolean;
+}
+
+export function useAppData({ currentUser, onSessionChange, hasDraft }: WorkspaceSession) {
+  const [users, refreshUsers] = useList(loadUsers);
+  const [programs, refreshPrograms] = useList(loadPrograms);
+  const [adviceRecords, refreshAdvice] = useList(loadAdvice);
+  const [surveys, refreshSurveys] = useList(loadSurveys);
+  const [status, setStatus] = useState<"loading" | "current" | "failed">("loading");
+  const pending = useRef<Promise<void> | null>(null);
+  const active = useRef(false);
+
+  const refreshAll = useCallback((mode: "initial" | "manual" | "background" = "manual") => {
+    if (pending.current) return pending.current;
+    const run = async () => {
+      if (mode === "manual") setStatus("loading");
+      try {
+        const canApply = mode === "background"
+          ? () => active.current && !document.hidden && !hasDraft()
+          : undefined;
+        // The initial user was just validated by login or /auth/me.
+        if (mode !== "initial") {
+          const user = await readSessionUser();
+          if (!active.current) return;
+          if (!user || user.id !== currentUser.id || user.role !== currentUser.role) {
+            onSessionChange(user);
+            return;
+          }
+          if (canApply && !canApply()) return;
+          if (user.nama !== currentUser.nama || user.email !== currentUser.email) onSessionChange(user);
+        }
+
+        const results = await Promise.allSettled([
+          refreshPrograms(canApply), refreshSurveys(canApply), refreshAdvice(canApply),
+          ...(currentUser.role === "Admin" ? [refreshUsers(canApply)] : []),
+        ]);
+        const failures = results.filter((result) => result.status === "rejected");
+        const expired = failures.find(({ reason }) => reason instanceof ApiClientError && reason.status === 401);
+        if (expired) throw expired.reason;
+        if (failures.length) throw failures[0].reason;
+        if (active.current) setStatus("current");
+      } catch (error) {
+        if (!active.current) return;
+        if (error instanceof ApiClientError && error.status === 401) {
+          onSessionChange(null);
+        } else {
+          setStatus("failed");
+        }
+      }
+    };
+    pending.current = run().finally(() => { pending.current = null; });
+    return pending.current;
+  }, [currentUser, hasDraft, onSessionChange, refreshAdvice, refreshPrograms, refreshSurveys, refreshUsers]);
+
+  useEffect(() => {
+    active.current = true;
+    void refreshAll("initial");
+    const sync = () => {
+      if (!document.hidden && navigator.onLine) void refreshAll("background");
+    };
+    const timer = window.setInterval(sync, REFRESH_INTERVAL);
+    document.addEventListener("visibilitychange", sync);
+    window.addEventListener("focus", sync);
+    window.addEventListener("online", sync);
+    return () => {
+      active.current = false;
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", sync);
+      window.removeEventListener("focus", sync);
+      window.removeEventListener("online", sync);
+    };
+  }, [refreshAll]);
+
+  return {
+    users, programs, adviceRecords, surveys,
+    isRefreshing: status === "loading",
+    refreshFailed: status === "failed",
+    refreshAll, refreshPrograms, refreshSurveys, refreshAdvice, refreshUsers,
+  };
+}

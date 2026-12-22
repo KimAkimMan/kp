@@ -31,7 +31,8 @@ export const SurveyView: React.FC<SurveyViewProps> = ({
 
   // Tab State: "form" | "list"
 
-  const [viewingSurvey, setViewingSurvey] = useState<FieldSurvey | null>(null);
+  const [viewingSurveyId, setViewingSurveyId] = useState<string | null>(null);
+  const viewingSurvey = surveys.find((survey) => survey.id === viewingSurveyId) ?? null;
 
   // Filter & Search State (for list tab)
   const [searchTerm, setSearchTerm] = useState("");
@@ -176,7 +177,7 @@ export const SurveyView: React.FC<SurveyViewProps> = ({
           setFilterKecamatan={setFilterKecamatan}
           filterKondisi={filterKondisi}
           setFilterKondisi={setFilterKondisi}
-          onViewSurvey={setViewingSurvey}
+          onViewSurvey={survey => setViewingSurveyId(survey.id)}
           onEditSurvey={form.handleEditSurvey}
           onDeleteSurvey={id => ask({ title: "Hapus survey?", danger: true,
             message: `Hapus survey “${surveys.find(survey => survey.id === id)?.namaKegiatan ?? id}”? Tindakan ini tidak dapat dibatalkan.`,
@@ -192,7 +193,7 @@ export const SurveyView: React.FC<SurveyViewProps> = ({
       {/* Detail Modal */}
       <SurveyDetailModal
         viewingSurvey={viewingSurvey}
-        onClose={() => setViewingSurvey(null)}
+        onClose={() => setViewingSurveyId(null)}
       />
     </div>
   );

@@ -5,5 +5,7 @@ import { requireUser } from "@/modules/auth/auth.context";
 export const instant = false;
 
 export async function GET() {
-  return handleRoute(async () => successResponse(await requireUser()));
+  const response = await handleRoute(async () => successResponse(await requireUser()));
+  response.headers.set("Cache-Control", "private, no-store");
+  return response;
 }

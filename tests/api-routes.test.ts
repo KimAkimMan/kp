@@ -175,7 +175,9 @@ describe("API route contracts", () => {
   it("covers auth session endpoints and logout without a credential", async () => {
     await expectAuthFailure(() => meRoute.GET());
     state.auth = "valid";
-    const me = await json(await meRoute.GET());
+    const response = await meRoute.GET();
+    expect(response.headers.get("cache-control")).toBe("private, no-store");
+    const me = await json(response);
     expect(me.status).toBe(200);
     expect(me.body).toHaveProperty("data");
 

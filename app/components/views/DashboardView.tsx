@@ -21,7 +21,11 @@ interface DashboardViewProps {
   surveys?: FieldSurvey[];
   onNavigate: (page: PageType) => void;
   onSelectProgram: (id: number) => void;
-  onAdviceCreated?: () => void | Promise<void>;
+  onAdviceCreated: () => Promise<void>;
+  onRefresh: () => Promise<void>;
+  isRefreshing: boolean;
+  onDeleteProgram: (program: Program) => Promise<void>;
+  onDeleteSurvey: (id: string) => Promise<void>;
   initialAdviceProgramId?: number | null;
   onClearInitialAdviceProgramId?: () => void;
 }
@@ -34,13 +38,14 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   onNavigate,
   onSelectProgram,
   onAdviceCreated,
+  onRefresh,
+  isRefreshing,
+  onDeleteProgram,
+  onDeleteSurvey,
   initialAdviceProgramId,
   onClearInitialAdviceProgramId,
 }) => {
   const {
-    liveSurveys,
-    liveAdviceRecords,
-    isLoading,
     isSubmittingAdvice,
     selectedAdviceProgramId,
     setSelectedAdviceProgramId,
@@ -49,9 +54,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     adviceError,
     recipientOperator,
     feedbackNotice,
-    feedbackError,
     setFeedbackNotice,
-    setFeedbackError,
     isOperator,
     isPimpnin,
     isAdmin,
@@ -73,15 +76,11 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     setConfirmDeleteSurveyId,
     adminSearchTerm,
     setAdminSearchTerm,
-    refreshDashboardData,
     handleAdviceSubmit,
-    handleConfirmDeleteProgram,
-    handleConfirmDeleteSurvey,
   } = useDashboard({
     currentUser,
     programs,
     adviceRecords,
-    surveys,
     onAdviceCreated,
     initialAdviceProgramId,
     onClearInitialAdviceProgramId,
@@ -96,18 +95,6 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             type="button"
             onClick={() => setFeedbackNotice(null)}
             className="text-[#258050] hover:underline text-[11px]"
-          >
-            Tutup
-          </button>
-        </div>
-      )}
-      {feedbackError && (
-        <div className="p-3.5 rounded-xl bg-[#FDEEED] border border-[#F8C8C4] text-xs font-semibold text-[#BD493B] flex items-center justify-between shadow-xs">
-          <span>{feedbackError}</span>
-          <button
-            type="button"
-            onClick={() => setFeedbackError(null)}
-            className="text-[#BD493B] hover:underline text-[11px]"
           >
             Tutup
           </button>
@@ -128,7 +115,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               {isOperator && "Dashboard Operator"}
               {isPimpnin && "Dashboard Pimpinan"}
             </h2>
-            {isLoading ? (
+            {isRefreshing ? (
               <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-[#E8F2F8] text-[#1E4E8C] animate-pulse">
                 <svg className="w-3 h-3 animate-spin" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path
@@ -138,13 +125,13 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                     d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"
                   />
                 </svg>
-                Memuat API...
+                Memuat data…
               </span>
             ) : (
               <button
                 type="button"
-                onClick={() => void refreshDashboardData()}
-                title="Segarkan data dari backend"
+                onClick={() => void onRefresh()}
+                aria-label="Segarkan data" title="Segarkan sekarang. Data diperbarui otomatis setiap 30 detik saat tab aktif."
                 className="p-1 rounded-lg text-[#65778B] hover:text-[#1E4E8C] hover:bg-[#E8F2F8] transition"
               >
                 <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -207,9 +194,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         doneCount={doneCount}
       />
 
-      {isAdmin && liveSurveys.length > 0 && (
+      {isAdmin && surveys.length > 0 && (
         <DashboardSurveyBanner
-          surveys={liveSurveys}
+          surveys={surveys}
           onNavigateToAdminSurvey={() => onNavigate("adminsurvey")}
           setConfirmDeleteSurveyId={setConfirmDeleteSurveyId}
         />
@@ -224,7 +211,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
       {isOperator && (
         <DashboardOperatorSurveySection
-          surveys={liveSurveys}
+          surveys={surveys}
           onNavigateToSurvey={() => onNavigate("survey")}
         />
       )}
@@ -232,7 +219,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       {isPimpnin && (
         <DashboardPimpinanSection
           programs={displayPrograms}
-          adviceRecords={liveAdviceRecords}
+          adviceRecords={adviceRecords}
           selectedProgramId={selectedAdviceProgramId}
           onSelectProgramId={setSelectedAdviceProgramId}
           recipientOperator={recipientOperator}
@@ -292,7 +279,10 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           open={true}
           title="Hapus Kegiatan"
           message={`Apakah Anda yakin ingin menghapus kegiatan "${confirmDeleteProgram.nama}"? Data ini akan dihapus secara permanen dari server.`}
-          onConfirm={handleConfirmDeleteProgram}
+          onConfirm={async () => {
+            await onDeleteProgram(confirmDeleteProgram);
+            setConfirmDeleteProgram(null);
+          }}
           onCancel={() => setConfirmDeleteProgram(null)}
           danger
           confirmLabel="Ya, Hapus"
@@ -304,7 +294,10 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           open={true}
           title="Hapus Survey Lapangan"
           message="Apakah Anda yakin ingin menghapus data survey lapangan ini?"
-          onConfirm={handleConfirmDeleteSurvey}
+          onConfirm={async () => {
+            await onDeleteSurvey(confirmDeleteSurveyId);
+            setConfirmDeleteSurveyId(null);
+          }}
           onCancel={() => setConfirmDeleteSurveyId(null)}
           danger
           confirmLabel="Ya, Hapus"

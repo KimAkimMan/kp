@@ -23,7 +23,7 @@ export const authApi = {
    * @throws {ApiClientError} 401 jika tidak terautentikasi
    */
   logout() {
-    return apiClient.post<ApiResponse<null>>("/auth/logout");
+    return apiClient.post<ApiResponse<{ loggedOut: true }>>("/auth/logout");
   },
 
   /**
@@ -48,7 +48,7 @@ export const authApi = {
 
   /**
    * Ambil data pengguna yang sedang login (dari cookie sesi).
-   * @returns Promise berisi `data.user`
+   * @returns Promise berisi pengguna di `data`
    * @throws {ApiClientError} 401 jika tidak terautentikasi atau sesi expired
    */
   me() {

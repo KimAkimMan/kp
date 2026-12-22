@@ -1,23 +1,17 @@
 "use client";
 
-import { useCallback, useRef, useState, useEffect } from "react";
+import { useCallback, useRef, useState } from "react";
 import { Program, User, AdviceRecord, PageType, FieldSurvey } from "../types";
 import { SurveyStatus } from "@/generated/prisma/enums";
-import { ApiClientError, adviceApi, authApi, programApi, surveyApi, userApi, apiClient } from "@/lib/api";
+import { ApiClientError, adviceApi, programApi, surveyApi, userApi, apiClient } from "@/lib/api";
 import type { ApiResponse } from "@/lib/api/client";
-import {
-  mapApiAdviceToAdvice,
-  mapApiProgramToProgram,
-  mapApiSurveyToSurvey,
-  mapApiUserToUser,
-} from "../utils/api-mappers";
-import { operatorAssignment, isAssignedToCurrentOperator } from "../utils/helpers";
+import { mapApiProgramToProgram } from "../utils/api-mappers";
+import { useAppData, type WorkspaceSession } from "./useAppData";
+import { operatorAssignment, isAdviceForOperator, isAssignedToCurrentOperator } from "../utils/helpers";
 import { getSurveyWorkflow } from "../utils/survey-workflow";
 
 export interface UseAppStateReturn {
-  // Screen & nav
-  screen: "landing" | "login" | "app";
-  setScreen: (s: "landing" | "login" | "app") => void;
+  // Navigation
   currentPage: PageType;
   setCurrentPage: (p: PageType) => void;
   previousPage: PageType;
@@ -29,17 +23,13 @@ export interface UseAppStateReturn {
   targetAdviceProgramId: number | null;
   setTargetAdviceProgramId: (id: number | null) => void;
 
-  // Auth & data
-  currentUser: User | null;
-  setCurrentUser: (u: User | null) => void;
   users: User[];
-  setUsers: (u: User[]) => void;
   programs: Program[];
-  setPrograms: (p: Program[]) => void;
   adviceRecords: AdviceRecord[];
-  setAdviceRecords: (a: AdviceRecord[]) => void;
   surveys: FieldSurvey[];
-  setSurveys: (s: FieldSurvey[]) => void;
+  isRefreshing: boolean;
+  refreshFailed: boolean;
+  refreshAll: () => Promise<void>;
 
   // Modals
   userModalOpen: boolean;
@@ -61,8 +51,6 @@ export interface UseAppStateReturn {
 
   // Actions
   showToast: (message: string, type?: "success" | "error") => void;
-  handleLoginSuccess: (user: User) => void;
-  handleLogout: () => void;
   handleViewProgram: (id: number) => void;
   handleViewMasterActivity: (id: number) => void;
   handleNavigateSchedulePage: (id: number) => void;
@@ -102,93 +90,28 @@ export interface UseAppStateReturn {
   setToast: (v: { message: string | null; type?: "success" | "error" }) => void;
 }
 
-export function useAppState(): UseAppStateReturn {
-  // Screen & nav
-  const [screen, setScreen] = useState<"landing" | "login" | "app">("landing");
+export function useAppState(session: WorkspaceSession & {
+  initialProgramId?: number;
+  welcome?: boolean;
+}): UseAppStateReturn {
+  const { currentUser } = session;
   const [currentPage, setCurrentPage] = useState<PageType>("dashboard");
   const [previousPage, setPreviousPage] = useState<PageType>("programs");
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [selectedProgramId, setSelectedProgramId] = useState<number>(1);
+  const [selectedProgramId, setSelectedProgramId] = useState(session.initialProgramId ?? 1);
   const [targetAdviceProgramId, setTargetAdviceProgramId] = useState<number | null>(null);
 
-  // Auth & data
-  const [currentUser, setCurrentUser] = useState<User | null>(null);
-  const [users, setUsers] = useState<User[]>([]);
-  const [programs, setPrograms] = useState<Program[]>([]);
-  const [adviceRecords, setAdviceRecords] = useState<AdviceRecord[]>([]);
-  const [surveys, setSurveys] = useState<FieldSurvey[]>([]);
-  const [toast, setToast] = useState<{ message: string | null; type?: "success" | "error" }>({ message: null, type: "success" });
-
+  const [toast, setToast] = useState<{ message: string | null; type?: "success" | "error" }>({
+    message: session.welcome ? `Selamat datang kembali, ${currentUser.nama}!` : null,
+  });
   const showToast = useCallback((message: string, type: "success" | "error" = "success") => {
     setToast({ message, type });
   }, []);
 
-  const fetchAllPages = useCallback(async <T,>(
-    loader: (page: number, pageSize: number) => Promise<{ data: T[]; meta: { page: number; totalPages: number } }>,
-  ) => {
-    const pageSize = 100;
-    const items: T[] = [];
-    let page = 1;
-    let totalPages = 1;
-    do {
-      const response = await loader(page, pageSize);
-      items.push(...response.data);
-      totalPages = response.meta.totalPages;
-      page += 1;
-    } while (page <= totalPages);
-    return items;
-  }, []);
-
-  const refreshPrograms = useCallback(async () => {
-    const response = await fetchAllPages((page, pageSize) => programApi.list({ page, pageSize }));
-    setPrograms(response.map(mapApiProgramToProgram));
-  }, [fetchAllPages]);
-
-  const refreshUsers = useCallback(async () => {
-    const response = await fetchAllPages((page, pageSize) => userApi.list({ page, pageSize }));
-    setUsers(response.map(mapApiUserToUser));
-  }, [fetchAllPages]);
-
-  const refreshSurveys = useCallback(async () => {
-    const response = await fetchAllPages((page, pageSize) => surveyApi.list({ page, pageSize }));
-    setSurveys(response.map(mapApiSurveyToSurvey));
-  }, [fetchAllPages]);
-
-  const refreshAdvice = useCallback(async () => {
-    const response = await fetchAllPages((page, pageSize) => adviceApi.list({ page, pageSize }));
-    setAdviceRecords(response.map(mapApiAdviceToAdvice));
-  }, [fetchAllPages]);
-
-  useEffect(() => {
-    if (!currentUser) return;
-    let cancelled = false;
-    void (async () => {
-      try {
-        const [programItems, surveyItems, adviceItems] = await Promise.all([
-          fetchAllPages((page, pageSize) => programApi.list({ page, pageSize })),
-          fetchAllPages((page, pageSize) => surveyApi.list({ page, pageSize })),
-          fetchAllPages((page, pageSize) => adviceApi.list({ page, pageSize })),
-        ]);
-        if (!cancelled) {
-          setPrograms(programItems.map(mapApiProgramToProgram));
-          setSurveys(surveyItems.map(mapApiSurveyToSurvey));
-          setAdviceRecords(adviceItems.map(mapApiAdviceToAdvice));
-          if (currentUser.role === "Admin") {
-            const userItems = await fetchAllPages((page, pageSize) => userApi.list({ page, pageSize }));
-            if (!cancelled) setUsers(userItems.map(mapApiUserToUser));
-          }
-        }
-      } catch (error) {
-        if (!cancelled) {
-          const message = error instanceof ApiClientError
-            ? error.message
-            : "Daftar kegiatan gagal dimuat dari server.";
-          showToast(message, "error");
-        }
-      }
-    })();
-    return () => { cancelled = true; };
-  }, [currentUser, fetchAllPages, showToast]);
+  const {
+    users, programs, adviceRecords, surveys, refreshAll, isRefreshing, refreshFailed,
+    refreshPrograms, refreshUsers, refreshSurveys, refreshAdvice,
+  } = useAppData(session);
 
   // Modals state
   const [userModalOpen, setUserModalOpen] = useState(false);
@@ -305,20 +228,6 @@ export function useAppState(): UseAppStateReturn {
     }
   };
 
-  const handleLoginSuccess = (user: User) => {
-    setCurrentUser(user);
-    setScreen("app");
-    setCurrentPage("dashboard");
-    showToast(`Selamat datang kembali, ${user.nama}!`);
-  };
-
-  const handleLogout = () => {
-    void authApi.logout().catch(() => undefined);
-    setCurrentUser(null);
-    setScreen("landing");
-    showToast("Anda telah keluar dari aplikasi.");
-  };
-
   const handleViewProgram = (id: number) => {
     setSelectedProgramId(id);
     setPreviousPage(currentPage === "detail" ? "programs" : currentPage);
@@ -336,7 +245,7 @@ export function useAppState(): UseAppStateReturn {
   };
 
   const handleClaimProgram = async (id: number) => {
-    if (!currentUser || currentUser.role !== "Operator") return;
+    if (currentUser.role !== "Operator") return;
     const target = programs.find((p) => p.id === id);
     if (!target) return;
     const owner = operatorAssignment(target);
@@ -359,7 +268,7 @@ export function useAppState(): UseAppStateReturn {
   };
 
   const handleAcceptAssignment = async (programId: number, assignmentId: number) => {
-    if (!currentUser || currentUser.role !== "Operator") return;
+    if (currentUser.role !== "Operator") return;
     try {
       await programApi.acceptAssignment(programId, assignmentId);
       await refreshPrograms();
@@ -370,7 +279,6 @@ export function useAppState(): UseAppStateReturn {
   };
 
   const handleReleaseAssignment = async (programId: number, assignmentId: number) => {
-    if (!currentUser) return;
     try {
       await programApi.releaseAssignment(programId, assignmentId);
       await refreshPrograms();
@@ -381,7 +289,7 @@ export function useAppState(): UseAppStateReturn {
   };
 
   const handleDeleteAssignment = async (programId: number, assignmentId: number) => {
-    if (!currentUser || currentUser.role !== "Admin") return;
+    if (currentUser.role !== "Admin") return;
     try {
       await programApi.removeAssignment(programId, assignmentId);
       await refreshPrograms();
@@ -620,7 +528,7 @@ export function useAppState(): UseAppStateReturn {
       const apiErr = error as ApiClientError;
       // Jika 403/409 karena program belum di-claim oleh operator, klaim dulu lalu coba ulang simpan.
       if (
-        currentUser?.role === "Operator" &&
+        currentUser.role === "Operator" &&
         (apiErr.status === 403 || apiErr.status === 409) &&
         !operatorAssignment(targetProgramForSchedule)
       ) {
@@ -805,25 +713,20 @@ export function useAppState(): UseAppStateReturn {
   };
 
   const pendingNotificationCount =
-    currentUser?.role === "Operator"
+    currentUser.role === "Operator"
       ? adviceRecords.filter((a) =>
-          (a.operatorPenerima === currentUser.nama || a.operatorPenerima === "Belum ditugaskan") &&
+          isAdviceForOperator(a, currentUser) &&
           a.status === "Belum ditindaklanjuti"
         ).length
       : 0;
 
   return {
-    screen, setScreen,
     currentPage, setCurrentPage,
     previousPage, setPreviousPage,
     sidebarOpen, setSidebarOpen,
     selectedProgramId, setSelectedProgramId,
     targetAdviceProgramId, setTargetAdviceProgramId,
-    currentUser, setCurrentUser,
-    users, setUsers,
-    programs, setPrograms,
-    adviceRecords, setAdviceRecords,
-    surveys, setSurveys,
+    users, programs, adviceRecords, surveys, refreshAll, isRefreshing, refreshFailed,
     userModalOpen, setUserModalOpen,
     editingUser, setEditingUser,
     activityModalOpen, setActivityModalOpen,
@@ -833,8 +736,6 @@ export function useAppState(): UseAppStateReturn {
     costModalOpen, setCostModalOpen,
     targetProgramForCost, setTargetProgramForCost,
     showToast,
-    handleLoginSuccess,
-    handleLogout,
     handleViewProgram,
     handleViewMasterActivity,
     handleNavigateSchedulePage,

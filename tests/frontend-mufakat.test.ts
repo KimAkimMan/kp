@@ -59,8 +59,8 @@ beforeEach(() => {
   api.programs.update.mockResolvedValue({ data: {} });
 });
 function useTestApp() {
-  state.values.set(6, operator); state.values.set(8, [program]); state.values.set(17, program);
-  return useAppState();
+  state.values.set(7, [program]); state.values.set(16, program);
+  return useAppState({ currentUser: operator, onSessionChange: vi.fn(), hasDraft: () => false });
 }
 function submit(node: ReactNode | Promise<ReactNode>) {
   return elements(node).find((e) => e.type === "form")!.props.onSubmit!({ preventDefault: vi.fn() });
@@ -87,7 +87,7 @@ describe("Mufakat frontend roundtrips", () => {
     expect(api.surveys.update).toHaveBeenCalledWith("s-1", expect.any(Object));
   });
   it("forwards an explicit reassignment reason and does not drop the edited unit", async () => {
-    state.values.set(15, program);
+    state.values.set(14, program);
     await useTestApp().handleSaveActivity({ operatorPengelolaId: null, assignmentNotes: "Menunggu penanggung jawab baru", satuan: "m3" });
     expect(api.programs.update).toHaveBeenCalledWith(1, expect.objectContaining({ operatorPengelolaId: null, assignmentNotes: "Menunggu penanggung jawab baru", satuan: "m3" }));
   });
@@ -115,7 +115,7 @@ describe("Mufakat frontend roundtrips", () => {
   it("forwards cubic survey height in both create and update calls", async () => {
     await useTestApp().handleSaveSurvey(survey);
     expect(api.surveys.create).toHaveBeenCalledWith(expect.objectContaining({ tinggi: 2, status: "SELESAI_SURVEY" }), { idempotencyKey: "S-1|2028-01-01" });
-    state.index = 0; state.values.set(10, [survey]);
+    state.index = 0; state.values.set(9, [survey]);
     await useTestApp().handleSaveSurvey(survey);
     expect(api.surveys.update).toHaveBeenCalledWith("s-1", expect.objectContaining({ tinggi: 2 }));
   });
@@ -126,7 +126,7 @@ describe("Mufakat frontend roundtrips", () => {
   it("keeps conversion open and stays on the survey when the server refuses it", async () => {
     api.surveys.convert.mockRejectedValueOnce(new Error("failed"));
     await expect(useTestApp().handleCreateProgramFromSurvey({ ...survey, workflowStatus: "DIVERIFIKASI" })).resolves.toBe(false);
-    expect(state.updates.get(1)).not.toHaveBeenCalled();
+    expect(state.updates.get(0)).not.toHaveBeenCalled();
   });
   it("forwards the operator period and explicit target revision reason", async () => {
     await useTestApp().handleSaveSchedule({ periode: "2029", target: 30, targetChangeReason: "Lingkup bertambah" });

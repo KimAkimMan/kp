@@ -71,7 +71,7 @@ export const ScheduleView: React.FC<ScheduleViewProps> = ({
   onNotify,
   onVerifyCost,
 }) => {
-  const accessiblePrograms = programs.filter((p) => {
+  const accessiblePrograms = currentUser.role !== "Operator" ? programs : programs.filter((p) => {
     const owner = operatorAssignment(p);
     return (
       !owner ||
@@ -81,11 +81,7 @@ export const ScheduleView: React.FC<ScheduleViewProps> = ({
     );
   });
 
-  const program =
-    (currentUser.role === "Operator"
-      ? accessiblePrograms.find((p) => p.id === selectedProgramId) ??
-        accessiblePrograms[0]
-      : programs.find((p) => p.id === selectedProgramId) ?? programs[0]);
+  const program = accessiblePrograms.find((p) => p.id === selectedProgramId);
 
   const isLocked = program?.status === "Selesai Dikerjakan";
   const programId = program?.id;
@@ -99,26 +95,29 @@ export const ScheduleView: React.FC<ScheduleViewProps> = ({
     decision: "APPROVED" | "REJECTED";
   } | null>(null);
 
-  // Fetch costs when program changes
+  // The shared program list also changes when another role submits a cost.
+  const costRevision = JSON.stringify(program?.costs);
   useEffect(() => {
     if (currentUser.role !== "Admin" || programId === undefined || !onVerifyCost) return;
+    let cancelled = false;
 
     const fetchData = async () => {
       setLoadingCosts(true);
       try {
         const costRes = await programApi.costs(programId);
-        if (costRes.data) setCostItems(costRes.data as CostItem[]);
+        if (!cancelled && costRes.data) setCostItems(costRes.data as CostItem[]);
       } catch (err) {
         const msg =
           err instanceof Error ? err.message : "Gagal memuat data verifikasi";
-        onNotify(msg, "error");
+        if (!cancelled) onNotify(msg, "error");
       } finally {
-        setLoadingCosts(false);
+        if (!cancelled) setLoadingCosts(false);
       }
     };
 
-    fetchData();
-  }, [programId, currentUser.role, onVerifyCost, onNotify]);
+    void fetchData();
+    return () => { cancelled = true; };
+  }, [programId, costRevision, currentUser.role, onVerifyCost, onNotify]);
 
   const handleVerifyOpen = (
     itemId: number,
@@ -176,6 +175,15 @@ export const ScheduleView: React.FC<ScheduleViewProps> = ({
   const [savedDraft, setSavedDraft] = useState(draft);
   const [savedPhotos, setSavedPhotos] = useState<File[]>([]);
   useDirtyForm(!isLocked && (draft !== savedDraft || (photos.length > 0 && photos !== savedPhotos)));
+
+  if (!program) {
+    return (
+      <div role="status" className="text-center py-16 text-[#65778B] bg-white rounded-2xl border border-[#E1E9F0]">
+        <p>Kegiatan ini sudah tidak tersedia.</p>
+        <button onClick={onBack} className="mt-3 font-semibold text-[#1E4E8C]">Kembali ke Data Kegiatan</button>
+      </div>
+    );
+  }
 
   const handleProgressSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -275,13 +283,6 @@ export const ScheduleView: React.FC<ScheduleViewProps> = ({
 
   return (
     <div className="space-y-6">
-      {!program && (
-        <div className="text-center py-16 text-[#65778B] bg-white rounded-2xl border border-[#E1E9F0]">
-          Belum ada kegiatan yang tersedia untuk akun Operator ini.
-        </div>
-      )}
-      {program && (
-        <>
       <div>
         <button
           onClick={onBack}
@@ -407,8 +408,6 @@ export const ScheduleView: React.FC<ScheduleViewProps> = ({
           verifyDialog?.decision === "APPROVED" ? "Ya, Setujui" : "Tolak"
         }
       />
-        </>
-      )}
     </div>
   );
 };

@@ -1,4 +1,10 @@
-import { Program, ProgramSummary, User } from "../types";
+import { AdviceRecord, Program, ProgramSummary, User } from "../types";
+
+export function isAdviceForOperator(advice: AdviceRecord, user: User) {
+  return advice.operatorId != null
+    ? advice.operatorId === user.id
+    : advice.operatorPenerima === user.nama || advice.operatorPenerima === "Belum ditugaskan";
+}
 
 export const currency = (n: number | string | null | undefined): string => {
   return "Rp " + new Intl.NumberFormat("id-ID").format(Number(n) || 0);

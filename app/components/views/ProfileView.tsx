@@ -16,6 +16,7 @@ import {
   Lock,
 } from "lucide-react";
 import { User as UserType, AdviceRecord } from "../../types";
+import { isAdviceForOperator } from "../../utils/helpers";
 import { authApi } from "@/lib/api";
 import { ApiClientError } from "@/lib/api/client";
 
@@ -123,11 +124,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
 
   // Filter advice relevant to the user
   const relevantAdvice = isOperator
-    ? adviceRecords.filter(
-        (a) =>
-          a.operatorPenerima === currentUser.nama ||
-          a.operatorPenerima === "Belum ditugaskan"
-      )
+    ? adviceRecords.filter((advice) => isAdviceForOperator(advice, currentUser))
     : isPimpinan
     ? adviceRecords.filter((a) => a.identitasPimpinan === currentUser.nama)
     : adviceRecords;

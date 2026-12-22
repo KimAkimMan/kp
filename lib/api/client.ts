@@ -283,6 +283,11 @@ export class ApiClient {
         throw new ApiClientError(result.response.status, error);
       }
 
+      // A read started before a write (including login/logout) may have stale
+      // data or a different user. Only coalesce reads from the same period.
+      if (method !== "GET" && method !== "HEAD" && method !== "OPTIONS") {
+        this.inflight.clear();
+      }
       return result.payload;
     };
 
@@ -338,7 +343,7 @@ export class ApiClient {
   }
 
   get<T>(path: string, query?: RequestOptions["query"]) {
-    return this.request<T>(path, { method: "GET", query });
+    return this.request<T>(path, { method: "GET", query, cache: "no-store" });
   }
 
   post<T>(path: string, body?: unknown, options?: RequestOptions) {

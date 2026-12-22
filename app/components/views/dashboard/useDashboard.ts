@@ -2,39 +2,22 @@
 
 import { useConfirmation, useDirtyForm } from "@/app/components/ui/ConfirmationProvider";
 
-import { useCallback, useEffect, useRef, useState } from "react";
-import { Program, User, AdviceRecord, FieldSurvey } from "../../../types";
+import { useEffect, useRef, useState } from "react";
+import { Program, User, AdviceRecord } from "../../../types";
 import {
   calculateSummary,
+  isAdviceForOperator,
   statusCount,
   operatorAssignment,
   getProgramYear,
 } from "../../../utils/helpers";
 import { standardCategories } from "../../../data/initialData";
-import {
-  programApi,
-  surveyApi,
-  adviceApi,
-  ApiClientError,
-} from "@/lib/api";
-import { mapApiProgramToProgram, mapApiSurveyToSurvey, mapApiAdviceToAdvice } from "../../../utils/api-mappers";
+import { adviceApi, ApiClientError } from "@/lib/api";
 
 export interface UseDashboardReturn {
-  // Live state
-  livePrograms: Program[];
-  liveSurveys: FieldSurvey[];
-  liveAdviceRecords: AdviceRecord[];
-  setLivePrograms: React.Dispatch<React.SetStateAction<Program[]>>;
-  setLiveSurveys: React.Dispatch<React.SetStateAction<FieldSurvey[]>>;
-  setLiveAdviceRecords: React.Dispatch<React.SetStateAction<AdviceRecord[]>>;
-  isLoading: boolean;
-  setIsLoading: React.Dispatch<React.SetStateAction<boolean>>;
   isSubmittingAdvice: boolean;
-  isDeleting: boolean;
   feedbackNotice: string | null;
-  feedbackError: string | null;
   setFeedbackNotice: React.Dispatch<React.SetStateAction<string | null>>;
-  setFeedbackError: React.Dispatch<React.SetStateAction<string | null>>;
 
   // Derived data
   isOperator: boolean;
@@ -72,17 +55,13 @@ export interface UseDashboardReturn {
   adviceSectionRef: React.RefObject<HTMLElement | null>;
 
   // Actions
-  refreshDashboardData: () => Promise<void>;
   handleAdviceSubmit: (e: React.FormEvent) => void;
-  handleConfirmDeleteProgram: () => Promise<void>;
-  handleConfirmDeleteSurvey: () => Promise<void>;
 }
 
 export function useDashboard({
   currentUser,
   programs,
   adviceRecords,
-  surveys = [],
   onAdviceCreated,
   initialAdviceProgramId,
   onClearInitialAdviceProgramId,
@@ -90,8 +69,7 @@ export function useDashboard({
   currentUser: User;
   programs: Program[];
   adviceRecords: AdviceRecord[];
-  surveys?: FieldSurvey[];
-  onAdviceCreated?: () => void | Promise<void>;
+  onAdviceCreated: () => Promise<void>;
   initialAdviceProgramId?: number | null;
   onClearInitialAdviceProgramId?: () => void;
 }): UseDashboardReturn {
@@ -99,99 +77,16 @@ export function useDashboard({
   const isPimpnin = currentUser.role === "Pimpinan";
   const isAdmin = currentUser.role === "Admin";
 
-  // Live state from API with props as initial fallback
-  const [livePrograms, setLivePrograms] = useState<Program[]>(programs);
-  const [liveSurveys, setLiveSurveys] = useState<FieldSurvey[]>(surveys);
-  const [liveAdviceRecords, setLiveAdviceRecords] = useState<AdviceRecord[]>(adviceRecords);
-  const [isLoading, setIsLoading] = useState(false);
   const [isSubmittingAdvice, setIsSubmittingAdvice] = useState(false);
-  const [isDeleting, setIsDeleting] = useState(false);
   const [feedbackNotice, setFeedbackNotice] = useState<string | null>(null);
-  const [feedbackError, setFeedbackError] = useState<string | null>(null);
-
-  // Fetch fresh data from backend APIs on mount
-  async function fetchAllApiPages<T>(loader: (page: number, pageSize: number) => Promise<{
-    data: T[];
-    meta: { page: number; totalPages: number };
-  }>): Promise<T[]> {
-    const items: T[] = [];
-    let page = 1;
-    let totalPages = 1;
-    do {
-      const response = await loader(page, 100);
-      items.push(...response.data);
-      totalPages = response.meta.totalPages;
-      page += 1;
-    } while (page <= totalPages);
-    return items;
-  }
-
-  useEffect(() => {
-    let cancelled = false;
-
-    async function loadInitialData() {
-      try {
-        const [progsRes, surveysRes, adviceRes] = await Promise.allSettled([
-          fetchAllApiPages((page, pageSize) => programApi.list({ page, pageSize })),
-          fetchAllApiPages((page, pageSize) => surveyApi.list({ page, pageSize })),
-          fetchAllApiPages((page, pageSize) => adviceApi.list({ page, pageSize })),
-        ]);
-
-        if (cancelled) return;
-
-        if (progsRes.status === "fulfilled") {
-          setLivePrograms(progsRes.value.map(mapApiProgramToProgram));
-        }
-        if (surveysRes.status === "fulfilled") {
-          setLiveSurveys(surveysRes.value.map(mapApiSurveyToSurvey));
-        }
-        if (adviceRes.status === "fulfilled") {
-          setLiveAdviceRecords(adviceRes.value.map(mapApiAdviceToAdvice));
-        }
-      } catch (err) {
-        console.error("Dashboard API refresh error:", err);
-      }
-    }
-
-    void loadInitialData();
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
-  const refreshDashboardData = useCallback(async () => {
-    setIsLoading(true);
-    setFeedbackError(null);
-    try {
-      const [progsRes, surveysRes, adviceRes] = await Promise.allSettled([
-        fetchAllApiPages((page, pageSize) => programApi.list({ page, pageSize })),
-        fetchAllApiPages((page, pageSize) => surveyApi.list({ page, pageSize })),
-        fetchAllApiPages((page, pageSize) => adviceApi.list({ page, pageSize })),
-      ]);
-
-      if (progsRes.status === "fulfilled") {
-        setLivePrograms(progsRes.value.map(mapApiProgramToProgram));
-      }
-      if (surveysRes.status === "fulfilled") {
-        setLiveSurveys(surveysRes.value.map(mapApiSurveyToSurvey));
-      }
-      if (adviceRes.status === "fulfilled") {
-        setLiveAdviceRecords(adviceRes.value.map(mapApiAdviceToAdvice));
-      }
-    } catch (err) {
-      console.error("Dashboard API refresh error:", err);
-    } finally {
-      setIsLoading(false);
-    }
-  }, []);
 
   // Filter accessible programs for Operator
   const displayPrograms = isOperator
-    ? livePrograms.filter((p) => {
+    ? programs.filter((p) => {
         const owner = operatorAssignment(p);
         return !owner || (owner.explicitId ? owner.id === String(currentUser.id) : owner.name === currentUser.nama);
       })
-    : livePrograms;
+    : programs;
 
   const summary = calculateSummary(displayPrograms);
   const activeCount = statusCount(displayPrograms, "Sedang Dikerjakan");
@@ -224,12 +119,7 @@ export function useDashboard({
 
   // Filter advice for Operator
   const operatorAdvice = isOperator
-    ? liveAdviceRecords.filter(
-        (a) =>
-          a.operatorPenerima === currentUser.nama ||
-          a.operatorPenerima === "Belum ditugaskan" ||
-          (a as AdviceRecord & { operatorId?: number | null }).operatorId === currentUser.id
-      )
+    ? adviceRecords.filter((advice) => isAdviceForOperator(advice, currentUser))
     : [];
   const pendingAdvice = operatorAdvice.filter((a) => a.status === "Belum ditindaklanjuti");
   const [selectedAdviceProgramId, setSelectedAdviceProgramId] = useState<number | "">(
@@ -249,7 +139,7 @@ export function useDashboard({
     }
   }, [initialAdviceProgramId, onClearInitialAdviceProgramId, adviceSectionRef]);
 
-  const selectedAdviceProgram = livePrograms.find((p) => p.id === selectedAdviceProgramId);
+  const selectedAdviceProgram = programs.find((p) => p.id === selectedAdviceProgramId);
   const recipientOperator = selectedAdviceProgram
     ? operatorAssignment(selectedAdviceProgram)?.name || selectedAdviceProgram.operatorPengelola || "Belum ditugaskan"
     : "";
@@ -258,7 +148,7 @@ export function useDashboard({
   useDirtyForm(Boolean(adviceText || (selectedAdviceProgramId && selectedAdviceProgramId !== originalSelection)));
   const handleAdviceSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!selectedAdviceProgramId || !adviceText.trim()) {
+    if (!selectedAdviceProgram || !adviceText.trim()) {
       setAdviceError("Kegiatan dan isi saran wajib diisi.");
       return;
     }
@@ -268,6 +158,7 @@ export function useDashboard({
   };
 
   const sendAdvice = async () => {
+    if (!selectedAdviceProgram) return;
     try {
       setIsSubmittingAdvice(true);
       setAdviceError("");
@@ -276,26 +167,18 @@ export function useDashboard({
         : null;
 
       await adviceApi.create({
-        idKegiatan: selectedAdviceProgram!.id,
-        namaKegiatan: selectedAdviceProgram!.nama,
+        idKegiatan: selectedAdviceProgram.id,
+        namaKegiatan: selectedAdviceProgram.nama,
         operatorPenerima: recipientOperator,
         operatorId,
         isi: adviceText.trim(),
       });
 
-      await onAdviceCreated?.();
-
-      // Fetch fresh advice list from API
-      try {
-        const fresh = await fetchAllApiPages((page, pageSize) => adviceApi.list({ page, pageSize }));
-        setLiveAdviceRecords(fresh.map(mapApiAdviceToAdvice));
-      } catch {
-        // Fallback optimistic update
-      }
-
+      // The write succeeded. A failed reload must not prompt a duplicate submission.
+      const refreshed = await onAdviceCreated().then(() => true, () => false);
       setSelectedAdviceProgramId("");
       setAdviceText("");
-      setFeedbackNotice("Saran dan arahan berhasil dikirim ke backend.");
+      setFeedbackNotice(refreshed ? "Arahan berhasil dikirim." : "Arahan terkirim. Daftar akan diperbarui saat koneksi pulih.");
       setTimeout(() => setFeedbackNotice(null), 3500);
     } catch (err) {
       if (err instanceof ApiClientError) {
@@ -308,58 +191,10 @@ export function useDashboard({
     }
   };
 
-  const handleConfirmDeleteProgram = async () => {
-    if (!confirmDeleteProgram) return;
-    try {
-      setIsDeleting(true);
-      await programApi.remove(confirmDeleteProgram.id);
-      setLivePrograms((prev) => prev.filter((p) => p.id !== confirmDeleteProgram.id));
-      setFeedbackNotice(`Kegiatan "${confirmDeleteProgram.nama}" berhasil dihapus.`);
-      setTimeout(() => setFeedbackNotice(null), 3500);
-    } catch (err) {
-      const msg = err instanceof ApiClientError ? err.message : "Gagal menghapus kegiatan.";
-      setFeedbackError(msg);
-      setTimeout(() => setFeedbackError(null), 4000);
-    } finally {
-      setConfirmDeleteProgram(null);
-      setIsDeleting(false);
-    }
-  };
-
-  const handleConfirmDeleteSurvey = async () => {
-    if (!confirmDeleteSurveyId) return;
-    try {
-      setIsDeleting(true);
-      await surveyApi.remove(confirmDeleteSurveyId);
-      setLiveSurveys((prev) => prev.filter((s) => s.id !== confirmDeleteSurveyId));
-      setFeedbackNotice("Data survey lapangan berhasil dihapus.");
-      setTimeout(() => setFeedbackNotice(null), 3500);
-    } catch (err) {
-      const msg = err instanceof ApiClientError ? err.message : "Gagal menghapus survey.";
-      setFeedbackError(msg);
-      setTimeout(() => setFeedbackError(null), 4000);
-    } finally {
-      setConfirmDeleteSurveyId(null);
-      setIsDeleting(false);
-    }
-  };
-
   return {
-    // Live state
-    livePrograms,
-    liveSurveys,
-    liveAdviceRecords,
-    setLivePrograms,
-    setLiveSurveys,
-    setLiveAdviceRecords,
-    isLoading,
-    setIsLoading,
     isSubmittingAdvice,
-    isDeleting,
     feedbackNotice,
-    feedbackError,
     setFeedbackNotice,
-    setFeedbackError,
 
     // Derived data
     isOperator,
@@ -397,9 +232,6 @@ export function useDashboard({
     adviceSectionRef,
 
     // Actions
-    refreshDashboardData,
     handleAdviceSubmit,
-    handleConfirmDeleteProgram,
-    handleConfirmDeleteSurvey,
   };
 }

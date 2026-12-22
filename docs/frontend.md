@@ -61,7 +61,7 @@ Browser memakai session cookie:
 
 ```ts
 await authApi.login({ email, password });
-const currentUser = await authApi.me();
+const { data: currentUser } = await authApi.me();
 await authApi.logout();
 ```
 
@@ -87,6 +87,33 @@ const remoteApi = new ApiClient({
 ```
 
 Jangan menaruh secret server pada `NEXT_PUBLIC_*`.
+
+### Pemulihan sesi dan pembaruan antarperan
+
+Saat halaman dimuat ulang, [page.tsx](../app/page.tsx) hanya meneruskan petunjuk
+keberadaan cookie ke [Application.tsx](../app/Application.tsx). Untuk URL API
+absolut, aplikasi selalu memeriksa sesi melalui API. Jika sesi perlu dicek,
+aplikasi memanggil `GET /api/auth/me` sebelum membuka dashboard. Pengguna dan peran
+berasal dari respons server. Refresh penuh kembali ke dashboard peran tersebut.
+Formulir dan pilihan menu hanya disimpan selama halaman terbuka.
+
+Jika pemeriksaan awal mendapat 401, aplikasi membuka halaman publik. Jika sesi
+berakhir saat dashboard aktif, pengguna diminta masuk lagi. Gangguan jaringan
+saat pemeriksaan awal menyediakan opsi untuk mencoba lagi. Logout menunggu
+konfirmasi server sebelum meninggalkan aplikasi.
+
+[useAppData](../app/hooks/useAppData.ts) menyediakan daftar kegiatan, survei,
+arahan, dan pengguna khusus Admin untuk seluruh tampilan internal. Tab yang
+terlihat memeriksa pembaruan setiap 30 detik, saat kembali aktif, dan saat
+koneksi pulih. Jika ada draf, pembaruan daftar otomatis ditunda sampai siklus
+berikutnya setelah draf selesai. Perubahan akun atau peran tetap memulai
+dashboard baru. Tombol **Segarkan data** di dashboard memuat ulang daftar
+yang sama. Jika satu permintaan gagal, daftar tersebut mempertahankan data
+terakhir yang berhasil dimuat.
+
+Untuk menguji dua peran sekaligus, gunakan dua profil browser terpisah agar
+masing-masing memiliki cookie sendiri. Kirim arahan dari Pimpinan, lalu
+periksa notifikasi Operator dan perubahan status di kedua sisi.
 
 ## 4. Loading, error, dan response
 
