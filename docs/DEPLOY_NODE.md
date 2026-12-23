@@ -150,24 +150,39 @@ di-hash dengan mekanisme autentikasi aplikasi sebelum disimpan, dan tidak
 dicetak ke log. Script hanya membuat akun baru, menolak email yang sudah
 terdaftar, dan tidak memakai akun demo dari seed.
 
-### Data dummy untuk memeriksa laporan program
+### Reset program dan isi data uji laporan
 
-Untuk pemeriksaan laporan di VPS, script khusus membuat 20 program dengan
-status 7 belum dikerjakan, 7 sedang dikerjakan, dan 6 selesai dikerjakan.
-Program aktif memakai satu operator yang sudah ada; data ditandai `DATA DUMMY`
-dan kode berawalan `DEMO-LAP-2026-`. Script memakai alur layanan program dan
-tidak menghapus atau menimpa data lain. Pastikan sudah ada akun ADMIN dan
-OPERATOR aktif, dan backup database sebelum menjalankan:
+Script ini menghapus **semua program** beserta progres, biaya, riwayat,
+penugasan, saran, tautan survey, dan audit log program, lalu membuat 20 program
+uji berdasarkan 20 kecamatan dan desa yang sudah tersimpan di tabel referensi
+VPS. Statusnya 7 belum dikerjakan, 7 sedang dikerjakan, dan 6 selesai.
+Penghapusan program akan melepas hubungan `programId` pada survey, tetapi tidak
+menghapus survey, akun, atau master wilayah. Ini bukan reset seluruh database.
+
+Data yang dibuat tetap merupakan data uji, bukan catatan kegiatan resmi. Nama
+program memuat `UJI LAPORAN` agar tidak dikira data riil. Pastikan database
+sudah di-backup, `.env` menunjuk ke target yang benar, serta ada akun ADMIN,
+OPERATOR, dan minimal 20 kecamatan yang masing-masing memiliki desa.
+Pertama jalankan dry-run untuk melihat nama lokasi dan database target:
 
 ```bash
 cd /home/dinas/kp
-SEED_REPORT_DEMO=true npx tsx scripts/seed-report-demo.ts --confirm
+npx tsx scripts/reset-and-seed-report-data.ts --dry-run
 ```
 
-Jalankan setelah perubahan script sudah ter-deploy ke VPS. Perintah ini
-menggunakan konfigurasi `DATABASE_*` dari `.env` di VPS; periksa target
-database sebelum menjalankan. Seed utama `npm run db:seed` berbeda: seed itu
-khusus akun demo development dan menolak berjalan pada production.
+Jika daftar lokasi dan database sudah benar, jalankan perintah reset berikut.
+Ini tidak bisa dibatalkan setelah selesai. Jika pengisian gagal setelah reset,
+program lama sudah terhapus dan sebagian data uji mungkin sudah dibuat; pulihkan
+dari backup atau jalankan ulang setelah penyebab kegagalan diperbaiki:
+
+```bash
+RESET_PROGRAM_DATA=true npx tsx scripts/reset-and-seed-report-data.ts --confirm-reset-programs-and-seed
+```
+
+Jalankan setelah perubahan script sudah ter-deploy ke VPS. Perintah memakai
+`DATABASE_*` dari `.env` VPS. Jangan gunakan `scripts/cleanup-db.ts` untuk
+reset ini karena script tersebut menghapus akun dan tabel referensi juga.
+Seed utama `npm run db:seed` berbeda dan hanya untuk akun development.
 
 Cloudflare tetap mengelola DNS domain `sipantaukng.dpdns.org`. Worker aplikasi
 lama digantikan oleh layanan Node.js. Konfigurasi ini tidak memakai Wrangler.
