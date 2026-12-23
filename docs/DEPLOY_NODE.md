@@ -150,6 +150,25 @@ di-hash dengan mekanisme autentikasi aplikasi sebelum disimpan, dan tidak
 dicetak ke log. Script hanya membuat akun baru, menolak email yang sudah
 terdaftar, dan tidak memakai akun demo dari seed.
 
+### Data dummy untuk memeriksa laporan program
+
+Untuk pemeriksaan laporan di VPS, script khusus membuat 20 program dengan
+status 7 belum dikerjakan, 7 sedang dikerjakan, dan 6 selesai dikerjakan.
+Program aktif memakai satu operator yang sudah ada; data ditandai `DATA DUMMY`
+dan kode berawalan `DEMO-LAP-2026-`. Script memakai alur layanan program dan
+tidak menghapus atau menimpa data lain. Pastikan sudah ada akun ADMIN dan
+OPERATOR aktif, dan backup database sebelum menjalankan:
+
+```bash
+cd /home/dinas/kp
+SEED_REPORT_DEMO=true npx tsx scripts/seed-report-demo.ts --confirm
+```
+
+Jalankan setelah perubahan script sudah ter-deploy ke VPS. Perintah ini
+menggunakan konfigurasi `DATABASE_*` dari `.env` di VPS; periksa target
+database sebelum menjalankan. Seed utama `npm run db:seed` berbeda: seed itu
+khusus akun demo development dan menolak berjalan pada production.
+
 Cloudflare tetap mengelola DNS domain `sipantaukng.dpdns.org`. Worker aplikasi
 lama digantikan oleh layanan Node.js. Konfigurasi ini tidak memakai Wrangler.
 
