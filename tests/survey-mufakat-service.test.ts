@@ -15,7 +15,7 @@ vi.mock("@/lib/prisma", () => {
 vi.mock("@/modules/auth/auth.repository", () => ({ publicUserSelect: { id: true, nama: true } }));
 import { surveyService } from "@/modules/surveys/survey.service";
 import { surveyReviewRepository } from "@/modules/surveys/survey-review.repository";
-import { parseSurveyInput } from "@/modules/surveys/survey.schema";
+import { parseSurveyInput, parseSurveyVersion } from "@/modules/surveys/survey.schema";
 import { parseConvertSurveyInput } from "@/modules/surveys/survey.convert.schema";
 import type { SurveyInput } from "@/modules/surveys/survey.types";
 import type { AuthenticatedUser } from "@/modules/auth/auth.types";
@@ -24,7 +24,9 @@ import { normalizeProgramMutation } from "@/modules/programs/program-mutation.gu
 import { mapApiSurveyToSurvey } from "@/app/utils/api-mappers";
 import { getSurveyWorkflow } from "@/app/utils/survey-workflow";
 
+const version = new Date("2026-12-23T00:00:00.000Z");
 const source = {
+  updatedAt: version, programLinks: [], _count: { photos: 0 },
   id: "s1", kodeSurvey: "SRV-1", tanggal: "2027-01-02", surveyor: "Petugas", surveyorId: 7,
   namaKegiatan: "Drainase", kategori: "Drainase/TPT", kecamatan: "Sumber", desaKelurahan: "Desa Sumber",
   detailLokasi: "Blok A", kondisi: "RUSAK_SEDANG", panjang: 4, lebar: 3, tinggi: 2, luasVolume: 24,
@@ -44,6 +46,17 @@ beforeEach(() => {
 });
 
 describe("K03/K04/K07 conversion", () => {
+  it.each(["Unit", "Paket"])("does not invent a quantity for an incomplete %s survey", async satuan => {
+    db.findFirst.mockResolvedValue({ ...source, satuan, luasVolume: null });
+    await expect(surveyService.convertToProgram("s1", { ...conversion, satuan, target: 1 }, 1))
+      .rejects.toMatchObject({ code: "VALIDATION_ERROR" });
+    expect(db.program).not.toHaveBeenCalled();
+  });
+  it("uses the verified area, discarding a hidden height and any stale total", async () => {
+    db.findFirst.mockResolvedValue({ ...source, satuan: "m²", panjang: 20, lebar: 2 });
+    await expect(surveyService.convertToProgram("s1", { ...conversion, satuan: "m2", target: 40 }, 1))
+      .resolves.toMatchObject({ satuan: "m2", targetAwal: 40, target: 40, tinggi: null });
+  });
   it.each([
     { satuan: "m2", target: 12 },
     { satuan: "m3", target: 30 },
@@ -115,8 +128,16 @@ describe("K03/K04/K07 conversion", () => {
 });
 
 describe("operator draft submission", () => {
+  it("keeps a partial draft but rejects a reviewable submission without measurements", async () => {
+    const partial = parseSurveyInput({ ...source, status: "DRAFT", panjang: null, lebar: null, tinggi: null, luasVolume: null });
+    db.create.mockImplementation(async ({ data }) => ({ ...data, updatedAt: version, deletedAt: null }));
+    expect(() => surveyService.create({ ...partial, status: "SELESAI_SURVEY" }, operator))
+      .toThrow(/Lengkapi satuan/);
+    expect(db.create).not.toHaveBeenCalled();
+    await expect(surveyService.create(partial, operator)).resolves.toMatchObject({ status: "DRAFT" });
+  });
   it("completes the same draft with an empty optional recommendation and makes it reviewable by Admin", async () => {
-    db.create.mockImplementation(async ({ data }) => ({ ...data, deletedAt: null }));
+    db.create.mockImplementation(async ({ data }) => ({ ...data, updatedAt: version, deletedAt: null }));
     const draft = await surveyService.create(parseSurveyInput({
       ...source, status: "DRAFT", rekomendasi: "", tinggi: null, luasVolume: null,
     }), operator);
@@ -146,7 +167,7 @@ describe("operator draft submission", () => {
   });
 
   it.each(["SELESAI_SURVEY", "MENUNGGU_VERIFIKASI"])("dates a new %s submission only once", async (status) => {
-    db.create.mockImplementation(async ({ data }) => data);
+    db.create.mockImplementation(async ({ data }) => ({ ...data, updatedAt: version }));
     const submitted = await surveyService.create(parseSurveyInput({ ...source, status }), operator);
     expect(submitted.submittedAt).toBeInstanceOf(Date);
     db.findFirst.mockResolvedValue(submitted);
@@ -175,6 +196,21 @@ describe("A24 locked update", () => {
     expect(result).toMatchObject({ tinggi: 5, status: "MENUNGGU_VERIFIKASI", submittedAt: expect.any(Date) });
     expect(db.history).toHaveBeenCalledWith({ data: expect.objectContaining({ fromStatus: "PERLU_REVISI", toStatus: "MENUNGGU_VERIFIKASI", changedById: 7 }) });
   });
+  it("accepts explicit null for optional survey fields and does not invent photo evidence", async () => {
+    db.lock.mockResolvedValue([{ ...source, status: "DRAFT" }]);
+    const patch = parseSurveyInput({ koordinat: null, estimasiBiaya: null, tinggi: null, kontakPendamping: null, tipeKonstruksi: null, foto: true }, true);
+    await surveyService.update("s1", patch, operator);
+    expect(db.update).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({
+      koordinat: null, estimasiBiaya: null, tinggi: null, kontakPendamping: null,
+      tipeKonstruksi: null, foto: false,
+    }) }));
+  });
+  it("requires a new quantity when a dimensional draft is submitted using a manual unit", async () => {
+    db.lock.mockResolvedValue([{ ...source, status: "DRAFT" }]);
+    await expect(surveyService.update("s1", { satuan: "Paket", status: "SELESAI_SURVEY" }, operator))
+      .rejects.toMatchObject({ code: "VALIDATION_ERROR", status: 400 });
+    expect(db.update).not.toHaveBeenCalled();
+  });
 });
 
 describe("K05 reserved conversion relation", () => {
@@ -194,17 +230,45 @@ describe("K05 reserved conversion relation", () => {
   });
   it.each(["m'", "m2", "m3"])("round-trips dimensions through create persistence for %s", async (satuan) => {
     const input = parseSurveyInput({ ...source, status: "DRAFT", satuan });
-    db.create.mockImplementation(async ({ data }) => data);
+    db.create.mockImplementation(async ({ data }) => ({ ...data, updatedAt: version }));
     const result = await surveyService.create(input);
     expect(result).toMatchObject({ panjang: 4, lebar: 3, tinggi: 2, luasVolume: 24, satuan });
   });
 });
 
 describe("K06 one review state machine", () => {
+  it("does not allow a legacy submission with missing dimensions to be approved", async () => {
+    db.findFirst.mockResolvedValue({ ...source, status: "SELESAI_SURVEY", lebar: null });
+    await expect(surveyService.verify("s1", 1, version)).rejects.toMatchObject({ code: "VALIDATION_ERROR", status: 400 });
+    expect(db.updateMany).not.toHaveBeenCalled();
+  });
+  it.each([{ programId: 4 }, { programLinks: [{ programId: 4 }] }, { status: "DIKONVERSI" }])(
+    "preserves legacy approvals with conversion evidence (%o)", async relation => {
+      db.findFirst.mockResolvedValue({ ...source, lebar: null, ...relation });
+      await expect(surveyReviewRepository.review("s1", "PERLU_REVISI", "Lengkapi ukuran", 1, version))
+        .rejects.toMatchObject({ code: "SURVEY_LOCKED" });
+      expect(db.updateMany).not.toHaveBeenCalled();
+    });
+  it("rejects an Admin decision made from a stale survey version", async () => {
+    db.findFirst.mockResolvedValue({ ...source, status: "MENUNGGU_VERIFIKASI", updatedAt: new Date(version.getTime() + 1) });
+    await expect(surveyService.verify("s1", 1, version)).rejects.toMatchObject({ code: "SURVEY_CHANGED", status: 409 });
+    expect(db.updateMany).not.toHaveBeenCalled();
+  });
+
+  it("returns a legacy verified survey with unusable measurements to correction", async () => {
+    const legacy = { ...source, status: "DIVERIFIKASI", panjang: null, lebar: null, tinggi: null, luasVolume: null, updatedAt: version, programLinks: [], programId: null };
+    db.findFirst.mockResolvedValue(legacy);
+    db.findUnique.mockResolvedValue({ ...legacy, status: "PERLU_REVISI", fotoUrl: null, _count: { photos: 0 } });
+    await expect(surveyReviewRepository.review("s1", "PERLU_REVISI", "Lengkapi ukuran", 1, version))
+      .resolves.toMatchObject({ status: "PERLU_REVISI" });
+    expect(db.updateMany).toHaveBeenCalledWith(expect.objectContaining({ where: expect.objectContaining({ status: "DIVERIFIKASI" }),
+      data: expect.objectContaining({ status: "PERLU_REVISI", verifiedById: null, verifiedAt: null }) }));
+    expect(db.history).toHaveBeenCalledWith({ data: expect.objectContaining({ fromStatus: "DIVERIFIKASI", toStatus: "PERLU_REVISI", reason: "Lengkapi ukuran" }) });
+  });
   it.each(["verify", "review"] as const)("%s mengunci survei sebelum pembacaan pertama dan keputusan", async (action) => {
     db.findFirst.mockResolvedValue({ ...source, status: "SELESAI_SURVEY" });
-    if (action === "verify") await surveyService.verify("s1", 1);
-    else await surveyReviewRepository.review("s1", "PERLU_REVISI", "Perjelas lokasi", 1);
+    if (action === "verify") await surveyService.verify("s1", 1, version);
+    else await surveyReviewRepository.review("s1", "PERLU_REVISI", "Perjelas lokasi", 1, version);
     expect(db.lock).toHaveBeenCalledExactlyOnceWith("SELECT id FROM FieldSurvey WHERE id = ? FOR UPDATE", "s1");
     expect(db.lock.mock.invocationCallOrder[0]).toBeLessThan(db.findFirst.mock.invocationCallOrder[0]);
     expect(db.findFirst.mock.invocationCallOrder[0]).toBeLessThan(db.updateMany.mock.invocationCallOrder[0]);
@@ -215,7 +279,7 @@ describe("K06 one review state machine", () => {
       db.findFirst.mockResolvedValue({ ...source, status });
       return [{ id: "s1" }];
     });
-    await expect(surveyService.verify("s1", 1)).rejects.toMatchObject({ status: 409 });
+    await expect(surveyService.verify("s1", 1, version)).rejects.toMatchObject({ status: 409 });
     for (const write of [db.updateMany, db.review, db.history]) expect(write).not.toHaveBeenCalled();
   });
   it("review menolak survei yang terhapus saat menunggu lock", async () => {
@@ -224,7 +288,7 @@ describe("K06 one review state machine", () => {
       db.findFirst.mockResolvedValue(null);
       return [{ id: "s1" }];
     });
-    await expect(surveyService.verify("s1", 1)).rejects.toMatchObject({ code: "SURVEY_NOT_FOUND", status: 404 });
+    await expect(surveyService.verify("s1", 1, version)).rejects.toMatchObject({ code: "SURVEY_NOT_FOUND", status: 404 });
     for (const write of [db.updateMany, db.review, db.history]) expect(write).not.toHaveBeenCalled();
   });
   it("riwayat keputusan memakai status pengajuan terkini setelah lock", async () => {
@@ -233,14 +297,14 @@ describe("K06 one review state machine", () => {
       db.findFirst.mockResolvedValue({ ...source, status: "MENUNGGU_VERIFIKASI" });
       return [{ id: "s1" }];
     });
-    await surveyReviewRepository.review("s1", "PERLU_REVISI", "Perjelas lokasi", 1);
+    await surveyReviewRepository.review("s1", "PERLU_REVISI", "Perjelas lokasi", 1, version);
     expect(db.updateMany).toHaveBeenCalledWith(expect.objectContaining({ where: { id: "s1", status: "MENUNGGU_VERIFIKASI", deletedAt: null } }));
     expect(db.history).toHaveBeenCalledWith({ data: expect.objectContaining({ fromStatus: "MENUNGGU_VERIFIKASI", toStatus: "PERLU_REVISI" }) });
   });
   it.each(["SELESAI_SURVEY", "MENUNGGU_VERIFIKASI"])("applies all decisions to %s with actor and history", async (status) => {
     for (const decision of ["DISETUJUI", "DITOLAK", "PERLU_REVISI"] as const) {
       db.findFirst.mockResolvedValue({ ...source, status });
-      await surveyReviewRepository.review("s1", decision, "  Alasan jelas  ", 1);
+      await surveyReviewRepository.review("s1", decision, "  Alasan jelas  ", 1, version);
       const toStatus = decision === "DISETUJUI" ? "DIVERIFIKASI" : decision === "DITOLAK" ? "DRAFT" : "PERLU_REVISI";
       expect(db.updateMany).toHaveBeenLastCalledWith({ where: { id: "s1", status, deletedAt: null }, data: expect.objectContaining({ status: toStatus }) });
       expect(db.review).toHaveBeenLastCalledWith({ data: { surveyId: "s1", reviewerId: 1, decision, notes: "Alasan jelas" } });
@@ -249,23 +313,23 @@ describe("K06 one review state machine", () => {
   });
   it.each(["DRAFT", "PERLU_REVISI", "DIVERIFIKASI", "DIKONVERSI"])("verify and review both reject %s", async (status) => {
     db.findFirst.mockResolvedValue({ ...source, status });
-    await expect(surveyService.verify("s1", 1)).rejects.toThrow();
-    await expect(surveyReviewRepository.review("s1", "DISETUJUI", null, 1)).rejects.toThrow();
+    await expect(surveyService.verify("s1", 1, version)).rejects.toThrow();
+    await expect(surveyReviewRepository.review("s1", "DISETUJUI", null, 1, version)).rejects.toThrow();
     expect(db.updateMany).not.toHaveBeenCalled();
   });
   it("verify delegates approval and records reviewer/time", async () => {
     db.findFirst.mockResolvedValue({ ...source, status: "SELESAI_SURVEY" });
-    await surveyService.verify("s1", 1);
-    expect(db.updateMany).toHaveBeenCalledWith({ where: { id: "s1", status: "SELESAI_SURVEY", deletedAt: null }, data: { status: "DIVERIFIKASI", verifiedById: 1, verifiedAt: expect.any(Date) } });
+    await surveyService.verify("s1", 1, version);
+    expect(db.updateMany).toHaveBeenCalledWith({ where: { id: "s1", status: "SELESAI_SURVEY", deletedAt: null }, data: { status: "DIVERIFIKASI", verifiedById: 1, verifiedAt: expect.any(Date), updatedAt: expect.any(Date) } });
     expect(db.review).toHaveBeenCalledOnce(); expect(db.history).toHaveBeenCalledOnce();
   });
   it.each(["DITOLAK", "PERLU_REVISI"] as const)("requires a nonblank reason for %s", async (decision) => {
-    await expect(surveyReviewRepository.review("s1", decision, " \n ", 1)).rejects.toMatchObject({ status: 400 });
+    await expect(surveyReviewRepository.review("s1", decision, " \n ", 1, version)).rejects.toMatchObject({ status: 400 });
     expect(db.updateMany).not.toHaveBeenCalled();
   });
   it("does not write conflicting history if a competing Admin already decided", async () => {
     db.findFirst.mockResolvedValue({ ...source, status: "SELESAI_SURVEY" }); db.updateMany.mockResolvedValue({ count: 0 });
-    await expect(surveyService.verify("s1", 1)).rejects.toMatchObject({ code: "SURVEY_ALREADY_REVIEWED" });
+    await expect(surveyService.verify("s1", 1, version)).rejects.toMatchObject({ code: "SURVEY_ALREADY_REVIEWED" });
     expect(db.review).not.toHaveBeenCalled(); expect(db.history).not.toHaveBeenCalled();
   });
   it("lets exactly one of two simultaneous Admin decisions win the conditional transition", async () => {
@@ -277,11 +341,28 @@ describe("K06 one review state machine", () => {
       return { count: 1 };
     });
     const outcomes = await Promise.allSettled([
-      surveyService.verify("s1", 1),
-      surveyReviewRepository.review("s1", "DITOLAK", "Data tidak sesuai", 2),
+      surveyService.verify("s1", 1, version),
+      surveyReviewRepository.review("s1", "DITOLAK", "Data tidak sesuai", 2, version),
     ]);
     expect(outcomes.filter((result) => result.status === "fulfilled")).toHaveLength(1);
     expect(outcomes.filter((result) => result.status === "rejected")).toHaveLength(1);
     expect(db.review).toHaveBeenCalledOnce(); expect(db.history).toHaveBeenCalledOnce();
+  });
+});
+
+describe("survey date and quantity validation", () => {
+  it("requires the exact timestamp from the reviewed response", () => {
+    const mapped = mapApiSurveyToSurvey({ ...source, updatedAt: version.toISOString() });
+    expect(parseSurveyVersion({ expectedUpdatedAt: mapped.updatedAt })).toEqual(version);
+    for (const expectedUpdatedAt of [undefined, "", "2026-02-31T00:00:00.000Z", "2026-10-01"]) {
+      expect(() => parseSurveyVersion({ expectedUpdatedAt })).toThrow();
+    }
+  });
+  it.each([undefined, "2026-02-31", "0999-12-31", "2026-2-01"])("rejects invalid calendar date %s", (tanggal) => {
+    expect(() => parseSurveyInput({ ...source, status: "DRAFT", tanggal })).toThrow();
+  });
+  it("accepts a valid leap day and permits an omitted date only for PATCH", () => {
+    expect(parseSurveyInput({ ...source, status: "DRAFT", tanggal: "2028-02-29" }).tanggal).toBe("2028-02-29");
+    expect(parseSurveyInput({ rekomendasi: "" }, true).rekomendasi).toBe("");
   });
 });

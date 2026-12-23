@@ -1,14 +1,61 @@
 import { prisma } from "@/lib/prisma";
 import { ApiError } from "@/lib/http/api-error";
-import { ProgramAssignmentStatus } from "@/generated/prisma/client";
+import { ProgramAssignmentStatus, type Prisma } from "@/generated/prisma/client";
 import type { CreateProgramInput } from "./program.types";
 import type { ProgramListFilters, UpdateProgramInput } from "./program.types";
 import { publicUserSelect } from "../auth/auth.repository";
 import { lockProgram, requireActiveProgramActor, assertLockedProgramEditor, normalizeProgramMutation, recordTargetChange, assertProgramPatchFields } from "./program-mutation.guard";
 import { assignProgramOwner, inspectActiveAssignments } from "./program-ownership";
 
-function programWriteData<T extends object, K extends keyof T>(input: T, omitted: readonly K[]): Omit<T, K> {
-  return Object.fromEntries(Object.entries(input).filter(([key, value]) => value !== undefined && !omitted.includes(key as K))) as Omit<T, K>;
+function programWriteData<T extends UpdateProgramInput, K extends keyof T>(input: T, omitted: readonly K[]) {
+  const { tanggalMulai, tanggalSelesai, ...fields } = input;
+  const entries = Object.entries(fields).filter(([key, value]) => value !== undefined && !omitted.includes(key as K));
+  return {
+    ...Object.fromEntries(entries) as Omit<T, K | "tanggalMulai" | "tanggalSelesai">,
+    ...(tanggalMulai === undefined ? {} : { tanggalMulai: tanggalMulai ? new Date(tanggalMulai) : null }),
+    ...(tanggalSelesai === undefined ? {} : { tanggalSelesai: tanggalSelesai ? new Date(tanggalSelesai) : null }),
+  };
+}
+
+type Schedule = { tanggalMulai: Date | null; tanggalSelesai: Date | null };
+
+function scheduleChange(previous: Schedule, next: Schedule) {
+  const dates = (row: Schedule) => ({
+    tanggalMulai: row.tanggalMulai?.toISOString() ?? null,
+    tanggalSelesai: row.tanggalSelesai?.toISOString() ?? null,
+  });
+  const before = dates(previous);
+  const after = dates(next);
+  return before.tanggalMulai === after.tanggalMulai && before.tanggalSelesai === after.tanggalSelesai
+    ? {} : { schedule: { before, after } };
+}
+
+async function insertProgram(tx: Prisma.TransactionClient, input: CreateProgramInput, createdById: number) {
+  const normalized = normalizeProgramMutation(input);
+  const data = programWriteData(normalized, ["targetChangeReason"] as const);
+  const operator = input.operatorPengelolaId == null ? null
+    : await requireActiveProgramActor(tx, input.operatorPengelolaId, ["OPERATOR"]);
+  const program = await tx.program.create({ data: {
+    ...data, createdById, namaKegiatan: input.namaKegiatan ?? input.nama,
+    operatorPengelolaId: operator?.id ?? null, operatorPengelola: operator?.nama ?? null,
+    targetAwal: normalized.targetAwal ?? normalized.target, targetVolume: normalized.target,
+    pagu: input.pagu ?? 0, nilaiKontrak: input.nilaiKontrak ?? null,
+    realisasi: 0, realisasiVolume: 0, penggunaan: 0, penggunaanBiaya: 0, status: "BELUM_DIKERJAKAN",
+    update: input.update ?? "Belum ada pembaruan", sumber: input.sumber ?? "Input API", catatan: input.catatan ?? "",
+  } });
+  if (operator) await tx.programAssignment.create({ data: {
+    programId: program.id, operatorId: operator.id, assignedById: createdById,
+    status: "DITUGASKAN", notes: input.catatan ?? null, assignedAt: new Date(),
+  } });
+  if (operator) await tx.auditLog.create({ data: {
+    userId: createdById, action: "ASSIGN", entity: "Program", entityId: String(program.id),
+    details: { oldOwnerId: null, newOwnerId: operator.id, reason: input.catatan ?? null },
+  } });
+  await tx.auditLog.create({ data: {
+    userId: createdById, action: "CREATE", entity: "Program", entityId: String(program.id),
+    details: { kode: input.kode, nama: input.nama, created: true },
+  } });
+  return program;
 }
 
 export const programRepository = {
@@ -101,34 +148,7 @@ export const programRepository = {
     if (!createdById) throw new ApiError("FORBIDDEN", "Pelaku pembuatan kegiatan wajib diketahui.", 403);
     return prisma.$transaction(async (tx) => {
       await requireActiveProgramActor(tx, createdById, ["ADMIN"]);
-      const normalized = normalizeProgramMutation(input);
-      const data = programWriteData(normalized, ["targetChangeReason"] as const);
-      const operator = input.operatorPengelolaId == null ? null
-        : await requireActiveProgramActor(tx, input.operatorPengelolaId, ["OPERATOR"]);
-      const recentDuplicate = await tx.program.findFirst({ where: {
-        deletedAt: null, createdById, nama: input.nama, kategori: input.kategori,
-        lokasi: input.lokasi, periode: input.periode, satuan: input.satuan,
-        target: normalized.target, pagu: input.pagu ?? 0,
-        createdAt: { gte: new Date(Date.now() - 300_000) },
-      }, orderBy: { createdAt: "desc" } });
-      if (recentDuplicate) return { program: recentDuplicate, isDuplicate: true };
-      const program = await tx.program.create({ data: {
-        ...data, createdById, namaKegiatan: input.namaKegiatan ?? input.nama,
-        operatorPengelolaId: operator?.id ?? null, operatorPengelola: operator?.nama ?? null,
-        targetAwal: normalized.targetAwal ?? normalized.target, targetVolume: normalized.target,
-        realisasi: 0, realisasiVolume: 0, penggunaan: 0, penggunaanBiaya: 0,
-        status: "BELUM_DIKERJAKAN", pagu: input.pagu ?? 0, nilaiKontrak: input.nilaiKontrak ?? null,
-        update: input.update ?? "Belum ada pembaruan", sumber: input.sumber ?? "Input API", catatan: input.catatan ?? "",
-      } });
-      if (operator) await tx.programAssignment.create({ data: {
-        programId: program.id, operatorId: operator.id, assignedById: createdById,
-        status: "DITUGASKAN", notes: input.catatan ?? null, assignedAt: new Date(),
-      } });
-      if (operator) await tx.auditLog.create({ data: {
-        userId: createdById, action: "ASSIGN", entity: "Program", entityId: String(program.id),
-        details: { oldOwnerId: null, newOwnerId: operator.id, reason: input.catatan ?? null },
-      } });
-      return { program, isDuplicate: false };
+      return insertProgram(tx, input, createdById);
     });
   },
 
@@ -148,29 +168,13 @@ export const programRepository = {
           "realisasi", "realisasiVolume", "penggunaan", "penggunaanBiaya", "status"] as const);
         const program = await tx.program.update({ where: { id: existing.id, deletedAt: null }, data });
         await recordTargetChange(tx, existing, normalized, actor.id, actor.nama);
+        await tx.auditLog.create({ data: {
+          userId: createdById, action: "UPDATE", entity: "Program", entityId: String(program.id),
+          details: { kode: input.kode, nama: input.nama, created: false, ...scheduleChange(existing, program) },
+        } });
         return { program, created: false };
       }
-      const normalized = normalizeProgramMutation(input);
-      const data = programWriteData(normalized, ["targetChangeReason"] as const);
-      const operator = input.operatorPengelolaId == null ? null
-        : await requireActiveProgramActor(tx, input.operatorPengelolaId, ["OPERATOR"]);
-      const program = await tx.program.create({ data: {
-        ...data, createdById, namaKegiatan: input.namaKegiatan ?? input.nama,
-        operatorPengelolaId: operator?.id ?? null, operatorPengelola: operator?.nama ?? null,
-        targetAwal: normalized.targetAwal ?? normalized.target, targetVolume: normalized.target,
-        pagu: input.pagu ?? 0, nilaiKontrak: input.nilaiKontrak ?? null,
-        realisasi: 0, realisasiVolume: 0, penggunaan: 0, penggunaanBiaya: 0, status: "BELUM_DIKERJAKAN",
-        update: input.update ?? "Belum ada pembaruan", sumber: input.sumber ?? "Input API", catatan: input.catatan ?? "",
-      } });
-      if (operator) await tx.programAssignment.create({ data: {
-        programId: program.id, operatorId: operator.id, assignedById: createdById,
-        status: "DITUGASKAN", notes: input.catatan ?? null, assignedAt: new Date(),
-      } });
-      if (operator) await tx.auditLog.create({ data: {
-        userId: createdById, action: "ASSIGN", entity: "Program", entityId: String(program.id),
-        details: { oldOwnerId: null, newOwnerId: operator.id, reason: input.catatan ?? null },
-      } });
-      return { program, created: true };
+      return { program: await insertProgram(tx, input, createdById), created: true };
     });
   },
 
@@ -217,12 +221,12 @@ export const programRepository = {
       if (operatorPengelolaId !== undefined && operatorPengelolaId !== existing.operatorPengelolaId) {
         await assignProgramOwner(tx, existing, operatorPengelolaId, actor.id, assignmentNotes);
       }
-      const program = await tx.program.update({ where: { id, deletedAt: null }, data: {
-        ...data,
-        ...(input.tanggalMulai === undefined ? {} : { tanggalMulai: input.tanggalMulai ? new Date(input.tanggalMulai) : null }),
-        ...(input.tanggalSelesai === undefined ? {} : { tanggalSelesai: input.tanggalSelesai ? new Date(input.tanggalSelesai) : null }),
-      }, include: { operator: { select: publicUserSelect } } });
+      const program = await tx.program.update({ where: { id, deletedAt: null }, data, include: { operator: { select: publicUserSelect } } });
       await recordTargetChange(tx, existing, normalized, actor.id, actor.nama);
+      await tx.auditLog.create({ data: {
+        userId: actor.id, action: "UPDATE", entity: "Program", entityId: String(id),
+        details: { ...input, ...scheduleChange(existing, program) },
+      } });
       return program;
     }, { timeout: 10_000 });
   },

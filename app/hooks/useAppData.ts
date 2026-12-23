@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { adviceApi, ApiClientError, programApi, surveyApi, userApi } from "@/lib/api";
-import type { FieldSurvey, User } from "../types";
+import type { FieldSurvey, Program, User } from "../types";
 import { readSessionUser } from "../utils/session";
 import {
   mapApiAdviceToAdvice,
@@ -63,7 +63,7 @@ export interface WorkspaceSession {
 
 export function useAppData({ currentUser, onSessionChange, hasDraft }: WorkspaceSession) {
   const { items: users, refresh: refreshUsers } = useList(loadUsers);
-  const { items: programs, refresh: refreshPrograms } = useList(loadPrograms);
+  const { items: programs, refresh: refreshPrograms, upsert: upsertProgram } = useList(loadPrograms);
   const { items: adviceRecords, refresh: refreshAdvice, removeById: removeAdviceFromList } = useList(loadAdvice);
   const { items: surveys, refresh: refreshSurveys, upsert: upsertSurvey } = useList(loadSurveys);
   const [status, setStatus] = useState<"loading" | "current" | "failed">("loading");
@@ -71,16 +71,25 @@ export function useAppData({ currentUser, onSessionChange, hasDraft }: Workspace
   const active = useRef(false);
 
   // Keep the committed row even if the list cannot be reloaded after the write.
-  const syncSavedSurvey = useCallback(async (survey: FieldSurvey) => {
-    upsertSurvey(survey);
+  const refreshAfterSave = useCallback(async (refresh: () => Promise<void>) => {
     try {
-      await refreshSurveys();
+      await refresh();
     } catch (error) {
       if (!active.current) return;
       if (error instanceof ApiClientError && error.status === 401) onSessionChange(null);
       else setStatus("failed");
     }
-  }, [onSessionChange, refreshSurveys, upsertSurvey]);
+  }, [onSessionChange]);
+
+  const syncSavedProgram = useCallback((program: Program) => {
+    upsertProgram(program);
+    return refreshAfterSave(refreshPrograms);
+  }, [refreshAfterSave, refreshPrograms, upsertProgram]);
+
+  const syncSavedSurvey = useCallback((survey: FieldSurvey) => {
+    upsertSurvey(survey);
+    return refreshAfterSave(refreshSurveys);
+  }, [refreshAfterSave, refreshSurveys, upsertSurvey]);
 
   const refreshAll = useCallback((mode: "initial" | "manual" | "background" = "manual") => {
     const previous = pending.current;
@@ -157,6 +166,6 @@ export function useAppData({ currentUser, onSessionChange, hasDraft }: Workspace
     users, programs, adviceRecords, surveys,
     isRefreshing: status === "loading",
     refreshFailed: status === "failed",
-    refreshAll, refreshPrograms, refreshSurveys, syncSavedSurvey, refreshAdvice, refreshUsers, removeAdviceFromList,
+    refreshAll, refreshPrograms, syncSavedProgram, refreshSurveys, syncSavedSurvey, refreshAdvice, refreshUsers, removeAdviceFromList,
   };
 }

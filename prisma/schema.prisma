@@ -289,6 +289,7 @@ model ProgramAssignment {
 }
 
 model ProgramHistory {
+  progress   ProgramProgress?
   id         Int            @id @default(autoincrement())
   programId  Int
   program    Program        @relation(fields: [programId], references: [id], onDelete: Cascade)
@@ -357,6 +358,10 @@ model ProgramProgress {
   programId       Int
   program         Program        @relation(fields: [programId], references: [id], onDelete: Cascade)
   reportedById    Int?
+  operationId     String?        @db.VarChar(128)
+  historyId       Int?           @unique
+  history         ProgramHistory? @relation(fields: [historyId], references: [id], onDelete: SetNull)
+  requestedStatus ProgramStatus?
   reportedBy      User?          @relation("ProgressReporter", fields: [reportedById], references: [id], onDelete: SetNull)
   verifiedById    Int?
   verifiedBy      User?          @relation("ProgressVerifier", fields: [verifiedById], references: [id], onDelete: SetNull)
@@ -374,6 +379,7 @@ model ProgramProgress {
   createdAt       DateTime       @default(now())
   updatedAt       DateTime       @updatedAt
 
+  @@unique([programId, reportedById, operationId])
   @@index([programId, tanggal])
   @@index([reportedById])
   @@index([verifiedById])

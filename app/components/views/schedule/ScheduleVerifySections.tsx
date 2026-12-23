@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import { programApi } from "@/lib/api";
 import { User } from "../../../types";
 
 const formatCurrency = (val: number | string | undefined) => {
@@ -28,6 +29,7 @@ interface ScheduleVerifySectionsProps {
     inputBy?: { id: number; nama: string } | null;
     verifiedBy?: { id: number; nama: string } | null;
     verifiedAt?: string | null;
+    documents?: { id: string; originalName: string }[];
   }>;
   onVerifyOpen: (itemId: number, decision: "APPROVED" | "REJECTED") => void;
   formatDate: (dateStr: string | undefined) => string;
@@ -58,6 +60,34 @@ const statusBadge = (status: string) => {
   }
 };
 
+function CostDocuments({ item }: { item: ScheduleVerifySectionsProps["costItems"][number] }) {
+  const [error, setError] = React.useState("");
+  if (!item.documents?.length) return null;
+  const download = async (id: string) => {
+    setError("");
+    try {
+      const { data } = await programApi.costDocumentDownload(item.id, id);
+      const link = document.createElement("a");
+      link.href = data.downloadUrl;
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+      link.click();
+    } catch {
+      setError("Bukti biaya gagal dimuat. Silakan coba lagi.");
+    }
+  };
+  return (
+    <div className="flex flex-wrap gap-2 mt-2 text-xs">
+      {item.documents.map(file => (
+        <button key={file.id} type="button" className="text-[#1E4E8C] underline break-all" onClick={() => void download(file.id)}>
+          Buka bukti {file.originalName}
+        </button>
+      ))}
+      {error && <p role="alert" className="text-[#BD493B]">{error}</p>}
+    </div>
+  );
+}
+
 export function ScheduleVerifySections({
   currentUser,
   loadingCosts,
@@ -68,6 +98,7 @@ export function ScheduleVerifySections({
   if (currentUser.role !== "Admin") return null;
 
   const pendingCosts = costItems.filter((c) => c.status === "DIAJUKAN");
+  const reviewedCosts = costItems.filter((c) => c.status === "DIVERIFIKASI" || c.status === "DITOLAK");
 
   return (
     <div className="grid grid-cols-1 gap-6">
@@ -118,6 +149,7 @@ export function ScheduleVerifySections({
                         </span>
                       )}
                     </div>
+                    <CostDocuments item={item} />
                     {item.keterangan && (
                       <p className="text-xs text-[#65778B] bg-white rounded-lg p-2 border border-[#E1E9F0] mt-1">
                         {item.keterangan}
@@ -152,15 +184,14 @@ export function ScheduleVerifySections({
           </div>
         )}
 
-        {costItems.length > 0 && (
+        {reviewedCosts.length > 0 && (
           <details className="mt-4 group">
             <summary className="cursor-pointer text-xs text-[#65778B] font-medium hover:text-[#1E4E8C] flex items-center gap-1">
-              <span>Riwayat Verifikasi Biaya ({costItems.length})</span>
+              <span>Riwayat Verifikasi Biaya ({reviewedCosts.length})</span>
               <span className="w-3.5 h-3.5">🕒</span>
             </summary>
             <div className="mt-3 space-y-2 max-h-64 overflow-y-auto">
-              {costItems
-                .filter((item) => item.status !== "DIAJUKAN")
+              {reviewedCosts
                 .sort(
                   (a, b) =>
                     new Date(b.verifiedAt || "").getTime() -
@@ -176,6 +207,7 @@ export function ScheduleVerifySections({
                         <span className="font-medium text-[#143965]">
                           {item.uraian || "Tanpa uraian"}
                         </span>
+                        <CostDocuments item={item} />
                       </div>
                       <div className="flex items-center gap-3 text-[11px] text-[#65778B] flex-wrap">
                         <span>

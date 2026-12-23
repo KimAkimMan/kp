@@ -153,6 +153,11 @@ export function useDashboard({
       return;
     }
 
+    if (!selectedAdviceProgram.operatorPengelolaId) {
+      setAdviceError("Tunggu penugasan operator sebelum mengirim arahan.");
+      return;
+    }
+
     ask({ title: "Kirim arahan?", message: `Kirim arahan untuk “${selectedAdviceProgram?.nama}”?`,
       confirmLabel: "Ya, Kirim", onConfirm: sendAdvice });
   };

@@ -13,6 +13,21 @@ export function SurveyFormSection5({
   photoFile,
   setPhotoFile,
 }: SurveyFormSection5Props) {
+  const [preview, setPreview] = React.useState<{ file: File; url: string } | null>(null);
+  const fileInput = React.useRef<HTMLInputElement>(null);
+  React.useEffect(() => {
+    if (!photoFile) {
+      if (fileInput.current) fileInput.current.value = "";
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === "string") setPreview({ file: photoFile, url: reader.result });
+    };
+    reader.readAsDataURL(photoFile);
+    return () => reader.abort();
+  }, [photoFile]);
+
   return (
     <div>
       <div className="flex items-center gap-2 pb-2.5 mb-4 border-b border-[#EAF0F4]">
@@ -27,6 +42,7 @@ export function SurveyFormSection5({
             Upload Foto Lapangan (Kamera / File)
           </label>
           <input
+            ref={fileInput}
             type="file"
             accept="image/*"
             onChange={(e) => {
@@ -38,26 +54,16 @@ export function SurveyFormSection5({
           <p className="text-[11px] text-[#65778B] mt-1.5">
             Unggah foto dokumentasi kondisi eksisting 0% titik kerusakan sebagai bukti visual lapangan.
           </p>
-          <div className="mt-2.5 flex items-center gap-2">
-            <span className="text-[11px] text-[#65778B]">Gunakan contoh foto:</span>
-            <button type="button" onClick={() => setPhotoFile(null)} className="text-[11px] font-bold text-[#1E4E8C] underline hover:text-[#143965]">
-              Jalan Rusak
-            </button>
-            <span>·</span>
-            <button type="button" onClick={() => setPhotoFile(null)} className="text-[11px] font-bold text-[#1E4E8C] underline hover:text-[#143965]">
-              Kosongkan foto
-            </button>
-          </div>
         </div>
         {/* Preview Thumbnail */}
         <div>
           <label className="block text-xs font-bold text-[#35536F] uppercase tracking-wider mb-1">
             Pratinjau Bukti Visual
           </label>
-          {photoFile ? (
+          {photoFile && preview?.file === photoFile ? (
             <div className="relative rounded-xl overflow-hidden border border-[#DCE5ED] bg-black/5 aspect-video max-h-48 flex items-center justify-center">
               <Image
-                src={URL.createObjectURL(photoFile)}
+                src={preview.url}
                 alt="Pratinjau Survey Lapangan"
                 fill
                 unoptimized

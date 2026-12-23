@@ -35,22 +35,8 @@ export const adviceService = {
     operatorId?: number | null;
     isi: string;
   }) {
-    const program = await adviceRepository.findActiveProgram(input.idKegiatan);
-    if (!program) {
-      throw new ApiError("PROGRAM_NOT_FOUND", "Program tidak ditemukan.", 404);
-    }
-    const operatorId = input.operatorId ?? program.operatorPengelolaId;
-    const operator = operatorId === null || operatorId === undefined
-      ? null
-      : await adviceRepository.findActiveOperator(operatorId);
-    if (operatorId !== null && operatorId !== undefined) {
-      if (!operator) {
-        throw new ApiError("OPERATOR_NOT_FOUND", "Operator penerima tidak ditemukan atau tidak aktif.", 404);
-      }
-    }
     return adviceRepository.create({
       ...input,
-      operatorId,
       id: randomUUID(),
       tanggal: new Date(),
       status: "BELUM_DITINDAKLANJUTI",

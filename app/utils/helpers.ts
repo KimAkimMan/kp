@@ -1,9 +1,14 @@
-import { AdviceRecord, Program, ProgramSummary, User } from "../types";
+import type { AdviceRecord, Program, ProgramSummary, User } from "../types";
+import { formatUnitSymbol, sumVolumesByUnit } from "@/lib/report-volume";
+import { roundVolume } from "@/modules/programs/program-volume";
+import { formatVolumeNumber } from "./volume";
+
+export { formatUnitSymbol };
 
 export function isAdviceForOperator(advice: AdviceRecord, user: User) {
   return advice.operatorId != null
     ? advice.operatorId === user.id
-    : advice.operatorPenerima === user.nama || advice.operatorPenerima === "Belum ditugaskan";
+    : advice.operatorPenerima === user.nama;
 }
 
 export const currency = (n: number | string | null | undefined): string => {
@@ -14,45 +19,17 @@ export const quantity = (
   n: number | string | null | undefined,
   unit?: string
 ): string => {
-  const num = Number(n) || 0;
-  const val = new Intl.NumberFormat("id-ID", {
-    maximumFractionDigits: 2,
-  }).format(num);
+  const val = formatVolumeNumber(Number(n));
   const sym = formatUnitSymbol(unit);
   return sym ? `${val} ${sym}` : val;
 };
 
-export const remTarget = (p: Program): number => {
-  return Math.max(0, (p.target ?? 0) - (p.realisasi ?? 0));
+export const remTarget = (p: Pick<Program, "target" | "realisasi">): number => {
+  return Math.max(0, roundVolume((p.target ?? 0) - (p.realisasi ?? 0)));
 };
 
 export const remBudget = (p: Program): number => {
   return Math.max(0, (p.pagu ?? 0) - (p.penggunaan ?? 0));
-};
-
-export const formatUnitSymbol = (unit?: string | null): string => {
-  if (!unit) return "";
-  const raw = String(unit).trim();
-  const key = raw.toLowerCase();
-  if (
-    key === "m&#039;" ||
-    key === "km" ||
-    key.includes("kilometer") ||
-    key === "m" ||
-    key === "meter" ||
-    key === "m'" ||
-    key.includes("meter lari")
-  ) {
-    return "m'";
-  }
-  if (key.includes("meter persegi") || key === "m²" || key === "m2") return "m2";
-  if (key.includes("meter kubik") || key === "m³" || key === "m3") return "m3";
-  if (key === "unit") return "Unit";
-  if (key === "ha" || key.includes("hektar")) return "ha";
-  if (key === "titik") return "Titik";
-  const match = raw.match(/\(([^)]+)\)/);
-  if (match) return match[1];
-  return raw;
 };
 
 export const normalizeUnitLabel = (unit?: string | null): string => {
@@ -61,24 +38,9 @@ export const normalizeUnitLabel = (unit?: string | null): string => {
 };
 
 export const calculateSummary = (list: Program[]): ProgramSummary => {
-  const groups = new Map<
-    string,
-    { satuan: string; target: number; realisasi: number; sisa: number }
-  >();
-
-  list.forEach((p) => {
-    const satuan = normalizeUnitLabel(p.satuan);
-    if (!groups.has(satuan)) {
-      groups.set(satuan, { satuan, target: 0, realisasi: 0, sisa: 0 });
-    }
-    const g = groups.get(satuan)!;
-    g.target += Number(p.target) || 0;
-    g.realisasi += Number(p.realisasi) || 0;
-    g.sisa += remTarget(p);
-  });
-
-  const volume = Array.from(groups.values()).map((g) => ({
+  const volume = sumVolumesByUnit(list).map((g) => ({
     ...g,
+    sisa: remTarget(g),
     persentase: g.target > 0 ? (g.realisasi / g.target) * 100 : 0,
   }));
 

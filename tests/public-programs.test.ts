@@ -65,6 +65,18 @@ function photoFor(id: number, createdAt: string) {
 beforeEach(() => vi.resetAllMocks());
 
 describe("public landing programs", () => {
+  it("uses the same year as the public filter for legacy codes without a period", async () => {
+    const row = program(1, "SEDANG_DIKERJAKAN", "2026-12-01T00:00:00Z");
+    mocks.findPublicEligible.mockResolvedValue([
+      { ...row, periode: null },
+      { ...row, periode: null, kode: "PKP-abcdefff-2028-1234" },
+    ]);
+
+    expect((await programPublicService.summary({})).years).toEqual(["2026"]);
+    expect((await programPublicService.achievements()).map((row) => row.periode))
+      .toEqual(["2026", ""]);
+  });
+
   it("shows only documented running or completed projects, newest first", async () => {
     mocks.findPublicEligible.mockResolvedValue([
       program(1, "SEDANG_DIKERJAKAN", "2026-12-01T00:00:00Z"),

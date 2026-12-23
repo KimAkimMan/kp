@@ -117,16 +117,16 @@ export const downloadActivityPdf = (program: Program, generatedBy: string) => {
   );
 
   addSection(
-    "Riwayat Penggunaan Biaya",
+    "Riwayat Biaya Terverifikasi",
     ["Tanggal", "Uraian transaksi", "Nominal", "Input oleh", "Bukti"],
-    (program.costs ?? []).map((cost) => [
+    (program.costs ?? []).filter((cost) => cost.status === "DIVERIFIKASI").map((cost) => [
       displayValue(cost.tanggal),
       displayValue(cost.uraian),
       currency(cost.nominal),
       displayValue(cost.input),
       cost.bukti ? "Bukti tersedia" : "-",
     ]),
-    "Belum ada transaksi penggunaan biaya.",
+    "Belum ada biaya terverifikasi.",
   );
 
   const pageCount = pdf.getNumberOfPages();

@@ -2,6 +2,7 @@ import { NextRequest } from "next/server";
 import { surveyService } from "@/modules/surveys/survey.service";
 import { handleRoute } from "@/lib/http/route-handler";
 import { parseRequestBody } from "@/lib/http/request";
+import { parseSurveyVersion } from "@/modules/surveys/survey.schema";
 import { successResponse } from "@/lib/http/api-response";
 import { requireRole, requireUser } from "@/modules/auth/auth.context";
 import { surveyReviewRepository, surveyStatusHistoryRepository } from "@/modules/surveys/survey-review.repository";
@@ -31,6 +32,7 @@ export async function POST(request: NextRequest, context: Context) {
       }
       const { id } = await context.params;
       const body = await parseRequestBody(request) as Record<string, unknown>;
+      const version = parseSurveyVersion(body);
       const { decision, notes } = body;
       if (
         typeof decision !== "string" ||
@@ -43,6 +45,7 @@ export async function POST(request: NextRequest, context: Context) {
         decision as "DITOLAK" | "PERLU_REVISI" | "DISETUJUI",
         notes,
         user.id,
+        version,
       ));
     },
     undefined,

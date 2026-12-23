@@ -44,6 +44,8 @@ export type ApiProgram = {
   operatorPengelola?: string | null;
   operatorPengelolaId?: number | null;
   periode?: string;
+  tanggalMulai?: string | null;
+  tanggalSelesai?: string | null;
   satuan?: string;
   target?: number;
   realisasi?: number;
@@ -116,6 +118,7 @@ export type PublicAchievement = {
 export type ApiSurvey = Record<string, unknown> & {
   id: string;
   kodeSurvey: string;
+  updatedAt: string;
   status:
     | "DRAFT"
     | "SELESAI_SURVEY"
@@ -194,7 +197,7 @@ export type CreateProgressInput = {
   foto?: boolean;
   storageKey?: string | null;
   originalName?: string | null;
-  status: ApiProgram["status"];
+  status: Exclude<ApiProgram["status"], "SELESAI_DIKERJAKAN">;
 };
 
 export type CreateCostInput = {

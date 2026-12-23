@@ -1,4 +1,5 @@
 import { apiClient, type ApiResponse } from "@/lib/api/client";
+import type { UnitVolume } from "@/lib/report-volume";
 
 /**
  * Hasil ringkasan laporan dari backend.
@@ -10,9 +11,8 @@ export type ReportSummary = {
     status: string;
     _count: { _all: number };
   }>;
-  totals: {
-    _sum: Record<string, number | null>;
-  };
+  totals: { _sum: { pagu: number | null; penggunaan: number | null } };
+  byUnit: UnitVolume[];
 };
 
 /**

@@ -54,4 +54,5 @@ export const programActionSelect = {
   operator: { select: publicUserSelect },
   histories: true,
   costs: true,
+  assignments: { orderBy: { assignedAt: "desc" } },
 } as const satisfies Prisma.ProgramSelect;

@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { ApiError } from "@/lib/http/api-error";
 import type { AuthenticatedUser } from "@/modules/auth/auth.types";
+import { nextSurveyVersion } from "./survey-workflow";
 
 export type SurveyProgramLinkInput = {
   programId: number;
@@ -48,7 +49,11 @@ export const surveyProgramLinkRepository = {
       if (link.relationType === "CONVERTED_TO_PROGRAM") {
         throw new ApiError("SURVEY_LOCKED", "Riwayat relasi konversi formal tidak dapat dihapus.", 409);
       }
-      return tx.surveyProgramLink.delete({ where: { id: linkId } });
+      const survey = await tx.fieldSurvey.findFirst({ where: { id: link.surveyId }, select: { updatedAt: true } });
+      if (!survey) throw new ApiError("SURVEY_NOT_FOUND", "Survey tidak ditemukan.", 404);
+      const deleted = await tx.surveyProgramLink.delete({ where: { id: linkId } });
+      await tx.fieldSurvey.update({ where: { id: link.surveyId }, data: { updatedAt: nextSurveyVersion(survey.updatedAt) } });
+      return deleted;
     });
   },
 };
@@ -92,7 +97,7 @@ export const surveyProgramLinkRepositoryWithSurvey = {
       if (existing) {
         throw new ApiError("LINK_ALREADY_EXISTS", "Survey sudah terlink ke program ini.", 409);
       }
-      return tx.surveyProgramLink.create({
+      const link = await tx.surveyProgramLink.create({
         data: {
           surveyId,
           programId: input.programId,
@@ -105,6 +110,8 @@ export const surveyProgramLinkRepositoryWithSurvey = {
           linkedBy: { select: { id: true, nama: true, role: true } },
         },
       });
+      await tx.fieldSurvey.update({ where: { id: surveyId }, data: { updatedAt: nextSurveyVersion(survey.updatedAt) } });
+      return link;
     });
   },
 

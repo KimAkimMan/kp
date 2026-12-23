@@ -41,7 +41,8 @@ export const SurveyView: React.FC<SurveyViewProps> = ({
   const [filterKondisi, setFilterKondisi] = useState("");
 
   // Form state & handlers (extracted to hook)
-  const form = useSurveyForm({ currentUser, programs, surveys });
+  const eligiblePrograms = isAdmin ? programs : programs.filter((program) => Number(program.operatorPengelolaId) === currentUser.id);
+  const form = useSurveyForm({ currentUser, programs: eligiblePrograms, surveys });
   const { activeTab, setActiveTab } = form;
 
   // Summary Metrics
@@ -98,7 +99,10 @@ export const SurveyView: React.FC<SurveyViewProps> = ({
             {form.editingId ? "Edit Form Survey" : "Input Survey Baru"}
           </button>
           <button
-            onClick={() => discard(() => setActiveTab("list"))}
+            onClick={() => discard(() => {
+              form.resetForm();
+              setActiveTab("list");
+            })}
             className={`px-3.5 py-2 rounded-lg text-xs font-bold transition flex items-center gap-1.5 ${
               activeTab === "list"
                 ? "bg-[#1E4E8C] text-white shadow-xs"
@@ -165,7 +169,7 @@ export const SurveyView: React.FC<SurveyViewProps> = ({
           key={form.editingId ?? "new"}
           form={form}
           activeTab={activeTab}
-          programs={programs}
+          programs={eligiblePrograms}
           surveys={surveys}
           onSaveSurvey={onSaveSurvey}
           onCancelEdit={() => setActiveTab("list")}

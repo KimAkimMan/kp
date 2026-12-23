@@ -200,7 +200,7 @@ export const programPublicService = {
     return rows.map((r) => ({
       kategori: r.kategori,
       satuan: r.satuan,
-      periode: r.periode ?? "",
+      periode: r.periode || yearOf(r) || "",
       target: num(r.target),
       realisasi: num(r.realisasi),
     }));

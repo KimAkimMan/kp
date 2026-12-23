@@ -149,7 +149,7 @@ export const downloadReportExcel = async (options: ReportExportOptions) => {
     worksheet.getColumn(column).numFmt = '"Rp" #,##0';
   });
   [13, 14].forEach((column) => {
-    worksheet.getColumn(column).numFmt = "#,##0.##";
+    worksheet.getColumn(column).numFmt = "#,##0.###";
   });
   worksheet.autoFilter = {
     from: { row: headerRowNumber, column: 1 },

@@ -10,7 +10,7 @@ import type { FieldSurvey, Program, User } from "@/app/types";
 const state = vi.hoisted(() => ({ index: 0, values: new Map<number, unknown>(), updates: new Map<number, ReturnType<typeof vi.fn>>() }));
 const api = vi.hoisted(() => ({
   programs: { list: vi.fn(), update: vi.fn(), claim: vi.fn(), create: vi.fn() },
-  surveys: { list: vi.fn(), create: vi.fn(), update: vi.fn(), convert: vi.fn(), links: vi.fn(), link: vi.fn() },
+  surveys: { list: vi.fn(), create: vi.fn(), update: vi.fn(), convert: vi.fn(), links: vi.fn(), link: vi.fn(), uploadPhoto: vi.fn(), verify: vi.fn(), review: vi.fn() },
   excel: vi.fn(), pdf: vi.fn(),
 }));
 vi.mock("react", async (original) => ({
@@ -126,9 +126,47 @@ describe("Mufakat frontend roundtrips", () => {
     const app = useTestApp();
     const input = { ...survey, associatedProgramId: 12 };
     await expect(app.handleSaveSurvey(input)).rejects.toThrow("Asosiasi gagal");
+    expect(api.surveys.create.mock.calls[0][0]).toMatchObject({ status: "DRAFT" });
+    expect(api.surveys.update).not.toHaveBeenCalled();
     await app.handleSaveSurvey(input);
     expect(api.surveys.create).toHaveBeenCalledOnce();
-    expect(api.surveys.update).toHaveBeenCalledWith("s-1", expect.any(Object));
+    expect(api.surveys.update).toHaveBeenLastCalledWith("s-1", expect.objectContaining({ status: "SELESAI_SURVEY" }));
+    expect(api.surveys.link.mock.invocationCallOrder[1]).toBeLessThan(api.surveys.update.mock.invocationCallOrder.at(-1)!);
+  });
+  it("retries the final submission without duplicating a completed attachment", async () => {
+    const app = useTestApp();
+    const photo = new File(["foto"], "bukti.png", { type: "image/png" });
+    api.surveys.update.mockRejectedValueOnce(new Error("Terputus"));
+    await expect(app.handleSaveSurvey(survey, photo)).rejects.toThrow("Terputus");
+    await app.handleSaveSurvey(survey, photo);
+    expect(api.surveys.create).toHaveBeenCalledOnce();
+    expect(api.surveys.uploadPhoto).toHaveBeenCalledExactlyOnceWith("s-1", photo);
+    expect(api.surveys.update).toHaveBeenLastCalledWith("s-1", expect.objectContaining({ status: "SELESAI_SURVEY" }));
+  });
+  it("keeps a submission in draft until the photo succeeds and retries on the original survey ID", async () => {
+    const app = useTestApp();
+    const photo = new File(["foto"], "bukti.png", { type: "image/png" });
+    api.surveys.uploadPhoto.mockRejectedValueOnce(new Error("Unggah gagal")).mockResolvedValueOnce({ data: {} });
+    await expect(app.handleSaveSurvey(survey, photo)).rejects.toThrow("Unggah gagal");
+    expect(api.surveys.create.mock.calls[0][0]).toMatchObject({ status: "DRAFT" });
+    expect(api.surveys.create.mock.calls[0][0]).not.toHaveProperty("foto");
+    expect(api.surveys.update).not.toHaveBeenCalled();
+    await app.handleSaveSurvey(survey, photo);
+    expect(api.surveys.create).toHaveBeenCalledOnce();
+    expect(api.surveys.uploadPhoto).toHaveBeenCalledTimes(2);
+    expect(api.surveys.update).toHaveBeenLastCalledWith("s-1", expect.objectContaining({ status: "SELESAI_SURVEY" }));
+  });
+  it("sends null rather than omitting a cleared value or an unused height", async () => {
+    state.values.set(9, [survey]);
+    await useTestApp().handleSaveSurvey({ ...survey, satuan: "m2", tinggi: undefined, estimasiBiaya: undefined, koordinat: undefined });
+    expect(api.surveys.update).toHaveBeenCalledWith("s-1", expect.objectContaining({ tinggi: null, estimasiBiaya: null, koordinat: null }));
+  });
+  it("sends the version that the Admin saw when verifying a survey", async () => {
+    const app = useTestApp();
+    const viewed = { ...survey, updatedAt: "2026-12-23T00:00:00.000Z" };
+    api.surveys.verify.mockResolvedValueOnce({ data: { ...viewed, status: "DIVERIFIKASI" } });
+    await app.handleVerifySurvey(viewed);
+    expect(api.surveys.verify).toHaveBeenCalledWith("s-1", viewed.updatedAt);
   });
   it("forwards an explicit reassignment reason and does not drop the edited unit", async () => {
     state.values.set(14, program);
@@ -274,4 +312,31 @@ it.each([
   expect(save.mock.calls[0][0]).not.toHaveProperty("assignmentNotes");
   const options = elements(modal).filter(el => el.type === "option").map(el => el.props.value);
   expect(options).toEqual(expect.arrayContaining([source.kategori, source.satuan]));
+});
+
+describe("master submission identity", () => {
+  it("keeps Unicode in JSON, reuses an ASCII key after network failure and creates a new ID on the next form", async () => {
+    const app = useTestApp();
+    const data = { nama: "Ruas A – B “Timur” 測試", operatorPengelolaId: 7 };
+    const saved = async (input: object) => ({ data: { program: { ...input, id: 22, status: "BELUM_DIKERJAKAN" }, created: true } });
+    api.programs.create.mockRejectedValueOnce(new Error("connection lost")).mockImplementationOnce(saved).mockImplementationOnce(saved);
+    api.programs.list.mockRejectedValueOnce(new Error("offline"));
+    await app.handleSaveActivity(data);
+    await app.handleSaveActivity(data);
+    await app.handleSaveActivity(data);
+    const [first, retry, next] = api.programs.create.mock.calls;
+    expect(first[0].nama).toBe(data.nama);
+    expect(first[1].idempotencyKey).toMatch(/^[a-f0-9-]{36}$/);
+    expect(retry).toEqual(first);
+    expect(next[0].kode).not.toBe(first[0].kode);
+    expect(next[1].idempotencyKey).not.toBe(first[1].idempotencyKey);
+  });
+  it("avoids a false success when the returned assignment belongs to another operator", async () => {
+    api.programs.create.mockImplementationOnce(async input => ({
+      data: { program: { ...input, operatorPengelolaId: 8 }, created: true },
+    }));
+    await useTestApp().handleSaveActivity({ nama: "Jalan", operatorPengelolaId: 7 });
+    expect(state.updates.get(5)).toHaveBeenCalledWith({ type: "error", message: expect.stringMatching(/penugasan berbeda/) });
+    expect(state.updates.get(13)).not.toHaveBeenCalledWith(false);
+  });
 });

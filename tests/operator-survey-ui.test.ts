@@ -5,7 +5,8 @@ vi.mock("@/app/components/ui/ConfirmationProvider", () => ({
 
 import React, { type ReactElement, type ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { FieldSurvey, User } from "@/app/types";
+import type { FieldSurvey, Program, User } from "@/app/types";
+import { defaultKecamatanList } from "@/app/data/initialData";
 
 // Deterministic hook rerenders exercise the real handlers without a DOM/DB.
 const state = vi.hoisted(() => ({ index: 0, values: new Map<number, unknown>(), effects: [] as Array<() => void> }));
@@ -25,6 +26,7 @@ vi.mock("react", async (original) => ({
 import { SurveyView } from "@/app/components/views/SurveyView";
 import { SurveyListSection } from "@/app/components/views/survey/SurveyListSection";
 import { SurveyFormSection } from "@/app/components/views/survey/SurveyFormSection";
+import { SurveyFormSection2 } from "@/app/components/views/survey/sections/SurveyFormSection2";
 import { ConfirmDialog } from "@/app/components/ui/ConfirmDialog";
 import { SurveyReviewNotes } from "@/app/components/views/survey/SurveyReviewNotes";
 import { useSurveyForm } from "@/app/components/views/survey/useSurveyForm";
@@ -42,7 +44,7 @@ function text(node: ReactNode): string {
   if (React.isValidElement<Props>(node)) return text(node.props.children);
   return typeof node === "string" ? node : "";
 }
-beforeEach(() => { state.index = 0; state.values.clear(); state.effects = []; vi.clearAllMocks(); });
+beforeEach(() => { state.index = 0; state.values.clear(); state.effects = []; vi.clearAllMocks(); vi.unstubAllGlobals(); });
 function view(save = vi.fn().mockResolvedValue(undefined)) {
   state.index = 0;
   return SurveyView({ currentUser: operator, programs: [], surveys: [survey], onSaveSurvey: save, onDeleteSurvey: vi.fn() });
@@ -51,6 +53,7 @@ describe("survey code generation", () => {
   it("uses a compact code that stays stable across save retries", () => {
     let tree = view();
     let form = elements(tree).find((element) => element.type === SurveyFormSection)!.props.form as ReturnType<typeof useSurveyForm>;
+    form.setStatus("Data Belum Lengkap");
     form.setNamaKegiatan("Perbaikan jalan");
     form.setDesaKelurahan("Cigugur");
     form.setUraianTemuan("Permukaan jalan rusak");
@@ -90,6 +93,68 @@ describe("operator survey edit/resubmit", () => {
     useTestSurveyForm([survey]).handleEditSurvey(survey);
     expect(useTestSurveyForm([]).buildSurvey()).toBeNull();
     expect(useTestSurveyForm([]).errorMessage).toContain("sudah tidak tersedia");
+  });
+
+  it.each(["", "-6.90000, 108.50000"])("preserves coordinates %s for denied, timed out and unavailable GPS", value => {
+    const getCurrentPosition = vi.fn().mockImplementationOnce((_ok, fail) => fail({ code: 1 }))
+      .mockImplementationOnce((_ok, fail) => fail({ code: 3 }));
+    vi.stubGlobal("navigator", { geolocation: { getCurrentPosition } });
+    const form = useTestSurveyForm([]);
+    form.setKoordinat(value);
+    form.handleGetLocation();
+    const afterDenied = useTestSurveyForm([]);
+    expect(afterDenied.koordinat).toBe(value);
+    expect(afterDenied.locationError).toContain("Izin lokasi ditolak");
+    afterDenied.handleGetLocation();
+    expect(useTestSurveyForm([]).koordinat).toBe(value);
+    expect(useTestSurveyForm([]).locationError).toContain("Waktu pencarian lokasi habis");
+    vi.stubGlobal("navigator", {});
+    afterDenied.handleGetLocation();
+    expect(useTestSurveyForm([]).koordinat).toBe(value);
+    expect(useTestSurveyForm([]).locationError).toContain("tidak mendukung GPS");
+  });
+
+  it("ignores a stale GPS callback after a newer request", () => {
+    const callbacks: Array<(position: { coords: { latitude: number; longitude: number } }) => void> = [];
+    vi.stubGlobal("navigator", { geolocation: { getCurrentPosition: vi.fn((ok) => { callbacks.push(ok); }) } });
+    const form = useTestSurveyForm([]);
+    form.handleGetLocation();
+    form.handleGetLocation();
+    callbacks[0]?.({ coords: { latitude: 1.23456, longitude: 2.34567 } });
+    expect(useTestSurveyForm([]).koordinat).toBe("");
+  });
+
+  it("clears a selected photo when the form is discarded or another survey is opened", () => {
+    const form = useTestSurveyForm([survey]);
+    form.setPhotoFile(new File(["photo"], "a.jpg", { type: "image/jpeg" }));
+    form.resetForm();
+    expect(useTestSurveyForm([survey]).photoFile).toBeNull();
+    const edit = useTestSurveyForm([survey]);
+    edit.setPhotoFile(new File(["photo"], "b.jpg", { type: "image/jpeg" }));
+    edit.handleEditSurvey(survey);
+    expect(useTestSurveyForm([survey]).photoFile).toBeNull();
+  });
+
+  it("shares the reference kecamatan list, including Karangkancana", () => {
+    const tree = SurveyFormSection2({ kecamatan: "Nama Lama", setKecamatan: vi.fn(), desaKelurahan: "", setDesaKelurahan: vi.fn(), detailLokasi: "", setDetailLokasi: vi.fn(), koordinat: "", setKoordinat: vi.fn(), isGettingLocation: false, handleGetLocation: vi.fn() });
+    const options = elements(tree).filter(item => item.type === "option").map(item => item.props.value);
+    expect(options).toEqual(["Nama Lama", ...defaultKecamatanList]);
+    expect(options).toContain("Karangkancana");
+  });
+  it("shows only the current operator's own activities in the link selector", () => {
+    const programs = [7, null, 9].map((operatorPengelolaId, id) => ({ id, operatorPengelolaId } as Program));
+    const tree = SurveyView({ currentUser: operator, programs, surveys: [], onSaveSurvey: vi.fn(), onDeleteSurvey: vi.fn() });
+    expect(elements(tree).find(e => e.type === SurveyFormSection)!.props.programs).toEqual([programs[0]]);
+  });
+  it("discards stale height when switching to m2 and keeps incomplete measurements only as a draft", () => {
+    useTestSurveyForm([survey]).handleEditSurvey(survey);
+    const form = useTestSurveyForm([survey]);
+    form.setVolume({ ...form.volume, satuan: "m2" });
+    expect(useTestSurveyForm([survey]).buildSurvey()).toMatchObject({ satuan: "m2", tinggi: undefined, luasVolume: 12 });
+    form.setVolume({ ...form.volume, satuan: "m2", lebar: "" });
+    expect(useTestSurveyForm([survey]).buildSurvey()).toMatchObject({ luasVolume: undefined });
+    form.setStatus("Data Lengkap");
+    expect(useTestSurveyForm([survey]).buildSurvey()).toBeNull();
   });
   it("resubmits the selected revised row and retains all input/photo when save rejects", async () => {
     const save = vi.fn().mockRejectedValue(new Error("Server menolak penyimpanan"));

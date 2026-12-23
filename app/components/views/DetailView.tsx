@@ -78,7 +78,7 @@ export const DetailView: React.FC<DetailViewProps> = ({
         </button>
 
         <div className="flex flex-wrap items-center justify-end gap-2 w-full sm:w-auto">
-          {currentUser?.role === "Pimpinan" && onNavigateToDashboardAdvice && (
+          {currentUser?.role === "Pimpinan" && program.operatorPengelolaId != null && onNavigateToDashboardAdvice && (
             <button
               onClick={() => onNavigateToDashboardAdvice(program.id)}
               className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold bg-[#1E4E8C] text-white hover:bg-[#143965] shadow-xs transition"

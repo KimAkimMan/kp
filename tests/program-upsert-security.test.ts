@@ -6,7 +6,7 @@ vi.mock("@/lib/prisma", () => ({
 }));
 
 import { programRepository } from "@/modules/programs/program.repository";
-import { parseUpsertProgramInput } from "@/modules/programs/program.schema";
+import { parseCreateProgramInput, parseUpdateProgramInput, parseUpsertProgramInput } from "@/modules/programs/program.schema";
 
 const existing = {
   id: 1, kode: "K-1", target: 10, targetAwal: 12, targetVolume: 10,
@@ -136,5 +136,55 @@ describe("A12 upsert invariants", () => {
     expect(tx.programAssignment.create).toHaveBeenCalledWith({ data: expect.objectContaining({
       operatorId: 9, status: "DITUGASKAN", assignedById: 1,
     }) });
+  });
+});
+
+describe("master activities and planned dates", () => {
+  it("persists both assignments when two activities share the same description", async () => {
+    const tx = setup();
+    for (const [kode, operatorPengelolaId] of [["K-2", 7], ["K-3", 9]] as const) {
+      const input = parseCreateProgramInput({ ...body, kode, operatorPengelolaId });
+      await expect(programRepository.create({ ...input, createdById: 1 })).resolves.toMatchObject({ kode, operatorPengelolaId });
+    }
+    expect(tx.program.create).toHaveBeenCalledTimes(2);
+    expect(tx.programAssignment.create.mock.calls.map(([args]) => args.data.operatorId)).toEqual([7, 9]);
+    expect(tx.auditLog.create.mock.calls.map(([args]) => args.data.action)).toEqual(["ASSIGN", "CREATE", "ASSIGN", "CREATE"]);
+  });
+
+  it.each(["POST", "PUT", "PATCH"])("%s normalizes date-only and ISO input before persistence", async (method) => {
+    const tx = setup(method === "PATCH" ? existing : null);
+    const dates = { tanggalMulai: "2028-02-29", tanggalSelesai: "2028-03-01T00:00:00.000Z" };
+    if (method === "POST") await programRepository.create({ ...parseCreateProgramInput({ ...body, ...dates }), createdById: 1 });
+    if (method === "PUT") await programRepository.upsertByKode(parseUpsertProgramInput({ ...body, ...dates }), 1);
+    if (method === "PATCH") await programRepository.update(1, parseUpdateProgramInput(dates), 1);
+    const write = method === "PATCH" ? tx.program.update : tx.program.create;
+    expect(write.mock.calls[0][0].data).toMatchObject({
+      tanggalMulai: new Date(dates.tanggalMulai), tanggalSelesai: new Date(dates.tanggalSelesai),
+    });
+  });
+
+  it("clears only explicitly supplied dates and records the change on the audit row", async () => {
+    const tx = setup();
+    tx.program.findFirst.mockResolvedValueOnce({ ...existing, tanggalMulai: new Date("2028-03-01") });
+    await programRepository.update(1, parseUpdateProgramInput({ tanggalMulai: "" }), 1);
+    const { data } = tx.program.update.mock.calls[0][0];
+    expect(data.tanggalMulai).toBeNull();
+    expect(data).not.toHaveProperty("tanggalSelesai");
+    expect(tx.auditLog.create.mock.calls[0][0].data.details.schedule).toMatchObject({
+      before: { tanggalMulai: "2028-03-01T00:00:00.000Z" }, after: { tanggalMulai: null },
+    });
+  });
+
+  it.each(["2026-02-29", "2026-02-31T00:00:00Z", "2026-04-31", "2026-01-01T24:11:00Z"])("rejects invalid dates like %s", (tanggalMulai) => {
+    for (const parse of [parseCreateProgramInput, parseUpsertProgramInput, parseUpdateProgramInput]) {
+      expect(() => parse({ ...body, tanggalMulai })).toThrow(/tanggal valid/);
+    }
+  });
+
+  it("rejects an inverted schedule before insert", async () => {
+    const tx = setup(null);
+    const data = parseCreateProgramInput({ ...body, tanggalMulai: "2027-04-01", tanggalSelesai: "2027-03-31" });
+    await expect(programRepository.create({ ...data, createdById: 1 })).rejects.toMatchObject({ status: 400 });
+    expect(tx.program.create).not.toHaveBeenCalled();
   });
 });

@@ -18,6 +18,11 @@ export const openapiDocument = {
     ],
   components: {
     parameters: {
+      OperationKey: {
+        name: "Idempotency-Key", in: "header", required: false,
+        description: "Pakai ID yang sama hanya saat mengirim ulang operasi yang sama.",
+        schema: { type: "string", pattern: "^[!-~]{1,128}$" },
+      },
       Id: { name: "id", in: "path", required: true, schema: { type: "integer", minimum: 1 } },
       StringId: { name: "id", in: "path", required: true, schema: { type: "string", minLength: 1 } },
       Search: { name: "search", in: "query", required: false, schema: { type: "string" } },
@@ -66,6 +71,10 @@ export const openapiDocument = {
           updatedAt: { type: "string", format: "date-time" },
         },
       },
+      ScheduleDate: {
+        oneOf: [{ type: "string", format: "date" }, { type: "string", format: "date-time" }, { type: "null" }],
+      },
+      SurveyVersion: { type: "string", format: "date-time", description: "Salin updatedAt persis dari versi survei yang ditinjau." },
       Program: {
         type: "object",
         properties: {
@@ -83,11 +92,16 @@ export const openapiDocument = {
           status: { type: "string", enum: ["BELUM_DIKERJAKAN", "SEDANG_DIKERJAKAN", "SELESAI_DIKERJAKAN"] },
           pagu: { type: "number" },
           penggunaan: { type: "number" },
+          operatorPengelolaId: { type: ["integer", "null"] },
+          tanggalMulai: { type: ["string", "null"], format: "date-time" },
+          tanggalSelesai: { type: ["string", "null"], format: "date-time", description: "Jadwal selesai. Waktu penyelesaian aktual ada pada riwayat." },
         },
       },
       Survey: {
         type: "object",
+        required: ["updatedAt"],
         properties: {
+          updatedAt: { type: "string", format: "date-time" },
           id: { type: "string" },
           kodeSurvey: { type: "string" },
           tanggal: { type: "string", format: "date-time" },
@@ -172,7 +186,12 @@ export const openapiDocument = {
           pagu: { type: "number", minimum: 0 },
           targetAwal: { type: "number", minimum: 0, description: "Baseline historis; immutable setelah positif." },
           targetVolume: { type: "number", minimum: 0, description: "Alias target kanonis; nilainya harus sama bila keduanya dikirim." },
-          operatorPengelolaId: { type: "integer", minimum: 1, nullable: true },
+          operatorPengelolaId: { type: ["integer", "null"], minimum: 1 },
+          panjang: { type: ["number", "null"], minimum: 0 },
+          lebarJalan: { type: ["number", "null"], minimum: 0 },
+          tinggi: { type: ["number", "null"], minimum: 0 },
+          tanggalMulai: { $ref: "#/components/schemas/ScheduleDate" },
+          tanggalSelesai: { $ref: "#/components/schemas/ScheduleDate" },
         },
       },
       ProgramUpdateInput: {
@@ -195,8 +214,8 @@ export const openapiDocument = {
           penyedia: { type: "string", nullable: true },
           direktur: { type: "string", nullable: true },
           noKontrak: { type: "string", nullable: true },
-          tanggalMulai: { type: "string", format: "date", nullable: true },
-          tanggalSelesai: { type: "string", format: "date", nullable: true },
+          tanggalMulai: { $ref: "#/components/schemas/ScheduleDate" },
+          tanggalSelesai: { $ref: "#/components/schemas/ScheduleDate" },
           panjang: { type: "number", minimum: 0, nullable: true },
           lebarJalan: { type: "number", minimum: 0, nullable: true },
           tinggi: { type: "number", minimum: 0, nullable: true },
@@ -204,7 +223,8 @@ export const openapiDocument = {
       },
       SurveyInput: {
         type: "object",
-        required: ["kodeSurvey", "tanggal", "surveyor", "namaKegiatan", "kategori", "kecamatan", "desaKelurahan", "detailLokasi", "kondisi", "tingkatUrgensi", "uraianTemuan", "status"],
+        description: "Pengajuan memerlukan satuan dan dimensi atau jumlah positif. Kirim null untuk menghapus nilai opsional. Status foto mengikuti bukti yang tersimpan.",
+        required: ["tanggal", "surveyor", "namaKegiatan", "kategori", "kecamatan", "desaKelurahan", "detailLokasi", "uraianTemuan"],
         properties: {
           kodeSurvey: { type: "string" },
           tanggal: { type: "string", format: "date" },
@@ -218,27 +238,46 @@ export const openapiDocument = {
           tingkatUrgensi: { type: "string", enum: ["RENDAH", "SEDANG", "TINGGI_MENDESAK"] },
           uraianTemuan: { type: "string" },
           rekomendasi: { type: ["string", "null"] },
-          panjang: { type: "number", minimum: 0, nullable: true },
-          lebar: { type: "number", minimum: 0, nullable: true },
-          tinggi: { type: "number", minimum: 0, nullable: true },
-          luasVolume: { type: "number", minimum: 0, nullable: true },
-          satuan: { type: "string", nullable: true },
+          panjang: { type: ["number", "null"], minimum: 0 },
+          lebar: { type: ["number", "null"], minimum: 0 },
+          tinggi: { type: ["number", "null"], minimum: 0 },
+          luasVolume: { type: ["number", "null"], minimum: 0 },
+          satuan: { type: ["string", "null"] },
+          koordinat: { type: ["string", "null"] },
+          tipeKonstruksi: { type: ["string", "null"] },
+          kontakPendamping: { type: ["string", "null"] },
+          fotoUrl: { type: ["string", "null"] },
+          estimasiBiaya: { type: ["number", "null"], minimum: 0 },
           status: { type: "string", enum: ["DRAFT", "SELESAI_SURVEY", "MENUNGGU_VERIFIKASI"] },
         },
       },
       SurveyUpdateInput: {
         type: "object",
+        description: "Pengajuan memerlukan satuan dan dimensi atau jumlah positif. Kirim null untuk menghapus nilai opsional. Status foto mengikuti bukti yang tersimpan.",
         minProperties: 1,
         properties: {
           kodeSurvey: { type: "string" },
           tanggal: { type: "string", format: "date" },
           surveyor: { type: "string" },
+          namaKegiatan: { type: "string" },
+          kategori: { type: "string" },
+          kecamatan: { type: "string" },
+          desaKelurahan: { type: "string" },
+          detailLokasi: { type: "string" },
+          kondisi: { type: "string", enum: ["BAIK", "RUSAK_RINGAN", "RUSAK_SEDANG", "RUSAK_BERAT"] },
+          tingkatUrgensi: { type: "string", enum: ["RENDAH", "SEDANG", "TINGGI_MENDESAK"] },
+          uraianTemuan: { type: "string" },
           rekomendasi: { type: ["string", "null"], description: "Kirim teks kosong atau null untuk menghapus rekomendasi. Abaikan jika tidak berubah." },
-          panjang: { type: "number", minimum: 0, nullable: true },
-          lebar: { type: "number", minimum: 0, nullable: true },
-          tinggi: { type: "number", minimum: 0, nullable: true },
-          luasVolume: { type: "number", minimum: 0, nullable: true },
-          satuan: { type: "string", nullable: true },
+          panjang: { type: ["number", "null"], minimum: 0 },
+          lebar: { type: ["number", "null"], minimum: 0 },
+          tinggi: { type: ["number", "null"], minimum: 0 },
+          luasVolume: { type: ["number", "null"], minimum: 0 },
+          satuan: { type: ["string", "null"] },
+          koordinat: { type: ["string", "null"] },
+          tipeKonstruksi: { type: ["string", "null"] },
+          kontakPendamping: { type: ["string", "null"] },
+          fotoUrl: { type: ["string", "null"] },
+          estimasiBiaya: { type: ["number", "null"], minimum: 0 },
           status: { type: "string", enum: ["DRAFT", "SELESAI_SURVEY", "MENUNGGU_VERIFIKASI"] },
         },
       },
@@ -272,9 +311,37 @@ export const openapiDocument = {
           nilai: { type: "number", minimum: 0 },
           satuan: { type: "string" },
           keterangan: { type: "string" },
-          foto: { type: "boolean" },
-          status: { type: "string", enum: ["BELUM_DIKERJAKAN", "SEDANG_DIKERJAKAN", "SELESAI_DIKERJAKAN"] },
+          foto: { type: "boolean", description: "Jika true, storageKey wajib disertakan." },
+          storageKey: { $ref: "#/components/schemas/PhotoKeys" },
+          status: { type: "string", enum: ["BELUM_DIKERJAKAN", "SEDANG_DIKERJAKAN"] },
         },
+      },
+      PhotoKeys: { type: "string", description: "Satu sampai tiga kunci foto progres yang sudah diunggah dan dikonfirmasi, dipisahkan dengan koma." },
+      CompleteInput: {
+        type: "object",
+        properties: {
+          foto: { type: "boolean", description: "Jika true, storageKey wajib disertakan." },
+          storageKey: { $ref: "#/components/schemas/PhotoKeys" },
+        },
+      },
+      UploadMetadata: {
+        type: "object", required: ["originalName", "mimeType", "fileSize"],
+        properties: {
+          originalName: { type: "string", maxLength: 255 }, mimeType: { type: "string" },
+          fileSize: { type: "integer", minimum: 1, maximum: 10485760 },
+        },
+      },
+      PresignUpload: {
+        allOf: [
+          { $ref: "#/components/schemas/UploadMetadata" },
+          { type: "object", required: ["action"], properties: { action: { type: "string", const: "presign" } } },
+        ],
+      },
+      CompletedUpload: {
+        allOf: [
+          { $ref: "#/components/schemas/UploadMetadata" },
+          { type: "object", required: ["storageKey"], properties: { storageKey: { type: "string" } } },
+        ],
       },
       CostInput: {
         type: "object",
@@ -284,6 +351,30 @@ export const openapiDocument = {
           uraian: { type: "string" },
           nominal: { type: "number", minimum: 0 },
           bukti: { type: "boolean" },
+          document: { $ref: "#/components/schemas/CompletedUpload" },
+        },
+      },
+      ReportSummary: {
+        type: "object", required: ["filters", "count", "byStatus", "totals", "byUnit"],
+        properties: {
+          filters: { type: "object", additionalProperties: { type: "string" } },
+          count: { type: "integer" },
+          byStatus: { type: "array", items: {
+            type: "object", required: ["status", "_count"], properties: {
+              status: { type: "string" },
+              _count: { type: "object", required: ["_all"], properties: { _all: { type: "integer" } } },
+            },
+          } },
+          totals: { type: "object", required: ["_sum"], properties: {
+            _sum: { type: "object", required: ["pagu", "penggunaan"], properties: {
+              pagu: { type: ["number", "null"] }, penggunaan: { type: ["number", "null"] },
+            } },
+          } },
+          byUnit: { type: "array", description: "Volume per satuan. Kilometer dikonversi ke meter.", items: {
+            type: "object", required: ["satuan", "target", "realisasi"], properties: {
+              satuan: { type: "string" }, target: { type: "number" }, realisasi: { type: "number" },
+            },
+          } },
         },
       },
       ProgramAssignment: {
@@ -514,7 +605,21 @@ export const openapiDocument = {
     },
     "/programs": {
       get: { tags: ["Programs"], summary: "Daftar program", security: [{ sessionCookie: [] }], parameters: [{ $ref: "#/components/parameters/Search" }, { $ref: "#/components/parameters/Status" }, { $ref: "#/components/parameters/Page" }, { $ref: "#/components/parameters/PageSize" }], responses: { "200": { description: "Daftar program" } } },
-      post: { tags: ["Programs"], summary: "Tambah program", security: [{ sessionCookie: [] }], requestBody: { required: true, content: { "application/json": { schema: { $ref: "#/components/schemas/ProgramInput" } } } }, responses: { "201": { description: "Program dibuat" } } },
+      post: {
+        tags: ["Programs"], summary: "Tambah program", security: [{ sessionCookie: [] }],
+        parameters: [{ $ref: "#/components/parameters/OperationKey" }],
+        requestBody: { required: true, content: { "application/json": { schema: { $ref: "#/components/schemas/ProgramInput" } } } },
+        responses: {
+          "201": { description: "Program dibuat", content: { "application/json": { schema: {
+            type: "object", required: ["data"], properties: { data: {
+              type: "object", required: ["program", "created"], properties: {
+                program: { $ref: "#/components/schemas/Program" }, created: { type: "boolean", const: true },
+              },
+            } },
+          } } } },
+          "400": { description: "Data kegiatan tidak valid" }, "409": { description: "Kode sudah digunakan atau permintaan masih diproses" },
+        },
+      },
       put: { tags: ["Programs"], summary: "Buat atau perbarui program berdasarkan kode", security: [{ sessionCookie: [] }], requestBody: { required: true, content: { "application/json": { schema: { $ref: "#/components/schemas/ProgramInput" } } } }, responses: { "200": { description: "Program diperbarui" }, "201": { description: "Program dibuat" } } },
     },
     "/programs/{id}": {
@@ -524,9 +629,53 @@ export const openapiDocument = {
       delete: { tags: ["Programs"], security: [{ sessionCookie: [] }], responses: { "200": { description: "Program dihapus" } } },
     },
     "/programs/{id}/claim": { post: { tags: ["Programs"], security: [{ sessionCookie: [] }], responses: { "200": { description: "Program diambil operator" } } } },
-    "/programs/{id}/progress": { get: { tags: ["Programs"], summary: "Daftar progres", security: [{ sessionCookie: [] }], responses: { "200": { description: "Daftar progres program" } } }, post: { tags: ["Programs"], security: [{ sessionCookie: [] }], requestBody: { required: true, content: { "application/json": { schema: { $ref: "#/components/schemas/ProgressInput" } } } }, responses: { "201": { description: "Progres dicatat" } } } },
-    "/programs/{id}/costs": { get: { tags: ["Programs"], summary: "Daftar biaya", security: [{ sessionCookie: [] }], responses: { "200": { description: "Daftar biaya program" } } }, post: { tags: ["Programs"], security: [{ sessionCookie: [] }], requestBody: { required: true, content: { "application/json": { schema: { $ref: "#/components/schemas/CostInput" } } } }, responses: { "201": { description: "Biaya dicatat" } } } },
-    "/programs/{id}/complete": { post: { tags: ["Programs"], security: [{ sessionCookie: [] }], responses: { "200": { description: "Program selesai" } } } },
+    "/programs/{id}/progress": {
+      parameters: [{ $ref: "#/components/parameters/Id" }],
+      get: { tags: ["Programs"], summary: "Daftar progres", security: [{ sessionCookie: [] }], responses: { "200": { description: "Daftar progres program" } } },
+      post: {
+        tags: ["Programs"], security: [{ sessionCookie: [] }],
+        parameters: [{ $ref: "#/components/parameters/OperationKey" }],
+        description: "Kunci pengiriman laporan berlaku per kegiatan dan pelapor. Gunakan aksi unggah terpisah untuk menyiapkan foto.",
+        requestBody: { required: true, content: { "application/json": { schema: { oneOf: [
+          { $ref: "#/components/schemas/ProgressInput" }, { $ref: "#/components/schemas/PresignUpload" },
+          { allOf: [{ $ref: "#/components/schemas/CompletedUpload" }, { type: "object", required: ["action"], properties: { action: { type: "string", const: "complete" } } }] },
+          { type: "object", required: ["action", "storageKeys"], properties: { action: { type: "string", const: "discard" }, storageKeys: { type: "array", items: { type: "string" } } } },
+        ] } } } },
+        responses: {
+          "200": { description: "URL unggahan dibuat atau draf dibuang" }, "201": { description: "Progres atau metadata foto dicatat" },
+          "400": { description: "Data progres tidak valid" }, "409": { description: "Konflik kondisi kegiatan, foto atau kunci pengiriman" },
+        },
+      },
+    },
+    "/programs/{id}/costs": {
+      parameters: [{ $ref: "#/components/parameters/Id" }],
+      get: { tags: ["Programs"], summary: "Daftar biaya", security: [{ sessionCookie: [] }], responses: { "200": { description: "Daftar biaya program" } } },
+      post: {
+        tags: ["Programs"], security: [{ sessionCookie: [] }],
+        parameters: [{ $ref: "#/components/parameters/OperationKey" }],
+        description: "Untuk bukti opsional, minta URL dengan action presign, unggah berkas dengan PUT lalu sertakan document saat mengajukan biaya. Gunakan kunci pengiriman hanya untuk pengajuan akhir.",
+        requestBody: { required: true, content: { "application/json": { schema: { oneOf: [
+          { $ref: "#/components/schemas/CostInput" }, { $ref: "#/components/schemas/PresignUpload" },
+        ] } } } },
+        responses: {
+          "200": { description: "URL unggahan dibuat" }, "201": { description: "Biaya diajukan" },
+          "400": { description: "Data biaya tidak valid" }, "409": { description: "Kondisi kegiatan atau bukti biaya tidak sesuai" },
+        },
+      },
+    },
+    "/programs/{id}/complete": {
+      parameters: [{ $ref: "#/components/parameters/Id" }],
+      post: {
+        tags: ["Programs"], security: [{ sessionCookie: [] }],
+        parameters: [{ $ref: "#/components/parameters/OperationKey" }],
+        description: "Untuk penyelesaian dengan foto, kirim kembali storageKey yang sama saat mencoba ulang. Kunci header dipakai untuk permintaan tanpa badan.",
+        requestBody: { required: false, content: { "application/json": { schema: { $ref: "#/components/schemas/CompleteInput" } } } },
+        responses: {
+          "200": { description: "Program selesai" }, "400": { description: "Bukti tidak valid" },
+          "409": { description: "Kegiatan terkunci, belum dimulai, belum siap atau biaya menunggu keputusan" },
+        },
+      },
+    },
     "/surveys": {
       get: {
         tags: ["Surveys"],
@@ -548,7 +697,19 @@ export const openapiDocument = {
       patch: { tags: ["Surveys"], security: [{ sessionCookie: [] }], requestBody: { required: true, content: { "application/json": { schema: { $ref: "#/components/schemas/SurveyUpdateInput" } } } }, responses: { "200": { description: "Survey diubah" } } },
       delete: { tags: ["Surveys"], security: [{ sessionCookie: [] }], responses: { "200": { description: "Survey dihapus" } } },
     },
-    "/surveys/{id}/verify": { post: { tags: ["Surveys"], security: [{ sessionCookie: [] }], responses: { "200": { description: "Survey diverifikasi" } } } },
+    "/surveys/{id}/verify": {
+      parameters: [{ $ref: "#/components/parameters/StringId" }],
+      post: {
+        tags: ["Surveys"], security: [{ sessionCookie: [] }],
+        requestBody: { required: true, content: { "application/json": { schema: {
+          type: "object", required: ["expectedUpdatedAt"], properties: { expectedUpdatedAt: { $ref: "#/components/schemas/SurveyVersion" } },
+        } } } },
+        responses: {
+          "200": { description: "Survei diverifikasi" }, "400": { description: "Versi atau ukuran tidak valid" },
+          "409": { description: "Survei telah berubah. Baca ulang sebelum memutuskan." },
+        },
+      },
+    },
     "/surveys/{id}/convert": {
       parameters: [{ $ref: "#/components/parameters/StringId" }],
       post: {
@@ -567,7 +728,7 @@ export const openapiDocument = {
     },
     "/advice": {
       get: { tags: ["Advice"], security: [{ sessionCookie: [] }], parameters: [{ $ref: "#/components/parameters/Page" }, { $ref: "#/components/parameters/PageSize" }, { name: "search", in: "query", required: false, schema: { type: "string" } }, { name: "status", in: "query", required: false, schema: { type: "string", enum: ["BELUM_DITINDAKLANJUTI", "SUDAH_DITINDAKLANJUTI"] } }, { name: "operatorId", in: "query", required: false, schema: { type: "integer", minimum: 1 } }], responses: { "200": { description: "Daftar arahan" } } },
-      post: { tags: ["Advice"], security: [{ sessionCookie: [] }], requestBody: { required: true, content: { "application/json": { schema: { $ref: "#/components/schemas/AdviceInput" } } } }, responses: { "201": { description: "Arahan dibuat" } } },
+      post: { tags: ["Advice"], security: [{ sessionCookie: [] }], requestBody: { required: true, content: { "application/json": { schema: { $ref: "#/components/schemas/AdviceInput" } } } }, responses: { "201": { description: "Arahan dibuat" }, "409": { description: "Kegiatan belum ditugaskan atau pengelola berubah" } } },
     },
     "/advice/{id}": {
       parameters: [{ $ref: "#/components/parameters/StringId" }],
@@ -591,7 +752,19 @@ export const openapiDocument = {
         },
       },
     },
-    "/reports/summary": { get: { tags: ["Reports"], security: [{ sessionCookie: [] }], responses: { "200": { description: "Ringkasan laporan" } } } },
+    "/reports/summary": {
+      get: {
+        tags: ["Reports"], security: [{ sessionCookie: [] }],
+        parameters: [
+          { $ref: "#/components/parameters/Status" },
+          { name: "periode", in: "query", schema: { type: "string" } },
+          { name: "kecamatan", in: "query", schema: { type: "string" } },
+        ],
+        responses: { "200": { description: "Ringkasan laporan", content: { "application/json": { schema: {
+          type: "object", required: ["data"], properties: { data: { $ref: "#/components/schemas/ReportSummary" } },
+        } } } } },
+      },
+    },
     "/programs/{id}/assignments": {
       get: { tags: ["Programs"], summary: "Daftar assignment", security: [{ sessionCookie: [] }], responses: { "200": { description: "Daftar assignment program" } } },
       post: { tags: ["Programs"], security: [{ sessionCookie: [] }], requestBody: { required: true, content: { "application/json": { schema: { type: "object", required: ["operatorId"], properties: { operatorId: { type: "integer" }, notes: { type: "string" } } } } } }, responses: { "201": { description: "Assignment dibuat" } } },
@@ -643,8 +816,9 @@ export const openapiDocument = {
             "application/json": {
               schema: {
                 type: "object",
-                required: ["decision"],
+                required: ["decision", "expectedUpdatedAt"],
                 properties: {
+                  expectedUpdatedAt: { $ref: "#/components/schemas/SurveyVersion" },
                   decision: { type: "string", enum: ["DISETUJUI", "DITOLAK", "PERLU_REVISI"] },
                   notes: { type: "string", description: "Alasan wajib dan tidak boleh kosong untuk DITOLAK atau PERLU_REVISI." },
                 },
@@ -652,7 +826,10 @@ export const openapiDocument = {
             },
           },
         },
-        responses: { "200": { description: "Review survey dicatat" } },
+        responses: {
+          "200": { description: "Review survei dicatat" }, "400": { description: "Data keputusan tidak valid" },
+          "409": { description: "Survei telah berubah. Baca ulang sebelum memutuskan." },
+        },
       },
     },
     "/surveys/{id}/status-history": {

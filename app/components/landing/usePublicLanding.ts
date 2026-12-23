@@ -102,37 +102,50 @@ export function usePublicLanding({
         })
       : [];
 
-  const fetchLanding = useCallback(async (background = false) => {
-    if (!background) {
-      setLoading(true);
-      setError(null);
-    }
+  useEffect(() => {
+    let active = true;
+    let pending = false;
     const filters = {
       tahun: landingYearFilter || undefined,
       kategori: landingCategoryFilter || undefined,
     };
-    try {
-      const [list, summary, achievementRows] = await Promise.all([
-        programApi.public({ page: 1, pageSize: 6, ...filters }),
-        programApi.publicSummary(filters),
-        programApi.publicAchievements(),
-      ]);
-      setPrograms(list.data);
-      setStats(summary.data);
-      setAchievements(
-        achievementRows.data.filter(
-          (row) =>
-            (!landingCategoryFilter || row.kategori === landingCategoryFilter) &&
-            (!landingYearFilter || row.periode.includes(landingYearFilter)),
-        ),
-      );
-    } catch (err) {
-      if (!background) setError("Gagal memuat data kegiatan dari server.");
-      console.error(err);
-    } finally {
-      if (!background) setLoading(false);
-    }
-  }, [landingYearFilter, landingCategoryFilter]);
+    const loadLanding = async (background = false) => {
+      if (pending) return;
+      pending = true;
+      if (!background) {
+        setLoading(true);
+        setError(null);
+      }
+      try {
+        const [list, summary, achievementRows] = await Promise.all([
+          programApi.public({ page: 1, pageSize: 6, ...filters }),
+          programApi.publicSummary(filters),
+          programApi.publicAchievements(),
+        ]);
+        if (!active) return;
+        setError(null);
+        setPrograms(list.data);
+        setStats(summary.data);
+        // Keep all years in the category so the chart can offer the other years.
+        setAchievements(achievementRows.data.filter(
+          (row) => !landingCategoryFilter || row.kategori === landingCategoryFilter,
+        ));
+      } catch (err) {
+        if (!active) return;
+        if (!background) setError("Gagal memuat data kegiatan dari server.");
+        console.error(err);
+      } finally {
+        pending = false;
+        if (active) setLoading(false);
+      }
+    };
+    void loadLanding();
+    const interval = setInterval(() => void loadLanding(true), 30000);
+    return () => {
+      active = false;
+      clearInterval(interval);
+    };
+  }, [landingYearFilter, landingCategoryFilter, refreshKey]);
 
   const fetchDocumentationPhotos = useCallback(async () => {
     try {
@@ -142,17 +155,6 @@ export function usePublicLanding({
       console.error("Gagal memuat foto dokumentasi:", err);
     }
   }, []);
-
-  useEffect(() => {
-    const loadLanding = async () => {
-      await fetchLanding();
-    };
-    void loadLanding();
-    const interval = setInterval(() => {
-      void fetchLanding(true);
-    }, 30000);
-    return () => clearInterval(interval);
-  }, [fetchLanding, refreshKey]);
 
   useEffect(() => {
     const loadDocumentation = async () => {

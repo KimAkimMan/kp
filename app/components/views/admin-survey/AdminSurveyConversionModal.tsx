@@ -197,8 +197,8 @@ export function AdminSurveyConversionModal({
             <Input
               label="Target Volume & Satuan"
               type="number"
-              step="0.01"
-              min="0.01"
+              step="0.001"
+              min="0.001"
               required
               value={convertedTarget}
               onChange={(e) =>
@@ -214,11 +214,7 @@ export function AdminSurveyConversionModal({
               className="w-1/2"
              disabled
             >
-              <option value="m'">m&#39;</option>
-              <option value="m2">m2</option>
-              <option value="m3">m3</option>
-              <option value="Unit">Unit</option>
-              <option value="ha">ha</option>
+              <option value={convertedSatuan}>{convertedSatuan}</option>
             </Select>
           </div>
 

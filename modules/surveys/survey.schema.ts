@@ -1,5 +1,5 @@
 import { ApiError } from "@/lib/http/api-error";
-import { nonNegativeNumber, optionalString, parseJsonObject, requiredString } from "@/lib/validation";
+import { isCalendarDate, nonNegativeNumber, optionalString, parseJsonObject, requiredString } from "@/lib/validation";
 import type { SurveyInput } from "./survey.types";
 
 const enumValues = {
@@ -21,6 +21,23 @@ function enumField<T extends string>(input: Record<string, unknown>, field: stri
   return value as T;
 }
 
+export function parseSurveyVersion(body: unknown): Date {
+  const value = requiredString(parseJsonObject(body), "expectedUpdatedAt");
+  const date = new Date(value);
+  if (!Number.isFinite(date.getTime()) || date.toISOString() !== value) {
+    throw new ApiError("VALIDATION_ERROR", "Gunakan nilai updatedAt dari survey yang ditinjau.", 400);
+  }
+  return date;
+}
+
+function surveyDate(input: Record<string, unknown>) {
+  const value = requiredString(input, "tanggal");
+  if (!isCalendarDate(value)) {
+    throw new ApiError("VALIDATION_ERROR", "Tanggal survey harus berupa tanggal kalender yang valid (YYYY-MM-DD).", 400);
+  }
+  return value;
+}
+
 export function parseSurveyInput(body: unknown, partial = false): SurveyInput {
   const input = parseJsonObject(body);
   if (input.programId !== undefined && (partial || input.programId !== null)) {
@@ -30,26 +47,25 @@ export function parseSurveyInput(body: unknown, partial = false): SurveyInput {
     throw new ApiError("VALIDATION_ERROR", "Gunakan aksi review dengan alasan untuk meminta revisi survey.", 400);
   }
   const required = (field: string) => requiredString(input, field);
-  const dateValue = input.tanggal === undefined ? undefined : required("tanggal");
-  if (dateValue && Number.isNaN(Date.parse(dateValue))) {
-    throw new ApiError("VALIDATION_ERROR", "Field tanggal harus berupa tanggal valid.", 400);
-  }
   const optionalNumber = (field: string) =>
     input[field] === undefined || input[field] === null ? null : nonNegativeNumber(input, field, false) ?? null;
   // The form sends an empty string for this optional, non-nullable column.
   const rekomendasi = optionalString(input, "rekomendasi") ?? "";
   if (partial) {
     const result: Record<string, unknown> = {};
+    if (input.tanggal !== undefined) result.tanggal = surveyDate(input);
     for (const field of [
-      "kodeSurvey", "tanggal", "surveyor", "namaKegiatan", "kategori", "kecamatan",
-      "desaKelurahan", "detailLokasi", "koordinat", "satuan", "tipeKonstruksi",
-      "kontakPendamping", "fotoUrl", "uraianTemuan",
+      "kodeSurvey", "surveyor", "namaKegiatan", "kategori", "kecamatan",
+      "desaKelurahan", "detailLokasi", "uraianTemuan",
     ]) {
-      if (input[field] !== undefined) result[field] = field === "koordinat" || field === "satuan" ? optionalString(input, field) : required(field);
+      if (input[field] !== undefined) result[field] = required(field);
+    }
+    for (const field of ["koordinat", "satuan", "tipeKonstruksi", "kontakPendamping", "fotoUrl"]) {
+      if (input[field] !== undefined) result[field] = optionalString(input, field) || null;
     }
     if (input.rekomendasi !== undefined) result.rekomendasi = rekomendasi;
     for (const field of ["surveyorId", "programId", "panjang", "lebar", "tinggi", "luasVolume", "estimasiBiaya"]) {
-      if (input[field] !== undefined) result[field] = field.endsWith("Id") ? optionalNumber(field) : optionalNumber(field);
+      if (input[field] !== undefined) result[field] = optionalNumber(field);
     }
     if (input.kondisi !== undefined) result.kondisi = enumField(input, "kondisi", enumValues.kondisi);
     if (input.tingkatUrgensi !== undefined) result.tingkatUrgensi = enumField(input, "tingkatUrgensi", enumValues.tingkatUrgensi);
@@ -68,14 +84,13 @@ export function parseSurveyInput(body: unknown, partial = false): SurveyInput {
       result.status = enumField(input, "status", enumValues.status);
     }
     if (input.foto !== undefined && typeof input.foto !== "boolean") throw new ApiError("VALIDATION_ERROR", "Field foto harus boolean.", 400);
-    if (input.foto !== undefined) result.foto = input.foto;
     if (Object.keys(result).length === 0) throw new ApiError("VALIDATION_ERROR", "Tidak ada data yang diubah.", 400);
     return result as SurveyInput;
   }
   return {
     id: optionalString(input, "id"),
-    kodeSurvey: (input.kodeSurvey as string)?.trim() ? (input.kodeSurvey as string).trim() : "",
-    tanggal: dateValue as string,
+    kodeSurvey: optionalString(input, "kodeSurvey") ?? "",
+    tanggal: surveyDate(input),
     surveyor: required("surveyor"),
     surveyorId: optionalNumber("surveyorId"),
     programId: null,
@@ -97,7 +112,6 @@ export function parseSurveyInput(body: unknown, partial = false): SurveyInput {
     uraianTemuan: required("uraianTemuan"),
     rekomendasi,
     kontakPendamping: optionalString(input, "kontakPendamping") ?? null,
-    foto: input.foto === undefined ? false : input.foto === true,
     fotoUrl: (() => {
       const url = optionalString(input, "fotoUrl");
       if (url !== null && url !== undefined && url.length > 5_000_000) {

@@ -75,7 +75,7 @@ export const downloadAchievementExcel = async (
 
   worksheet.columns = columns.map((column) => ({ width: column.width }));
   [3, 4, 5].forEach((column) => {
-    worksheet.getColumn(column).numFmt = "#,##0.##";
+    worksheet.getColumn(column).numFmt = "#,##0.###";
   });
   worksheet.getColumn(6).numFmt = '0.0"%"';
   worksheet.autoFilter = {

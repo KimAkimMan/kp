@@ -1,6 +1,9 @@
 import { apiClient, type ApiResponse, type PaginatedResponse, type RequestOptions } from "@/lib/api/client";
 import type { ApiSurvey, ConvertSurveyInput, SurveyFilters, SurveyInput, SurveyReviewsResponse } from "@/lib/api/types";
 
+// An interrupted metadata request can safely reuse a PUT that already finished.
+const pendingPhotoUploads = new WeakMap<File, { surveyId: string; storageKey: string }>();
+
 /**
  * Klien API untuk domain survey lapangan.
  * Semua method melempar `ApiClientError` jika backend mengembalikan status non-2xx.
@@ -70,10 +73,10 @@ export const surveyApi = {
    * @returns Promise berisi `data.survey` yang diverifikasi
    * @throws {ApiClientError} 400 jika input tidak valid, 403 jika tidak berhak
    */
-  verify(id: string) {
+  verify(id: string, expectedUpdatedAt: string) {
     return apiClient.post<ApiResponse<ApiSurvey>>(
       `/surveys/${encodeURIComponent(id)}/verify`,
-      {},
+      { expectedUpdatedAt },
     );
   },
 
@@ -107,47 +110,26 @@ export const surveyApi = {
    */
   async uploadPhoto(id: string, file: File, input?: { caption?: string; latitude?: number; longitude?: number }) {
     try {
-      // 1. Minta presigned upload URL dari server (tidak mengirim file lewat server)
-      const presigned = await apiClient.post<ApiResponse<{
-        uploadUrl: string;
-        storageKey: string;
-        expiresAt: string;
-        expiresInSeconds: number;
-        contentType: string;
-      }>>(
-        `/surveys/${encodeURIComponent(id)}/photos/presign`,
-        { originalName: file.name, mimeType: file.type, fileSize: file.size },
-      );
-      const { uploadUrl, storageKey } = presigned.data;
-
-      // 2. Upload file langsung ke object storage (bypass server)
-      try {
-        const putResponse = await fetch(uploadUrl, {
-          method: "PUT",
-          body: file,
-          headers: { "Content-Type": file.type },
+      const metadata = { originalName: file.name, mimeType: file.type, fileSize: file.size };
+      const path = `/surveys/${encodeURIComponent(id)}/photos`;
+      let uploaded = pendingPhotoUploads.get(file);
+      if (uploaded?.surveyId !== id) {
+        const { data } = await apiClient.post<ApiResponse<{ uploadUrl: string; storageKey: string }>>(
+          `${path}/presign`, metadata,
+        );
+        const response = await fetch(data.uploadUrl, {
+          method: "PUT", body: file, headers: { "Content-Type": file.type },
         });
-        if (!putResponse.ok) {
-          const text = await putResponse.text().catch(() => "");
-          throw new Error(`Object storage PUT gagal (${putResponse.status}): ${text}`);
-        }
-      } catch (err) {
-        throw new Error(`Gagal mengupload file ke object storage: ${err instanceof Error ? err.message : String(err)}`);
+        if (!response.ok) throw new Error(`Unggah ke penyimpanan gagal (${response.status}).`);
+        uploaded = { surveyId: id, storageKey: data.storageKey };
+        pendingPhotoUploads.set(file, uploaded);
       }
-
-      // 3. Beri tahu server bahwa upload selesai, simpan metadata ke database
-      return apiClient.post<ApiResponse<unknown>>(
-        `/surveys/${encodeURIComponent(id)}/photos/complete`,
-        {
-          storageKey,
-          originalName: file.name,
-          mimeType: file.type,
-          fileSize: file.size,
-          caption: input?.caption ?? null,
-          latitude: input?.latitude ?? null,
-          longitude: input?.longitude ?? null,
-        },
-      );
+      const result = await apiClient.post<ApiResponse<unknown>>(`${path}/complete`, {
+        ...metadata, storageKey: uploaded.storageKey,
+        caption: input?.caption ?? null, latitude: input?.latitude ?? null, longitude: input?.longitude ?? null,
+      });
+      pendingPhotoUploads.delete(file);
+      return result;
     } catch (err) {
       if (err instanceof Error) {
         throw new Error(`Upload foto gagal: ${err.message}`);
@@ -181,8 +163,8 @@ export const surveyApi = {
    * @param decision - "DITOLAK" | "PERLU_REVISI" | "DISETUJUI"
    * @param notes - Catatan alasan keputusan
    */
-  review(id: string, decision: "DITOLAK" | "PERLU_REVISI" | "DISETUJUI", notes?: string) {
-    return apiClient.post<ApiResponse<ApiSurvey>>(`/surveys/${encodeURIComponent(id)}/reviews`, { decision, notes });
+  review(id: string, decision: "DITOLAK" | "PERLU_REVISI" | "DISETUJUI", expectedUpdatedAt: string, notes?: string) {
+    return apiClient.post<ApiResponse<ApiSurvey>>(`/surveys/${encodeURIComponent(id)}/reviews`, { decision, notes, expectedUpdatedAt });
   },
 
   /**

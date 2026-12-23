@@ -40,6 +40,7 @@ export interface HistoryItem {
 }
 
 export interface CostItem {
+  status: "DRAFT" | "DIAJUKAN" | "DIVERIFIKASI" | "DITOLAK";
   tanggal: string;
   uraian: string;
   nominal: number;
@@ -170,5 +171,6 @@ export interface FieldSurvey {
   status: "Data Lengkap" | "Data Belum Lengkap";
   workflowStatus?: string;
   submittedAt?: string;
+  updatedAt?: string;
   createdAt: string;
 }

@@ -14,6 +14,9 @@ import type {
 } from "@/lib/api/types";
 import type { PublicPhotoDto as DocumentationPhoto } from "./program-public.service";
 
+// Pertahankan bukti untuk pengiriman ulang selama file masih dipakai formulir.
+const costUploads = new WeakMap<File, { programId: number; operationId: string; storageKey: string }>();
+
 /**
  * Klien API untuk domain program dan kegiatan.
  * Semua method melempar `ApiClientError` jika backend mengembalikan status non-2xx.
@@ -29,7 +32,7 @@ export const programApi = {
   },
   /** Membuat program baru. */
   create(input: CreateProgramInput, options?: { idempotencyKey?: string }) {
-    return apiClient.post<ApiResponse<ApiProgram>>("/programs", input, options);
+    return apiClient.post<ApiResponse<{ program: ApiProgram; created: boolean }>>("/programs", input, options);
   },
   /** Membuat program baru atau memperbarui yang sudah ada berdasarkan `kode`. */
   upsert(
@@ -84,76 +87,74 @@ export const programApi = {
   claim(id: number) {
     return apiClient.post<ApiResponse<ApiProgram>>(`/programs/${id}/claim`);
   },
-  /** Menambahkan laporan progres pada program dengan opsional upload foto ke object storage. */
+  async uploadProgressPhotos(id: number, files: File[]) {
+    const storageKeys: string[] = [];
+    const path = `/programs/${id}/progress`;
+    try {
+      for (const file of files) {
+        const metadata = { originalName: file.name, mimeType: file.type, fileSize: file.size };
+        const { data } = await apiClient.post<ApiResponse<{ uploadUrl: string; storageKey: string }>>(
+          path, { action: "presign", ...metadata },
+        );
+        const uploaded = await fetch(data.uploadUrl, {
+          method: "PUT", body: file, headers: { "Content-Type": file.type },
+        });
+        if (!uploaded.ok) throw new Error(`Unggah foto gagal (HTTP ${uploaded.status}).`);
+        storageKeys.push(data.storageKey);
+        await apiClient.post(path, { action: "complete", storageKey: data.storageKey, ...metadata });
+      }
+    } catch (error) {
+      await programApi.discardProgressPhotos(id, storageKeys);
+      throw error;
+    }
+    return { storageKey: storageKeys.join(","), originalName: files.map((file) => file.name).join(",") };
+  },
+  async discardProgressPhotos(id: number, storageKeys: string[]) {
+    if (!storageKeys.length) return;
+    await apiClient.post(`/programs/${id}/progress`, { action: "discard", storageKeys }).catch(() => undefined);
+  },
   async addProgress(
     id: number,
     input: CreateProgressInput,
     photoFiles?: File[],
+    options?: { idempotencyKey: string },
   ) {
-    const storageKeys: string[] = [];
-    const originalNames: string[] = [];
-
-    // Jika ada file foto, upload setiap file langsung ke object storage
-    if (photoFiles && photoFiles.length > 0) {
-      for (const photoFile of photoFiles) {
-        // 1. Minta presigned upload URL dari server (gabungan di route progress)
-        const presigned = await apiClient.post<ApiResponse<{
-          uploadUrl: string;
-          storageKey: string;
-          expiresAt: string;
-          expiresInSeconds: number;
-          contentType: string;
-        }>>(
-          `/programs/${id}/progress`,
-          { action: "presign", originalName: photoFile.name, mimeType: photoFile.type, fileSize: photoFile.size },
-        );
-        const { uploadUrl: presignedUrl, storageKey: sk } = presigned.data;
-        storageKeys.push(sk);
-        originalNames.push(photoFile.name);
-
-        // 2. Upload file langsung ke object storage (bypass server)
-        try {
-          const putResponse = await fetch(presignedUrl, {
-            method: "PUT",
-            body: photoFile,
-            headers: { "Content-Type": photoFile.type },
-          });
-          if (!putResponse.ok) {
-            const text = await putResponse.text().catch(() => "");
-            throw new Error(`Object storage PUT gagal (${putResponse.status}): ${text}`);
-          }
-        } catch (err) {
-          throw new Error(`Gagal mengupload foto progres ke object storage: ${err instanceof Error ? err.message : String(err)}`);
-        }
-
-        // 3. Beri tahu server bahwa upload selesai (gabungan di route progress)
-        await apiClient.post<ApiResponse<unknown>>(
-          `/programs/${id}/progress`,
-          {
-            action: "complete",
-            storageKey: sk,
-            originalName: photoFile.name,
-            mimeType: photoFile.type,
-            fileSize: photoFile.size,
-          },
-        );
-      }
-    }
-
-    return apiClient.post<ApiResponse<unknown>>(`/programs/${id}/progress`, {
-      ...input,
-      ...(storageKeys.length > 0
-        ? { storageKey: storageKeys.join(","), originalName: originalNames.join(",") }
-        : {}),
-    });
+    const body = photoFiles?.length ? { ...input, ...await programApi.uploadProgressPhotos(id, photoFiles) } : input;
+    const path = `/programs/${id}/progress`;
+    type Response = ApiResponse<{ program: ApiProgram }>;
+    return options ? apiClient.post<Response>(path, body, options) : apiClient.post<Response>(path, body);
   },
   /** Menambahkan biaya pada program. */
-  addCost(id: number, input: CreateCostInput) {
-    return apiClient.post<ApiResponse<unknown>>(`/programs/${id}/costs`, input);
+  async addCost(id: number, input: CreateCostInput, options?: { idempotencyKey: string; proof?: File }) {
+    const path = "/programs/" + id + "/costs";
+    const file = options?.proof;
+    let document;
+    if (file && options) {
+      const metadata = { originalName: file.name, mimeType: file.type, fileSize: file.size };
+      const previous = costUploads.get(file);
+      let storageKey = previous?.programId === id && previous.operationId === options.idempotencyKey
+        ? previous.storageKey : undefined;
+      if (!storageKey) {
+        const { data } = await apiClient.post<ApiResponse<{ uploadUrl: string; storageKey: string }>>(
+          path, { action: "presign", ...metadata },
+        );
+        const uploaded = await fetch(data.uploadUrl, { method: "PUT", body: file, headers: { "Content-Type": file.type } });
+        if (!uploaded.ok) throw new Error("Bukti biaya gagal diunggah. Silakan coba lagi.");
+        storageKey = data.storageKey;
+        costUploads.set(file, { programId: id, operationId: options.idempotencyKey, storageKey });
+      }
+      document = { ...metadata, storageKey };
+    }
+    return apiClient.post<ApiResponse<unknown>>(path, { ...input, document }, { idempotencyKey: options?.idempotencyKey });
+  },
+  costDocumentDownload(costId: number, documentId: string) {
+    return apiClient.get<ApiResponse<{ downloadUrl: string }>>(
+      "/costs/" + costId + "/documents/" + encodeURIComponent(documentId) + "/download",
+    );
   },
   /** Menyelesaikan program dengan opsi bukti foto. */
-  complete(id: number, input?: { foto?: boolean }) {
-    return apiClient.post<ApiResponse<ApiProgram>>(`/programs/${id}/complete`, input);
+  complete(id: number, input?: { foto?: boolean; storageKey?: string }, options?: { idempotencyKey: string }) {
+    return apiClient.post<ApiResponse<ApiProgram>>(`/programs/${id}/complete`, input, options);
   },
   /** Mengambil riwayat perubahan program. */
   history(id: number) { return apiClient.get<ApiResponse<unknown[]>>(`/programs/${id}/history`); },

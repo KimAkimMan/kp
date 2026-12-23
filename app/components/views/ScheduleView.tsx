@@ -10,8 +10,9 @@ import {
   Lock,
 } from "lucide-react";
 import { Program, User } from "../../types";
-import { operatorAssignment } from "../../utils/helpers";
+import { canEditProgram, operatorAssignment } from "../../utils/helpers";
 import { programApi } from "@/modules/programs/program.client";
+import { cumulativeVolume, roundVolume } from "@/modules/programs/program-volume";
 import { Select } from "@/app/components/ui/Input";
 import { ConfirmDialog } from "@/app/components/ui/ConfirmDialog";
 import { ScheduleMetricsGrid } from "./schedule/ScheduleMetricsGrid";
@@ -47,10 +48,9 @@ interface ScheduleViewProps {
     tahap: string;
     realisasi: number;
     catatan: string;
-    hasPhoto: boolean;
-    photoFiles?: File[];
+    photoFiles: File[];
   }) => Promise<boolean>;
-  onMarkComplete: (program: Program, hasPhoto: boolean, fotoUrls?: string[]) => void;
+  onMarkComplete: (program: Program, photos: File[]) => Promise<void>;
   onNotify: (message: string, type?: "success" | "error") => void;
   onVerifyCost?: (
     costId: number,
@@ -66,6 +66,7 @@ export const ScheduleView: React.FC<ScheduleViewProps> = ({
   onSelectProgramId,
   onBack,
   onOpenScheduleModal,
+  onOpenCostModal,
   onSaveProgress: onSaveProgressProp,
   onMarkComplete: onMarkCompleteProp,
   onNotify,
@@ -84,6 +85,7 @@ export const ScheduleView: React.FC<ScheduleViewProps> = ({
   const program = accessiblePrograms.find((p) => p.id === selectedProgramId);
 
   const isLocked = program?.status === "Selesai Dikerjakan";
+  const canReport = Boolean(program && !isLocked && currentUser.role === "Operator" && canEditProgram(program, currentUser));
   const programId = program?.id;
 
   // Verification state (biaya)
@@ -173,8 +175,7 @@ export const ScheduleView: React.FC<ScheduleViewProps> = ({
   const { ask } = useConfirmation();
   const draft = JSON.stringify([updateDate, progressStatus, progressStage, realizationInput, updateNote]);
   const [savedDraft, setSavedDraft] = useState(draft);
-  const [savedPhotos, setSavedPhotos] = useState<File[]>([]);
-  useDirtyForm(!isLocked && (draft !== savedDraft || (photos.length > 0 && photos !== savedPhotos)));
+  useDirtyForm(canReport && (draft !== savedDraft || photos.length > 0));
 
   if (!program) {
     return (
@@ -185,6 +186,10 @@ export const ScheduleView: React.FC<ScheduleViewProps> = ({
     );
   }
 
+  const val = roundVolume(Number(realizationInput));
+  const cumulative = cumulativeVolume(program.realisasi ?? 0, val);
+  const started = program.status === "Sedang Dikerjakan" || cumulative > 0;
+  const effectiveStatus = started ? "Sedang Dikerjakan" : progressStatus;
   const handleProgressSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     setProgressError("");
@@ -196,7 +201,6 @@ export const ScheduleView: React.FC<ScheduleViewProps> = ({
       return;
     }
 
-    const val = Number(realizationInput);
     if (!updateDate || !progressStage.trim() || !updateNote.trim()) {
       setProgressError("Tanggal, tahap pekerjaan, dan keterangan wajib diisi.");
       return;
@@ -207,29 +211,33 @@ export const ScheduleView: React.FC<ScheduleViewProps> = ({
       );
       return;
     }
-    if (!Number.isFinite(val) || val < 0) {
-      setProgressError("Realisasi harus berupa angka valid.");
+    if (!Number.isFinite(val) || Number(realizationInput) < 0 || (Number(realizationInput) > 0 && val === 0)) {
+      setProgressError("Nilai progres harus nol atau minimal 0,001.");
       return;
     }
-    if (Number(program.realisasi ?? 0) + val > program.target) {
+    if (cumulative > roundVolume(program.target)) {
       setProgressError("Realisasi total tidak boleh melebihi target kegiatan.");
       return;
     }
 
     const progress = {
       tanggal: updateDate,
-      status: progressStatus,
+      status: effectiveStatus,
       tahap: progressStage.trim(),
       realisasi: val,
       catatan: updateNote.trim(),
-      hasPhoto: true,
       photoFiles: photos,
     };
     ask({ title: "Simpan realisasi?", message: `Tambahkan realisasi ${val} ${program.satuan} untuk “${program.nama}”?`,
       confirmLabel: "Ya, Simpan", onConfirm: async () => {
         if (await onSaveProgressProp(progress)) {
-          setSavedDraft(draft);
-          setSavedPhotos(photos);
+          setUpdateDate("");
+          setProgressStatus(effectiveStatus);
+          setProgressStage("");
+          setRealizationInput("0");
+          setUpdateNote("");
+          setPhotos([]);
+          setSavedDraft(JSON.stringify(["", effectiveStatus, "", "0", ""]));
         }
       } });
   };
@@ -251,7 +259,7 @@ export const ScheduleView: React.FC<ScheduleViewProps> = ({
 
     ask({ title: "Selesaikan kegiatan?", danger: true,
       message: `“${program.nama}” akan dikunci dan tidak dapat diedit kembali. Isian realisasi yang belum disimpan tidak akan ditambahkan.`,
-      confirmLabel: "Ya, Selesaikan", onConfirm: () => onMarkCompleteProp(program, true) });
+      confirmLabel: "Ya, Selesaikan", onConfirm: () => onMarkCompleteProp(program, photos) });
   };
 
   const handleDownloadPdf = async () => {
@@ -294,8 +302,9 @@ export const ScheduleView: React.FC<ScheduleViewProps> = ({
           Detail Kegiatan & Pengaturan
         </h2>
         <p className="text-xs sm:text-sm text-[#65778B] mt-0.5">
-          Atur jadwal, target, progres, dan dokumentasi lapangan kegiatan yang
-          ditugaskan kepada Anda.
+          {currentUser.role === "Admin"
+            ? "Tinjau detail kegiatan dan verifikasi pengajuan biaya operator."
+            : "Atur jadwal, target, progres, dan dokumentasi lapangan kegiatan yang ditugaskan kepada Anda."}
         </p>
       </div>
 
@@ -328,12 +337,21 @@ export const ScheduleView: React.FC<ScheduleViewProps> = ({
             </Select>
           </div>
           <div className="flex flex-wrap items-center justify-end gap-2 w-full sm:w-auto">
-            {!isLocked && (
+            {!isLocked && currentUser.role === "Operator" && (
               <button
                 onClick={() => onOpenScheduleModal(program)}
                 className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold bg-[#1E4E8C] text-white hover:bg-[#143965] transition shadow-xs"
               >
                 <Calendar className="w-4 h-4" /> Pengaturan Jadwal & Target
+              </button>
+            )}
+            {canReport && (
+              <button
+                type="button"
+                onClick={() => onOpenCostModal(program)}
+                className="inline-flex items-center px-4 py-2.5 rounded-xl text-xs font-bold bg-[#E8F2F8] text-[#1E4E8C] hover:bg-[#D8EAF5] transition"
+              >
+                Ajukan Biaya
               </button>
             )}
             <button
@@ -353,12 +371,13 @@ export const ScheduleView: React.FC<ScheduleViewProps> = ({
         <ScheduleProgramDetails program={program} />
       </section>
 
-      {!isLocked && (
+      {canReport && (
         <ScheduleProgressForm
           program={program}
           updateDate={updateDate}
           setUpdateDate={setUpdateDate}
-          progressStatus={progressStatus}
+          started={started}
+          progressStatus={effectiveStatus}
           setProgressStatus={setProgressStatus}
           progressStage={progressStage}
           setProgressStage={setProgressStage}

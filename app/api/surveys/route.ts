@@ -4,6 +4,7 @@ import { surveyService } from "@/modules/surveys/survey.service";
 import { handleRoute } from "@/lib/http/route-handler";
 import { requireRole, requireUser } from "@/modules/auth/auth.context";
 import { parseRequestBody } from "@/lib/http/request";
+import { parseJsonObject } from "@/lib/validation";
 import { parseSurveyInput } from "@/modules/surveys/survey.schema";
 import type { SurveyInput } from "@/modules/surveys/survey.types";
 import { parsePagination } from "@/lib/pagination";
@@ -53,7 +54,7 @@ export async function POST(request: NextRequest) {
       if (!rateLimit.allowed) {
         throw new ApiError("RATE_LIMITED", "Terlalu banyak request. Coba lagi nanti.", 429);
       }
-      const body = (await parseRequestBody(request)) as Record<string, unknown>;
+      const body = parseJsonObject(await parseRequestBody(request));
       // Pre-set surveyor/surveyorId for OPERATOR before validation
       if (user.role === "OPERATOR") {
         body.surveyorId = user.id;

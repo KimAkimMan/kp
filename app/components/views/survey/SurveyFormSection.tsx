@@ -193,6 +193,7 @@ export function SurveyFormSection({
           koordinat={koordinat}
           setKoordinat={setKoordinat}
           isGettingLocation={isGettingLocation}
+          locationError={form.locationError}
           handleGetLocation={handleGetLocation}
         />
 

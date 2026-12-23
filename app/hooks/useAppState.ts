@@ -3,12 +3,15 @@
 import { useCallback, useRef, useState } from "react";
 import { Program, User, AdviceRecord, PageType, FieldSurvey } from "../types";
 import { SurveyStatus } from "@/generated/prisma/enums";
-import { ApiClientError, adviceApi, programApi, surveyApi, userApi, apiClient } from "@/lib/api";
-import type { ApiResponse } from "@/lib/api/client";
+import { ApiClientError, adviceApi, programApi, surveyApi, userApi } from "@/lib/api";
+import type { CostSubmission } from "../components/modals/CostModal";
+import { createOperationId } from "@/lib/api/operation-id";
+import type { CreateProgressInput } from "@/lib/api/types";
 import { mapApiProgramToProgram, mapApiSurveyToSurvey } from "../utils/api-mappers";
 import { useAppData, type WorkspaceSession } from "./useAppData";
 import { operatorAssignment, isAdviceForOperator, isAssignedToCurrentOperator } from "../utils/helpers";
 import { getSurveyWorkflow } from "../utils/survey-workflow";
+import { missingMeasurements, surveyMeasurements } from "@/modules/surveys/survey-volume";
 
 function isMissingAdvice(error: unknown) {
   return error instanceof ApiClientError && error.status === 404 &&
@@ -81,13 +84,11 @@ export interface UseAppStateReturn {
     tahap: string;
     realisasi: number;
     catatan: string;
-    hasPhoto: boolean;
-    fotoUrls?: string[];
-    photoFiles?: File[];
+    photoFiles: File[];
   }) => Promise<boolean>;
-  handleMarkComplete: (program: Program, hasPhoto: boolean) => Promise<void>;
+  handleMarkComplete: (program: Program, photos: File[]) => Promise<void>;
   handleVerifyCost: (costId: number, decision: "APPROVED" | "REJECTED", rejectionReason?: string) => Promise<void>;
-  handleSaveCost: (costData: { tanggal: string; tahap: string; uraian: string; nominal: number; hasProof: boolean }) => Promise<void>;
+  handleSaveCost: (costData: CostSubmission) => Promise<void>;
   handleUpdateAdviceStatus: (id: string) => Promise<void>;
   handleDeleteAdvice: (id: string) => Promise<void>;
   refreshAdvice: () => Promise<void>;
@@ -116,13 +117,18 @@ export function useAppState(session: WorkspaceSession & {
 
   const {
     users, programs, adviceRecords, surveys, refreshAll, isRefreshing, refreshFailed,
-    refreshPrograms, refreshUsers, refreshSurveys, syncSavedSurvey, refreshAdvice, removeAdviceFromList,
+    refreshPrograms, syncSavedProgram, refreshUsers, refreshSurveys, syncSavedSurvey, refreshAdvice, removeAdviceFromList,
   } = useAppData(session);
 
   // Modals state
   const [userModalOpen, setUserModalOpen] = useState(false);
   const [editingUser, setEditingUser] = useState<User | null>(null);
-  const [activityModalOpen, setActivityModalOpen] = useState(false);
+  const [activityModalOpen, setActivityOpen] = useState(false);
+  const pendingActivity = useRef<{ kode: string; idempotencyKey: string; payload: string } | null>(null);
+  const setActivityModalOpen = useCallback((open: boolean) => {
+    if (!open) pendingActivity.current = null;
+    setActivityOpen(open);
+  }, []);
   const [editingActivity, setEditingActivity] = useState<Program | null>(null);
   const activitySubmitInFlight = useRef(false);
   const [scheduleModalOpen, setScheduleModalOpen] = useState(false);
@@ -133,6 +139,7 @@ export function useAppState(session: WorkspaceSession & {
   // Handlers
   // A failed link/photo step must retry the already created row, not create a duplicate.
   const savedSurveyIds = useRef(new Map<string, string>());
+  const savedSurveyPhotos = useRef(new WeakMap<File, string>());
   const handleSaveSurvey = async (survey: FieldSurvey, photoFile?: File) => {
     const kondisiMap: Record<FieldSurvey["kondisi"], "BAIK" | "RUSAK_RINGAN" | "RUSAK_SEDANG" | "RUSAK_BERAT"> = {
       Baik: "BAIK",
@@ -146,14 +153,16 @@ export function useAppState(session: WorkspaceSession & {
       "Tinggi / Mendesak": "TINGGI_MENDESAK",
     };
     const status = survey.status === "Data Lengkap" ? SurveyStatus.SELESAI_SURVEY : SurveyStatus.DRAFT;
-    const parsedDate = survey.tanggal ? new Date(survey.tanggal) : new Date();
-    const tanggal = Number.isNaN(parsedDate.getTime())
-      ? new Date().toISOString().slice(0, 10)
-      : parsedDate.toISOString().slice(0, 10);
+    const tanggal = survey.tanggal;
     const idempotencyKey = `${survey.kodeSurvey}|${tanggal}`;
     const savedId = savedSurveyIds.current.get(survey.id) ?? survey.id;
     const previous = surveys.find((s) => s.id === savedId);
     const exists = savedSurveyIds.current.has(survey.id) || !!previous;
+    const submitting = status === SurveyStatus.SELESAI_SURVEY;
+    const newLink = survey.associatedProgramId != null && survey.associatedProgramId !== previous?.associatedProgramId;
+    const staged = submitting && (!!photoFile || newLink);
+    const initialStatus = staged ? SurveyStatus.DRAFT : status;
+    const statusChanged = previous?.status !== (initialStatus === SurveyStatus.DRAFT ? "Data Belum Lengkap" : "Data Lengkap");
     const input = {
       kodeSurvey: survey.kodeSurvey,
       tanggal,
@@ -163,43 +172,31 @@ export function useAppState(session: WorkspaceSession & {
       kecamatan: survey.kecamatan,
       desaKelurahan: survey.desaKelurahan,
       detailLokasi: survey.detailLokasi,
-      koordinat: survey.koordinat,
+      koordinat: survey.koordinat || null,
       kondisi: kondisiMap[survey.kondisi],
-      panjang: survey.panjang,
-      lebar: survey.lebar,
-      tinggi: survey.tinggi,
-      luasVolume: survey.luasVolume,
-      satuan: survey.satuan,
-      tipeKonstruksi: survey.tipeKonstruksi,
-      estimasiBiaya: survey.estimasiBiaya,
+      panjang: survey.panjang ?? null,
+      lebar: survey.lebar ?? null,
+      tinggi: survey.tinggi ?? null,
+      luasVolume: survey.luasVolume ?? null,
+      satuan: survey.satuan || null,
+      tipeKonstruksi: survey.tipeKonstruksi || null,
+      estimasiBiaya: survey.estimasiBiaya ?? null,
       tingkatUrgensi: urgensiMap[survey.tingkatUrgensi],
       uraianTemuan: survey.uraianTemuan,
       rekomendasi: survey.rekomendasi,
-      kontakPendamping: survey.kontakPendamping,
-      foto: survey.foto,
+      kontakPendamping: survey.kontakPendamping || null,
     };
     let saved: FieldSurvey | undefined;
     try {
       // An unchanged completeness selection must preserve PERLU_REVISI and MENUNGGU_VERIFIKASI.
       const response = exists
-        ? await surveyApi.update(savedId, { ...input, ...(previous?.status !== survey.status && { status }) })
+        ? await surveyApi.update(savedId, { ...input, ...(statusChanged && { status: initialStatus }) })
         : await surveyApi.create({
-            ...input, status, surveyorId: survey.surveyorId ? Number(survey.surveyorId) : undefined,
+            ...input, status: initialStatus, surveyorId: survey.surveyorId ? Number(survey.surveyorId) : undefined,
           }, { idempotencyKey });
       saved = mapApiSurveyToSurvey(response.data);
-      if (!exists) {
-        savedSurveyIds.current.set(survey.id, saved.id);
-        // A retry can replay the original draft POST after its response was lost.
-        if (status === SurveyStatus.SELESAI_SURVEY && saved.workflowStatus === "DRAFT") {
-          const submitted = await surveyApi.update(saved.id, { ...input, status });
-          saved = mapApiSurveyToSurvey(submitted.data);
-        }
-      }
-      if (status === SurveyStatus.SELESAI_SURVEY && !getSurveyWorkflow(saved).canVerify) {
-        // A concurrent review can return the row to the operator during editing.
-        throw new Error("survey belum masuk antrean verifikasi. Periksa status dan catatan admin sebelum mengajukan ulang.");
-      }
-      if (survey.associatedProgramId != null) {
+      if (!exists) savedSurveyIds.current.set(survey.id, saved.id);
+      if (newLink && survey.associatedProgramId != null) {
         const links = await surveyApi.links(saved.id);
         const linked = links.data.some((link) =>
           typeof link === "object" && link !== null && "programId" in link &&
@@ -209,12 +206,24 @@ export function useAppState(session: WorkspaceSession & {
           await surveyApi.link(saved.id, { programId: survey.associatedProgramId, relationType: "RELATED" });
         }
       }
-      if (photoFile) await surveyApi.uploadPhoto(saved.id, photoFile);
+      if (photoFile && savedSurveyPhotos.current.get(photoFile) !== saved.id) {
+        await surveyApi.uploadPhoto(saved.id, photoFile);
+        savedSurveyPhotos.current.set(photoFile, saved.id);
+        saved.foto = true;
+      }
+      // Submit only after all selected evidence is saved, including a replayed draft POST.
+      if (staged || (submitting && !exists && saved.workflowStatus === "DRAFT")) {
+        const submitted = await surveyApi.update(saved.id, { ...input, status });
+        saved = mapApiSurveyToSurvey(submitted.data);
+      }
+      if (submitting && !getSurveyWorkflow(saved).canVerify) {
+        throw new Error("survey belum masuk antrean verifikasi. Periksa status dan catatan admin sebelum mengajukan ulang.");
+      }
       savedSurveyIds.current.delete(survey.id);
     } catch (error) {
       if (saved) {
         const reason = error instanceof Error ? error.message : "Asosiasi kegiatan atau unggahan foto gagal.";
-        const message = "Survey tersimpan, tetapi " + reason;
+        const message = (staged ? "Draf tersimpan. Pengajuan belum terkonfirmasi. " : "Survey tersimpan, tetapi ") + reason;
         showToast(message, "error");
         throw new Error(message, { cause: error });
       }
@@ -403,13 +412,10 @@ export function useAppState(session: WorkspaceSession & {
               ? undefined
               : Number(data.operatorPengelolaId),
         });
-        await refreshPrograms();
-        showToast("Master kegiatan berhasil diperbarui.");
+        const refreshed = await refreshPrograms().then(() => true, () => false);
+        showToast(refreshed ? "Master kegiatan berhasil diperbarui." : "Perubahan tersimpan. Muat ulang daftar kegiatan.");
       } else {
-        const kode = `PKP-${crypto.randomUUID()}`;
-        const idempotencyKey = `activity-create-${kode}-${data.nama?.trim().toLowerCase()}`;
-        await programApi.create({
-          kode,
+        const input = {
           nama: data.nama || "",
           namaKegiatan: data.nama || "",
           kategori: data.kategori || "Jalan Lingkungan",
@@ -423,9 +429,21 @@ export function useAppState(session: WorkspaceSession & {
           satuan: data.satuan || "Unit",
           target: data.target ?? 0,
           ...(data.pagu !== undefined && data.pagu !== null ? { pagu: data.pagu } : {}),
-        }, { idempotencyKey });
-        await refreshPrograms();
-        showToast(data.operatorPengelolaId
+        };
+        // Keep the same unique code for this form even if the first response is lost.
+        // An edit requires a fresh cache key so it cannot replay an older payload.
+        const payload = JSON.stringify(input);
+        const pending = pendingActivity.current;
+        const kode = pending?.kode ?? "PKP-" + createOperationId();
+        const idempotencyKey = pending?.payload === payload ? pending.idempotencyKey : createOperationId();
+        pendingActivity.current = { kode, payload, idempotencyKey };
+        const { data: result } = await programApi.create({ kode, ...input }, { idempotencyKey });
+        if (!result.created || result.program.kode !== kode || result.program.operatorPengelolaId !== input.operatorPengelolaId) {
+          showToast("Hasil penugasan berbeda dari permintaan. Periksa kembali daftar kegiatan.", "error");
+          return;
+        }
+        await syncSavedProgram(mapApiProgramToProgram(result.program));
+        showToast(result.program.operatorPengelolaId
           ? "Master kegiatan baru berhasil ditugaskan."
           : "Master kegiatan baru berhasil tersedia untuk Operator.");
       }
@@ -440,10 +458,11 @@ export function useAppState(session: WorkspaceSession & {
 
   const handleVerifySurvey = async (survey: FieldSurvey) => {
     try {
-      const response = await surveyApi.verify(survey.id);
+      const response = await surveyApi.verify(survey.id, survey.updatedAt ?? "");
       await syncSavedSurvey(mapApiSurveyToSurvey(response.data));
       showToast(`Survey ${survey.kodeSurvey} berhasil diverifikasi.`);
     } catch (error) {
+      if (error instanceof ApiClientError && error.code === "SURVEY_CHANGED") await refreshSurveys().catch(() => undefined);
       showToast(error instanceof ApiClientError ? error.message : "Verifikasi survey gagal.", "error");
     }
   };
@@ -454,10 +473,11 @@ export function useAppState(session: WorkspaceSession & {
       return;
     }
     try {
-      const response = await surveyApi.review(survey.id, "DITOLAK", reason.trim());
+      const response = await surveyApi.review(survey.id, "DITOLAK", survey.updatedAt ?? "", reason.trim());
       await syncSavedSurvey(mapApiSurveyToSurvey(response.data));
       showToast(`Survey ${survey.kodeSurvey} telah ditolak.`);
     } catch (error) {
+      if (error instanceof ApiClientError && error.code === "SURVEY_CHANGED") await refreshSurveys().catch(() => undefined);
       throw new Error(error instanceof ApiClientError ? error.message : "Penolakan survey gagal.");
     }
   };
@@ -468,10 +488,11 @@ export function useAppState(session: WorkspaceSession & {
       return;
     }
     try {
-      const response = await surveyApi.review(survey.id, "PERLU_REVISI", reason.trim());
+      const response = await surveyApi.review(survey.id, "PERLU_REVISI", survey.updatedAt ?? "", reason.trim());
       await syncSavedSurvey(mapApiSurveyToSurvey(response.data));
       showToast(`Survey ${survey.kodeSurvey} diminta revisi.`);
     } catch (error) {
+      if (error instanceof ApiClientError && error.code === "SURVEY_CHANGED") await refreshSurveys().catch(() => undefined);
       throw new Error(error instanceof ApiClientError ? error.message : "Permintaan revisi gagal.");
     }
   };
@@ -482,20 +503,29 @@ export function useAppState(session: WorkspaceSession & {
       showToast("Survey harus sudah diverifikasi dan belum dikonversi sebelum dijadikan kegiatan.", "error");
       return false;
     }
-    const newKode = `PKP-${crypto.randomUUID()}`;
+    const measurements = surveyMeasurements(survey);
+    if (measurements.luasVolume == null) {
+      showToast(missingMeasurements, "error");
+      return false;
+    }
+    const newKode = "PKP-" + createOperationId();
     try {
       await surveyApi.convert(survey.id, {
         kode: newKode,
         nama: customData?.nama || survey.namaKegiatan,
         // Periode diisi operator; kode tetap stabil saat periode dikoreksi.
         periode: customData?.periode?.trim() ?? "",
-        satuan: customData?.satuan || survey.satuan || "m2",
-        target: customData?.target ?? survey.luasVolume ?? survey.panjang ?? 1,
+        satuan: measurements.satuan,
+        target: measurements.luasVolume,
         pagu: customData?.pagu ?? survey.estimasiBiaya ?? 0,
         operatorPengelolaId: customData?.operatorPengelolaId ? Number(customData.operatorPengelolaId) : null,
       });
-      await Promise.all([refreshPrograms(), refreshSurveys()]);
-      showToast(`Kegiatan baru dari survey "${survey.namaKegiatan}" berhasil dibuat di Master Kegiatan!`);
+      const refresh = await Promise.allSettled([refreshPrograms(), refreshSurveys()]);
+      if (refresh.some(result => result.status === "rejected")) {
+        showToast("Kegiatan berhasil dibuat. Muat ulang untuk memperbarui daftar.", "error");
+      } else {
+        showToast(`Kegiatan baru dari survey "${survey.namaKegiatan}" berhasil dibuat di Master Kegiatan!`);
+      }
       setCurrentPage("masteractivities");
       return true;
     } catch (error) {
@@ -600,120 +630,99 @@ export function useAppState(session: WorkspaceSession & {
     }
   };
 
-  const handleSaveProgress = async (progressData: {
-    tanggal: string;
-    status: "Belum Dikerjakan" | "Sedang Dikerjakan";
-    tahap: string;
-    realisasi: number;
-    catatan: string;
-    hasPhoto: boolean;
-    fotoUrls?: string[];
-    photoFiles?: File[];
-  }) => {
-    // Kunci foto yang sudah masuk object storage; dibuang jika pengajuan gagal.
-    const allStorageKeys: string[] = [];
-    const allOriginalNames: string[] = [];
-    const discardUploadedDrafts = async () => {
-      if (allStorageKeys.length === 0) return;
-      await apiClient
-        .post<ApiResponse<unknown>>(`/programs/${selectedProgramId}/progress`, { action: "discard", storageKeys: allStorageKeys })
-        .catch(() => undefined);
-    };
+  // Keep the exact uploaded drafts and operation ID until the server confirms
+  // the write. A dropped POST response must not cause a second upload/report.
+  const pendingReport = useRef<{
+    programId: number;
+    payload: string;
+    photos: File[];
+    storageKey: string;
+    idempotencyKey: string;
+  } | null>(null);
+  const reporting = useRef(false);
+
+  const submitReport = async (programId: number, photos: File[], progress?: CreateProgressInput) => {
+    if (reporting.current) return false;
+    if (!photos.length || photos.length > 3) {
+      showToast("Pilih satu sampai tiga foto dokumentasi.", "error");
+      return false;
+    }
+    reporting.current = true;
+    const payload = JSON.stringify(progress ?? null);
     try {
-      const program = programs.find((p) => p.id === selectedProgramId);
-      if (!program) {
-        showToast("Program tidak ditemukan.", "error");
-        return false;
-      }
-      if (progressData.photoFiles && progressData.photoFiles.length > 0) {
-        for (const photoFile of progressData.photoFiles) {
-          const presigned = await apiClient.post<ApiResponse<{
-            uploadUrl: string;
-            storageKey: string;
-            expiresAt: string;
-            expiresInSeconds: number;
-            contentType: string;
-          }>>(
-            `/programs/${selectedProgramId}/progress`,
-            { action: "presign", originalName: photoFile.name, mimeType: photoFile.type, fileSize: photoFile.size },
-          );
-          const { uploadUrl, storageKey } = presigned.data;
-          allStorageKeys.push(storageKey);
-          allOriginalNames.push(photoFile.name);
-          try {
-            const putResponse = await fetch(uploadUrl, {
-              method: "PUT",
-              body: photoFile,
-              headers: { "Content-Type": photoFile.type },
-            });
-            if (!putResponse.ok) {
-              const text = await putResponse.text().catch(() => "");
-              throw new Error(`Object storage PUT gagal (${putResponse.status}): ${text}`);
-            }
-          } catch (err) {
-            await discardUploadedDrafts();
-            showToast(`Gagal mengupload foto progres: ${err instanceof Error ? err.message : String(err)}`, "error");
-            return false;
-          }
-          await apiClient.post<ApiResponse<unknown>>(
-            `/programs/${selectedProgramId}/progress`,
-            { action: "complete", storageKey, originalName: photoFile.name, mimeType: photoFile.type, fileSize: photoFile.size },
-          );
+      let pending = pendingReport.current;
+      if (!pending || pending.programId !== programId || pending.payload !== payload ||
+          pending.photos.length !== photos.length || photos.some((photo, i) => photo !== pending?.photos[i])) {
+        if (pending) {
+          pendingReport.current = null;
+          await programApi.discardProgressPhotos(pending.programId, pending.storageKey.split(","));
         }
-        showToast(`${progressData.photoFiles.length} foto progres berhasil diupload ke object storage.`);
+        const { storageKey } = await programApi.uploadProgressPhotos(programId, photos);
+        pending = { programId, payload, photos, storageKey, idempotencyKey: createOperationId() };
+        pendingReport.current = pending;
       }
-      await programApi.addProgress(selectedProgramId, {
-        tanggal: progressData.tanggal,
-        tahap: progressData.tahap,
-        nilai: progressData.realisasi,
-        satuan: program.satuan || "Unit",
-        keterangan: progressData.catatan,
-        foto: progressData.hasPhoto,
-        storageKey: allStorageKeys.length > 0 ? allStorageKeys.join(",") : null,
-        originalName: allOriginalNames.length > 0 ? allOriginalNames.join(",") : null,
-        status: progressData.status === "Sedang Dikerjakan" ? "SEDANG_DIKERJAKAN" : "BELUM_DIKERJAKAN",
-      });
-      await refreshPrograms();
-      showToast("Realisasi berhasil disimpan dan ringkasan diperbarui.");
+      const attachments = { foto: true, storageKey: pending.storageKey };
+      const options = { idempotencyKey: pending.idempotencyKey };
+      const saved = progress
+        ? (await programApi.addProgress(programId, { ...progress, ...attachments }, undefined, options)).data.program
+        : (await programApi.complete(programId, attachments, options)).data;
+      pendingReport.current = null;
+      void syncSavedProgram(mapApiProgramToProgram(saved));
+      showToast(progress ? "Realisasi berhasil disimpan." : "Kegiatan ditandai selesai dan status telah dikunci.");
       return true;
     } catch (error) {
-      await discardUploadedDrafts();
-      showToast(error instanceof ApiClientError ? error.message : "Realisasi gagal disimpan.", "error");
+      const pending = pendingReport.current;
+      if (pending && error instanceof ApiClientError && [400, 409].includes(error.status) &&
+          error.code !== "IDEMPOTENCY_IN_PROGRESS") {
+        pendingReport.current = null;
+        await programApi.discardProgressPhotos(pending.programId, pending.storageKey.split(","));
+      }
+      const message = pendingReport.current && !(error instanceof ApiClientError && error.status < 500)
+        ? "Penyimpanan belum terkonfirmasi. Coba simpan ulang tanpa mengubah isian atau foto."
+        : error instanceof Error ? error.message : "Gagal mengunggah dokumentasi.";
+      showToast(message, "error");
       return false;
+    } finally {
+      reporting.current = false;
     }
   };
 
-  const handleMarkComplete = async (program: Program, hasPhoto: boolean) => {
-    try {
-      await programApi.complete(program.id, { foto: hasPhoto });
-      await refreshPrograms();
-      showToast("Kegiatan ditandai selesai dan status telah dikunci.");
-    } catch (error) {
-      showToast(error instanceof ApiClientError ? error.message : "Kegiatan gagal diselesaikan.", "error");
+  const handleSaveProgress: UseAppStateReturn["handleSaveProgress"] = async (data) => {
+    const program = programs.find((p) => p.id === selectedProgramId);
+    if (!program) {
+      showToast("Program tidak ditemukan.", "error");
+      return false;
     }
+    return submitReport(program.id, data.photoFiles, {
+      tanggal: data.tanggal,
+      tahap: data.tahap,
+      nilai: data.realisasi,
+      satuan: program.satuan || "Unit",
+      keterangan: data.catatan,
+      status: data.status === "Sedang Dikerjakan" ? "SEDANG_DIKERJAKAN" : "BELUM_DIKERJAKAN",
+    });
+  };
+
+  const handleMarkComplete = async (program: Program, photos: File[]) => {
+    await submitReport(program.id, photos);
   };
 
   const handleVerifyCost = useCallback(async (costId: number, decision: "APPROVED" | "REJECTED", rejectionReason?: string) => {
     await programApi.verifyCost(costId, { decision, rejectionReason });
-    await refreshPrograms();
-  }, [refreshPrograms]);
+    await refreshPrograms().catch(() => showToast("Keputusan biaya tersimpan. Muat ulang daftar kegiatan."));
+  }, [refreshPrograms, showToast]);
 
-  const handleSaveCost = async (costData: { tanggal: string; tahap: string; uraian: string; nominal: number; hasProof: boolean }) => {
+  const handleSaveCost = async (costData: CostSubmission) => {
     if (!targetProgramForCost) return;
-    try {
-      await programApi.addCost(targetProgramForCost.id, {
-        tanggal: costData.tanggal,
-        uraian: `${costData.tahap}: ${costData.uraian}`,
-        nominal: costData.nominal,
-        bukti: costData.hasProof,
-      });
-      await refreshPrograms();
-      showToast("Penggunaan biaya berhasil dicatat. Sisa anggaran diperbarui.");
-      setCostModalOpen(false);
-      setTargetProgramForCost(null);
-    } catch (error) {
-      showToast(error instanceof ApiClientError ? error.message : "Penggunaan biaya gagal dicatat.", "error");
-    }
+    await programApi.addCost(targetProgramForCost.id, {
+      tanggal: costData.tanggal,
+      uraian: costData.tahap + ": " + costData.uraian,
+      nominal: costData.nominal,
+    }, { idempotencyKey: costData.idempotencyKey, proof: costData.proof });
+    setCostModalOpen(false);
+    setTargetProgramForCost(null);
+    const refreshed = await refreshPrograms().then(() => true, () => false);
+    showToast(refreshed ? "Biaya diajukan dan menunggu verifikasi Admin." : "Biaya sudah diajukan. Muat ulang daftar kegiatan.");
   };
 
   const handleDeleteAdvice = async (id: string) => {

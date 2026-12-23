@@ -13,8 +13,8 @@ import { PublicLandingLocation } from "./landing/PublicLandingLocation";
 import { PublicLandingContainer } from "./landing/PublicLandingContainer";
 import { PublicLandingFooter } from "./landing/PublicLandingFooter";
 
-const PimpninAchievementSection = dynamic(() =>
-  import("./PimpninAchievementSection").then(m => m.PimpninAchievementSection)
+const PimpinanAchievementSection = dynamic(() =>
+  import("./PimpinanAchievementSection").then(m => m.PimpinanAchievementSection)
 );
 
 export function PublicLandingSkeleton() {
@@ -173,7 +173,11 @@ export const PublicLanding: React.FC<PublicLandingProps> = ({
                   </p>
                 </div>
                 <NearViewport className="min-h-80">
-                  <PimpninAchievementSection programs={achievements} />
+                  <PimpinanAchievementSection
+                    programs={achievements}
+                    yearFilter={landingYearFilter}
+                    onYearChange={setLandingYearFilter}
+                  />
                 </NearViewport>
               </PublicLandingContainer>
             </section>

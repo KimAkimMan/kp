@@ -19,22 +19,27 @@ export async function POST(request: NextRequest, context: Context) {
       if (!rateLimit.allowed) {
         throw new ApiError("RATE_LIMITED", "Terlalu banyak request. Coba lagi nanti.", 429);
       }
-      await programService.assertCanEdit(parsePositiveId((await context.params).id), user);
+      const programId = parsePositiveId((await context.params).id);
       let completionBody: unknown = {};
       if (request.body !== null) {
         completionBody = await parseRequestBody(request);
       }
-      const { foto } = parseCompletionInput(completionBody);
+      const { storageKey } = parseCompletionInput(completionBody);
+      // Foto yang sama dapat merujuk penyelesaian yang sudah tersimpan. Saat
+      // ada foto, pemeriksaan pemilik dan status dilakukan di bawah lock.
+      if (!storageKey) await programService.assertCanEdit(programId, user);
       return successResponse(
         (await programActions.markComplete(
-          parsePositiveId((await context.params).id),
+          programId,
           user.id,
           user.nama,
-          foto,
+          storageKey,
         )).program,
       );
     },
     undefined,
-    { idempotencyScope: { method: "POST", path: "/api/programs/[id]/complete" } },
+    request.body === null
+      ? { idempotencyScope: { method: "POST", path: new URL(request.url).pathname } }
+      : undefined,
   );
 }

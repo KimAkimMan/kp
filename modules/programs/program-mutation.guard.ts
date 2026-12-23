@@ -1,6 +1,9 @@
 import { ApiError } from "@/lib/http/api-error";
 import type { Prisma, Program } from "@/generated/prisma/client";
 import type { CreateProgramInput, UpdateProgramInput } from "./program.types";
+import { canonicalUnit, roundVolume } from "./program-volume";
+
+export { canonicalUnit };
 
 export const activeAssignmentStatuses = ["DITUGASKAN", "DITERIMA"] as const;
 
@@ -25,27 +28,26 @@ export async function requireActiveProgramActor(
   return actor;
 }
 
-export async function assertLockedProgramEditor(tx: Prisma.TransactionClient, program: Program, actorId: number) {
+export async function assertLockedProgramManager(tx: Prisma.TransactionClient, program: Program, actorId: number) {
   const actor = await requireActiveProgramActor(tx, actorId, ["ADMIN", "OPERATOR"]);
   if (actor.role !== "ADMIN" && program.operatorPengelolaId !== actor.id) {
     throw new ApiError("FORBIDDEN", "Anda bukan operator pengelola kegiatan ini.", 403);
   }
+  return actor;
+}
+
+export async function assertLockedProgramEditor(tx: Prisma.TransactionClient, program: Program, actorId: number) {
+  const actor = await assertLockedProgramManager(tx, program, actorId);
   if (program.status === "SELESAI_DIKERJAKAN") {
     throw new ApiError("PROGRAM_COMPLETED", "Kegiatan sudah selesai dan tidak dapat diubah.", 409);
   }
   return actor;
 }
 
-export function canonicalUnit(unit: string) {
-  const key = unit.trim();
-  return ({ m: "m'", "m²": "m2", "m³": "m3" } as Record<string, string>)[key] ?? key;
-}
-
 function validation(message: string): never {
   throw new ApiError("VALIDATION_ERROR", message, 400);
 }
 const equalVolume = (a: number, b: number) => Math.abs(a - b) <= 0.0005;
-const roundVolume = (value: number) => Math.round((value + Number.EPSILON) * 1000) / 1000;
 
 /** Canonical target + merged-state invariants, shared by POST, PATCH and PUT. */
 export function normalizeProgramMutation<T extends CreateProgramInput | UpdateProgramInput>(input: T, existing?: Program): T {

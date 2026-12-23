@@ -3,6 +3,7 @@
 import React from "react";
 import { MapPin, Compass, ExternalLink } from "lucide-react";
 import { Select, Input } from "@/app/components/ui/Input";
+import { defaultKecamatanList } from "@/app/data/initialData";
 
 interface SurveyFormSection2Props {
   kecamatan: string;
@@ -14,6 +15,7 @@ interface SurveyFormSection2Props {
   koordinat: string;
   setKoordinat: (v: string) => void;
   isGettingLocation: boolean;
+  locationError?: string;
   handleGetLocation: () => void;
 }
 
@@ -27,6 +29,7 @@ export function SurveyFormSection2({
   koordinat,
   setKoordinat,
   isGettingLocation,
+  locationError,
   handleGetLocation,
 }: SurveyFormSection2Props) {
   return (
@@ -47,37 +50,8 @@ export function SurveyFormSection2({
               setKecamatan(e.target.value)
             }
           >
-            <option value="Ciawigebang">Ciawigebang</option>
-            <option value="Cibeureum">Cibeureum</option>
-            <option value="Cibingbin">Cibingbin</option>
-            <option value="Cidahu">Cidahu</option>
-            <option value="Cigandamekar">Cigandamekar</option>
-            <option value="Cigugur">Cigugur</option>
-            <option value="Cilebak">Cilebak</option>
-            <option value="Cilimus">Cilimus</option>
-            <option value="Cimahi">Cimahi</option>
-            <option value="Ciniru">Ciniru</option>
-            <option value="Cipicung">Cipicung</option>
-            <option value="Ciwaru">Ciwaru</option>
-            <option value="Darma">Darma</option>
-            <option value="Garawangi">Garawangi</option>
-            <option value="Hantara">Hantara</option>
-            <option value="Jalaksana">Jalaksana</option>
-            <option value="Japara">Japara</option>
-            <option value="Kadugede">Kadugede</option>
-            <option value="Kalimanggis">Kalimanggis</option>
-            <option value="Kramatmulya">Kramatmulya</option>
-            <option value="Kuningan">Kuningan</option>
-            <option value="Lebakwangi">Lebakwangi</option>
-            <option value="Luragung">Luragung</option>
-            <option value="Maleber">Maleber</option>
-            <option value="Mandirancan">Mandirancan</option>
-            <option value="Nusaherang">Nusaherang</option>
-            <option value="Pancalang">Pancalang</option>
-            <option value="Pasawahan">Pasawahan</option>
-            <option value="Selajambe">Selajambe</option>
-            <option value="Sindangagung">Sindangagung</option>
-            <option value="Subang">Subang</option>
+            {kecamatan && !defaultKecamatanList.includes(kecamatan) && <option value={kecamatan}>{kecamatan}</option>}
+            {defaultKecamatanList.map((name) => <option key={name} value={name}>{name}</option>)}
           </Select>
         </div>
         {/* Desa / Kelurahan */}
@@ -109,6 +83,7 @@ export function SurveyFormSection2({
             value={koordinat}
             onChange={(e) => setKoordinat(e.target.value)}
             placeholder="Contoh: -6.9835, 108.5742"
+            error={locationError}
             className="flex-1 font-mono"
           />
           <button

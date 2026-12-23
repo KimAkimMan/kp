@@ -2,6 +2,7 @@
 
 import React, { useEffect, useRef } from "react";
 import { ChartJS } from "./ChartRegistry";
+import { quantity } from "../../utils/helpers";
 
 export interface HorizontalBarItem {
   kategori: string;
@@ -99,7 +100,7 @@ export const HorizontalPercentageBarChart: React.FC<HorizontalPercentageBarChart
     chartInstance.current = new ChartJS(ctx, {
       type: "bar",
       data: {
-        labels: items.map((it) => it.kategori),
+        labels: items.map((it) => `${it.kategori} (${it.satuan})`),
         datasets: [
           {
             label: "Capaian (%)",
@@ -141,9 +142,9 @@ export const HorizontalPercentageBarChart: React.FC<HorizontalPercentageBarChart
                 const it = items[idx];
                 return [
                   `• Capaian: ${it.persentase.toLocaleString("id-ID", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`,
-                  `• Target: ${it.target.toLocaleString("id-ID", { maximumFractionDigits: 2 })} ${it.satuan}`,
-                  `• Realisasi: ${it.realisasi.toLocaleString("id-ID", { maximumFractionDigits: 2 })} ${it.satuan}`,
-                  `• Sisa: ${it.sisa.toLocaleString("id-ID", { maximumFractionDigits: 2 })} ${it.satuan}`,
+                  `• Target: ${quantity(it.target, it.satuan)}`,
+                  `• Realisasi: ${quantity(it.realisasi, it.satuan)}`,
+                  `• Sisa: ${quantity(it.sisa, it.satuan)}`,
                   `• Status: ${it.status}`,
                 ];
               },

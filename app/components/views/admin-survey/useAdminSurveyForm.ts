@@ -4,6 +4,7 @@ import { isAvailableOperator } from "@/app/utils/helpers";
 import { useCallback, useState } from "react";
 import { FieldSurvey, Program, User } from "../../../types";
 import { getSurveyWorkflow } from "@/app/utils/survey-workflow";
+import { surveyMeasurements } from "@/modules/surveys/survey-volume";
 
 type SurveyFilter = "all" | "review" | "unconverted" | "converted";
 
@@ -139,18 +140,14 @@ export function useAdminSurveyForm({
       if (e) e.stopPropagation();
       const workflow = getSurveyWorkflow(srv);
       if (!workflow.isVerified || workflow.isConverted || srv.programId != null) return;
+      const measurements = surveyMeasurements(srv);
+      if (measurements.luasVolume == null) return;
       setConvertingSurvey(srv);
       setConvertedNama(srv.namaKegiatan);
       setConvertedKategori(srv.kategori || "Jalan Lingkungan");
       setConvertedPagu(srv.estimasiBiaya ? String(Math.round(srv.estimasiBiaya)) : "");
-      setConvertedTarget(srv.luasVolume || srv.panjang || 1);
-      setConvertedSatuan(
-        srv.satuan ||
-          (srv.kategori === "Drainase/TPT" ||
-          srv.kategori === "Jalan Lingkungan"
-            ? "m'"
-            : "m2")
-      );
+      setConvertedTarget(measurements.luasVolume);
+      setConvertedSatuan(measurements.satuan);
       setConvertedKecamatan(srv.kecamatan);
       setConvertedDesa(srv.desaKelurahan);
       setConvertedDetailLokasi(srv.detailLokasi);

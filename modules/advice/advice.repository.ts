@@ -1,4 +1,6 @@
 import { prisma } from "@/lib/prisma";
+import { ApiError } from "@/lib/http/api-error";
+import { lockProgram, requireActiveProgramActor } from "../programs/program-mutation.guard";
 import type { AdviceStatus } from "@/generated/prisma/client";
 import { publicUserSelect } from "../auth/auth.repository";
 
@@ -10,16 +12,6 @@ export type AdviceListFilters = {
 };
 
 export const adviceRepository = {
-  findActiveProgram(id: number) {
-    return prisma.program.findFirst({ where: { id, deletedAt: null } });
-  },
-
-  findActiveOperator(id: number) {
-    return prisma.user.findFirst({
-      where: { id, role: "OPERATOR", isActive: true, deletedAt: null },
-    });
-  },
-
   async findMany(filters: AdviceListFilters = {}) {
     const where: Record<string, unknown> = {};
     if (filters.status !== undefined) where.status = filters.status;
@@ -70,9 +62,21 @@ export const adviceRepository = {
     tanggal: Date;
     status: AdviceStatus;
   }) {
-    return prisma.adviceRecord.create({
-      data: input,
-      include: { program: true, pimpinan: { select: publicUserSelect }, operator: { select: publicUserSelect } },
+    return prisma.$transaction(async tx => {
+      // Assignment changes also lock Program. Bind the message to its actual recipient at send time.
+      const program = await lockProgram(tx, input.idKegiatan);
+      const operatorId = program.operatorPengelolaId;
+      if (operatorId == null) {
+        throw new ApiError("PROGRAM_UNASSIGNED", "Tunggu penugasan operator sebelum mengirim arahan.", 409);
+      }
+      if (input.operatorId != null && input.operatorId !== operatorId) {
+        throw new ApiError("ASSIGNMENT_CHANGED", "Operator pengelola telah berubah. Muat ulang dan periksa penerima arahan.", 409);
+      }
+      const operator = await requireActiveProgramActor(tx, operatorId, ["OPERATOR"]);
+      return tx.adviceRecord.create({
+        data: { ...input, operatorId, operatorPenerima: operator.nama, namaKegiatan: program.nama },
+        include: { program: true, pimpinan: { select: publicUserSelect }, operator: { select: publicUserSelect } },
+      });
     });
   },
 

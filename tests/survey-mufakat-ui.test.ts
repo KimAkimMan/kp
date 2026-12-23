@@ -14,7 +14,7 @@ function elements(node: ReactNode): ReactElement<ElementProps>[] {
   return [node, ...elements(node.props.children)];
 }
 const survey = mapApiSurveyToSurvey({ id: "s1", status: "DIVERIFIKASI", kategori: "Drainase/TPT",
-  kecamatan: "Kecamatan sumber", desaKelurahan: "Desa sumber", detailLokasi: "Blok sumber", panjang: 4, lebar: 3, tinggi: 2 });
+  kecamatan: "Kecamatan sumber", desaKelurahan: "Desa sumber", detailLokasi: "Blok sumber", panjang: 4, lebar: 3, tinggi: 2, satuan: "m3", luasVolume: 24 });
 function modalProps(operatorId: string) {
   return {
     convertingSurvey: survey, operators: [{ id: 7, nama: "Operator", role: "Operator" as const, email: "op@example.test" }],
@@ -30,8 +30,8 @@ function submit(node: ReactNode) {
   expect(form).toBeDefined();
   form!.props.onSubmit!({ preventDefault: vi.fn() } as unknown as React.FormEvent);
 }
-function detail(status: string, programId?: number) {
-  const data = mapApiSurveyToSurvey({ ...survey, status, programId });
+function detail(status: string, programId?: number, measurements: Partial<typeof survey> = {}) {
+  const data = mapApiSurveyToSurvey({ ...survey, ...measurements, status, programId });
   return renderToStaticMarkup(React.createElement(AdminSurveyDetailSection, {
     detailSurvey: data, connectedProgram: undefined, ...getSurveyWorkflow(data),
     onClose: vi.fn(), onVerifySurvey: vi.fn(), onRejectSurvey: vi.fn(), onRequestRevision: vi.fn(), onOpenConversionModal: vi.fn(),
@@ -65,6 +65,12 @@ describe("K03/K04 conversion UI", () => {
   });
 });
 describe("K06/K07 detail and statistics", () => {
+  it("offers a correction instead of conversion or approval for incomplete dimensions", () => {
+    const verified = detail("DIVERIFIKASI", undefined, { lebar: undefined });
+    expect(verified).toContain("Minta Perbaikan Ukuran");
+    expect(verified).not.toContain("Buat Kegiatan Baru");
+    expect(detail("SELESAI_SURVEY", undefined, { lebar: undefined })).not.toContain("Setujui &amp; Verifikasi");
+  });
   it.each(["SELESAI_SURVEY", "MENUNGGU_VERIFIKASI"])("renders all three Admin decisions for %s", (status) => {
     const html = detail(status);
     for (const action of ["Setujui &amp; Verifikasi", "Minta Revisi", "Tolak Survey"]) expect(html).toContain(action);

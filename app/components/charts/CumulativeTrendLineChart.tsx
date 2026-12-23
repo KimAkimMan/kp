@@ -2,6 +2,7 @@
 
 import React, { useEffect, useRef } from "react";
 import { ChartJS } from "./ChartRegistry";
+import { quantity } from "../../utils/helpers";
 
 interface CumulativeTrendLineChartProps {
   labels: string[];
@@ -79,7 +80,7 @@ export const CumulativeTrendLineChart: React.FC<CumulativeTrendLineChartProps> =
                 const val = context.raw as number | null;
                 if (val === null || val === undefined)
                   return `${context.dataset.label}: -`;
-                return `${context.dataset.label}: ${val.toLocaleString("id-ID", { maximumFractionDigits: 2 })} ${unitLabel}`;
+                return `${context.dataset.label}: ${quantity(val, unitLabel)}`;
               },
             },
           },

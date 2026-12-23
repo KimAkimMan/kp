@@ -6,6 +6,22 @@ import { parseSurveyInput } from "@/modules/surveys/survey.schema";
 import { openapiDocument } from "@/lib/openapi";
 
 describe("domain schemas and OpenAPI", () => {
+  it("rejects calendar dates that would silently move a cost into the next month", () => {
+    expect(() => parseCostInput({ tanggal: "2026-02-31", uraian: "Material", nominal: 500 })).toThrowError(ApiError);
+  });
+
+  it("documents survey decisions and unit-based report totals", () => {
+    const { paths, components } = openapiDocument;
+    for (const path of ["/surveys/{id}/verify", "/surveys/{id}/reviews"] as const) {
+      const post = paths[path].post;
+      expect(post.requestBody.content["application/json"].schema.required).toContain("expectedUpdatedAt");
+      expect(post.responses).toHaveProperty("409");
+    }
+    const summary = components.schemas.ReportSummary.properties;
+    expect(Object.keys(summary.totals.properties._sum.properties)).toEqual(["pagu", "penggunaan"]);
+    expect(summary.byUnit.items.required).toEqual(["satuan", "target", "realisasi"]);
+  });
+
   it("parses progress and costs", () => {
     expect(parseProgressInput({
       tanggal: "2026-10-20",

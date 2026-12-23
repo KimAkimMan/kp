@@ -57,8 +57,8 @@ export function DashboardPimpinanSection({
             >
               <option value="">-- Pilih kegiatan --</option>
               {programs.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.nama}
+                <option key={p.id} value={p.id} disabled={!p.operatorPengelolaId}>
+                  {p.nama}{!p.operatorPengelolaId && " (belum ditugaskan)"}
                 </option>
               ))}
             </select>
@@ -92,8 +92,8 @@ export function DashboardPimpinanSection({
 
           <button
             type="submit"
-            disabled={isSubmitting}
-            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-bold bg-[#1E4E8C] text-white hover:bg-[#143965] transition shadow-xs"
+            disabled={isSubmitting || !programs.some(p => p.id === selectedProgramId && p.operatorPengelolaId)}
+            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-bold bg-[#1E4E8C] text-white hover:bg-[#143965] transition shadow-xs disabled:opacity-60"
           >
             <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path

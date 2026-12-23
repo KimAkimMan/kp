@@ -1,4 +1,5 @@
 import {
+  isCalendarDate,
   nonNegativeNumber,
   optionalString,
   parseJsonObject,
@@ -8,6 +9,14 @@ import { ApiError } from "@/lib/http/api-error";
 import type { CreateProgramInput } from "./program.types";
 import type { ProgramListFilters, UpdateProgramInput } from "./program.types";
 
+function validScheduleDate(value: string) {
+  if (!isCalendarDate(value.slice(0, 10))) return false;
+  if (value.length === 10) return true;
+  // Allow round trips of the ISO timestamps returned by the API.
+  const time = /^T([01]\d|2[0-3]):[0-5]\d(:[0-5]\d(\.\d+)?)?(Z|[+-]\d{2}:\d{2})$/;
+  return time.test(value.slice(10)) && Number.isFinite(Date.parse(value));
+}
+
 function parseProgramDimensionsAndDates(input: Record<string, unknown>) {
   const result: Pick<CreateProgramInput, "panjang" | "lebarJalan" | "tinggi" | "tanggalMulai" | "tanggalSelesai"> = {};
   for (const field of ["panjang", "lebarJalan", "tinggi"] as const) {
@@ -16,7 +25,7 @@ function parseProgramDimensionsAndDates(input: Record<string, unknown>) {
   for (const field of ["tanggalMulai", "tanggalSelesai"] as const) {
     if (input[field] !== undefined) {
       const value = optionalString(input, field);
-      if (value && Number.isNaN(Date.parse(value))) throw new ApiError("VALIDATION_ERROR", `Field ${field} harus berupa tanggal valid.`, 400);
+      if (value && !validScheduleDate(value)) throw new ApiError("VALIDATION_ERROR", `Field ${field} harus berupa tanggal valid.`, 400);
       result[field] = value || null;
     }
   }
@@ -92,7 +101,7 @@ export function parseUpsertProgramInput(body: unknown): CreateProgramInput {
 
 export function parseUpdateProgramInput(body: unknown): UpdateProgramInput {
   const input = parseJsonObject(body);
-  const result: UpdateProgramInput = {};
+  const result: UpdateProgramInput = parseProgramDimensionsAndDates(input);
   const strings = [
     "kode", "nama", "kategori", "lokasi", "periode", "satuan",
     "update", "sumber", "catatan",
@@ -111,11 +120,11 @@ export function parseUpdateProgramInput(body: unknown): UpdateProgramInput {
   }
   const numbers = [
     "target", "pagu", "targetAwal", "targetVolume", "realisasi", "realisasiVolume",
-    "penggunaan", "penggunaanBiaya", "nilaiKontrak", "lebarJalan", "panjang", "tinggi",
+    "penggunaan", "penggunaanBiaya", "nilaiKontrak",
   ] as const;
   for (const field of numbers) {
     if (input[field] !== undefined) {
-      if (input[field] === null && ["nilaiKontrak", "lebarJalan", "panjang", "tinggi"].includes(field)) {
+      if (input[field] === null && field === "nilaiKontrak") {
         result[field] = null as never;
       } else {
         result[field] = nonNegativeNumber(input, field) as never;
@@ -127,15 +136,6 @@ export function parseUpdateProgramInput(body: unknown): UpdateProgramInput {
       result.operatorPengelolaId = nonNegativeNumber(input, "operatorPengelolaId") as number;
     } else {
       result.operatorPengelolaId = null;
-    }
-  }
-  for (const field of ["tanggalMulai", "tanggalSelesai"] as const) {
-    if (input[field] !== undefined) {
-      const value = optionalString(input, field);
-      if (value && Number.isNaN(Date.parse(value))) {
-        throw new ApiError("VALIDATION_ERROR", `Field ${field} harus berupa tanggal valid.`, 400);
-      }
-      result[field] = value || null;
     }
   }
   if (input.status !== undefined) {

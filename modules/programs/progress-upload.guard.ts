@@ -11,7 +11,8 @@ export async function resolveProgressUploads(
 ) {
   if (storageKey == null || storageKey === "") return [];
   const keys = storageKey.split(",").map((key) => key.trim());
-  if (keys.some((key) => !key.startsWith(`progress/${programId}/photos/`) || key.includes("..")) ||
+  if (keys.length > 3 || storageKey.length > 512 ||
+      keys.some((key) => !key.startsWith(`progress/${programId}/photos/`) || key.includes("..")) ||
       new Set(keys).size !== keys.length) {
     throw new ApiError("INVALID_PROGRESS_UPLOAD", "Referensi foto progres tidak valid untuk kegiatan ini.", 400);
   }

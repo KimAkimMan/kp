@@ -1,6 +1,8 @@
 import ExcelJS from "exceljs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Program } from "@/app/types";
+import { computeStats } from "@/app/components/PimpinanAchievementSection";
+import { downloadAchievementExcel } from "@/app/utils/achievement-export";
 import {
   downloadReportExcel,
   downloadReportPdf,
@@ -85,6 +87,27 @@ describe("report exports", () => {
     expect(worksheet?.getCell("C8").value).toBe("Peningkatan Jalan Desa");
     expect(worksheet?.getCell("J8").value).toBe(100000);
     expect(worksheet?.rowCount).toBe(8);
+  });
+
+  it("exports the selected year with kilometres converted to metres", async () => {
+    const rows = computeStats([
+      { ...program, satuan: "km", target: 2, realisasi: 2 },
+      { ...program, target: 200, realisasi: 0 },
+      { ...program, periode: "2026" },
+    ], "tahunan", "2025");
+    await downloadAchievementExcel(rows, "Tahun 2025", "Tahunan_2025");
+
+    const workbook = new ExcelJS.Workbook();
+    await workbook.xlsx.load(await downloadedBlob!.arrayBuffer());
+    const sheet = workbook.getWorksheet("Capaian Kegiatan")!;
+    expect(sheet.getCell("A2").value).toBe("Periode: Tahun 2025");
+    expect(sheet.rowCount).toBe(6);
+    expect(sheet.getCell("B6").value).toBe("m'");
+    expect(sheet.getCell("C6").value).toBe(2200);
+    expect(sheet.getCell("D6").value).toBe(2000);
+    expect(sheet.getCell("E6").value).toBe(200);
+    expect(sheet.getCell("F6").value).toBe(90.9);
+    expect(sheet.getCell("C6").numFmt).toBe("#,##0.###");
   });
 
   it("creates a PDF file instead of opening the print dialog", async () => {

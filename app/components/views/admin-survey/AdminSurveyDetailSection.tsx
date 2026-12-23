@@ -20,6 +20,7 @@ import {
 import { FieldSurvey, Program } from "../../../types";
 import { currency } from "../../../utils/helpers";
 import { surveyApi } from "@/lib/api";
+import { surveyMeasurements } from "@/modules/surveys/survey-volume";
 import { PhotoLightbox, PhotoLightboxData } from "../../PhotoLightbox";
 
 interface SurveyPhotoLink {
@@ -113,9 +114,12 @@ export function AdminSurveyDetailSection({
     return () => {
       cancelled = true;
     };
-  }, [surveyId, detailSurvey?.submittedAt, detailSurvey?.foto]);
+  }, [surveyId, detailSurvey?.updatedAt, detailSurvey?.submittedAt, detailSurvey?.foto]);
 
   if (!detailSurvey) return null;
+  const measurements = surveyMeasurements(detailSurvey);
+  const incomplete = measurements.luasVolume == null;
+  const needsCorrection = incomplete && isVerified && !isConverted && detailSurvey.programId == null;
 
   return (
     <div className="space-y-6">
@@ -175,6 +179,8 @@ export function AdminSurveyDetailSection({
                 <h4 className="text-sm font-bold text-[#BD6C1E]">
                   {isVerified && detailSurvey.programId != null
                     ? "Relasi Kegiatan Lama Perlu Ditinjau"
+                    : incomplete && (isVerified || canVerify)
+                    ? "Ukuran Survey Perlu Diperbaiki"
                     : isVerified
                     ? "Hasil Survey Siap Dikonversi"
                     : canVerify
@@ -186,6 +192,8 @@ export function AdminSurveyDetailSection({
                 <p className="text-xs text-[#7A4B1A] mt-0.5">
                   {isVerified && detailSurvey.programId != null
                     ? "Asosiasi lama bukan bukti konversi formal. Relasi dan riwayat tetap dipertahankan untuk ditinjau Admin."
+                    : incomplete && (isVerified || canVerify)
+                    ? "Minta operator melengkapi satuan, dimensi atau jumlah agar survey bisa dikonversi."
                     : isVerified
                     ? "Survey telah diverifikasi dan dapat dijadikan kegiatan resmi."
                     : canVerify
@@ -200,6 +208,11 @@ export function AdminSurveyDetailSection({
               <p className="text-xs text-[#BD6C1E] max-w-xs">
                 Relasi kegiatan lama dipertahankan. Admin perlu meninjau riwayat relasi sebelum konversi formal; relasi ini bukan bukti konversi.
               </p>
+            ) : needsCorrection ? (
+              <button type="button" onClick={() => onRequestRevision(detailSurvey)}
+                className="px-4 py-2 rounded-xl text-xs font-bold bg-[#FFF3E8] text-[#BD6C1E] border border-[#FCDDC0]">
+                Minta Perbaikan Ukuran
+              </button>
             ) : isVerified ? (
               <button
                 type="button"
@@ -211,7 +224,7 @@ export function AdminSurveyDetailSection({
               </button>
             ) : canVerify ? (
               <div className="flex flex-wrap justify-end gap-2 shrink-0">
-                <button
+                {!incomplete && <button
                   type="button"
                   onClick={(e) => {
                     e.stopPropagation();
@@ -221,7 +234,7 @@ export function AdminSurveyDetailSection({
                 >
                   <FileCheck2 className="w-4 h-4" />
                   Setujui & Verifikasi
-                </button>
+                </button>}
                 <button
                   type="button"
                   onClick={() => onRequestRevision(detailSurvey)}
@@ -322,7 +335,7 @@ export function AdminSurveyDetailSection({
               Tipe Konstruksi
             </span>
             <strong className="text-sm text-[#143965] block mt-1 truncate">
-              {detailSurvey.tipeKonstruksi || "Rabat Beton K-250"}
+              {detailSurvey.tipeKonstruksi || "—"}
             </strong>
           </div>
           <div className="p-4 rounded-xl border border-[#E1E9F0] bg-[#FAFBFD]">
@@ -340,8 +353,8 @@ export function AdminSurveyDetailSection({
               Volume / Luas
             </span>
             <strong className="text-sm text-[#148B87] block mt-1">
-              {detailSurvey.luasVolume
-                ? `${detailSurvey.luasVolume} ${detailSurvey.satuan || "m²"}`
+              {measurements.luasVolume != null
+                ? `${measurements.luasVolume} ${measurements.satuan}`
                 : "—"}
             </strong>
           </div>

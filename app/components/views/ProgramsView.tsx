@@ -255,6 +255,7 @@ export const ProgramsView: React.FC<ProgramsViewProps> = ({
                 filtered.map((p) => {
                   const assigned = operatorAssignment(p);
                   const editable = canEditProgram(p, currentUser);
+                  const pendingCosts = p.costs?.filter(cost => cost.status === "DIAJUKAN").length ?? 0;
                   const badgeClass =
                     p.status === "Belum Dikerjakan"
                       ? "belum"
@@ -361,6 +362,16 @@ export const ProgramsView: React.FC<ProgramsViewProps> = ({
                                 Update Progres
                               </button>
                             </>
+                          )}
+
+                          {currentUser.role === "Admin" && pendingCosts > 0 && (
+                            <button
+                              type="button"
+                              onClick={() => onNavigateSchedulePage(p.id)}
+                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-bold bg-[#1E4E8C] text-white hover:bg-[#143965] transition"
+                            >
+                              Verifikasi Biaya ({pendingCosts})
+                            </button>
                           )}
 
                           {/* Admin-only: assignment management */}

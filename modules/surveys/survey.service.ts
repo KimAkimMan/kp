@@ -1,5 +1,5 @@
 import { lockEligibleOperator } from "../programs/program-mutation.guard";
-import { surveyInclude, surveyRepository } from "./survey.repository";
+import { surveyInclude, surveyRepository, withSurveyEvidence } from "./survey.repository";
 import { ApiError } from "@/lib/http/api-error";
 import { randomUUID } from "node:crypto";
 import type { SurveyInput } from "./survey.types";
@@ -7,8 +7,9 @@ import { prisma } from "@/lib/prisma";
 import type { AuthenticatedUser } from "@/modules/auth/auth.types";
 import { fromDbLabel, SURVEY_CONDITION_LABEL, SURVEY_STATUS_FROM_DB } from "@/lib/db-status";
 import { surveyReviewRepository } from "./survey-review.repository";
-import { canReviewSurvey, isConvertedSurvey } from "./survey-workflow";
+import { canReviewSurvey, isConvertedSurvey, nextSurveyVersion } from "./survey-workflow";
 import { canonicalUnit, normalizeProgramMutation } from "../programs/program-mutation.guard";
+import { missingMeasurements, surveyMeasurements } from "./survey-volume";
 
 function generateKodeSurvey(): string {
   const now = new Date();
@@ -44,11 +45,16 @@ export const surveyService = {
     // Auto-generate kodeSurvey if not provided
     const kodeSurvey = input.kodeSurvey?.trim() || generateKodeSurvey();
 
-    // Auto-set status agar survey siap diverifikasi setelah dibuat
+    const status = input.status ?? "MENUNGGU_VERIFIKASI";
+    const measurements = surveyMeasurements(input);
+    if (canReviewSurvey(status) && measurements.luasVolume == null) {
+      throw new ApiError("VALIDATION_ERROR", missingMeasurements, 400);
+    }
     const surveyInput: SurveyInput = {
       ...input,
       kodeSurvey,
-      status: input.status ?? "MENUNGGU_VERIFIKASI",
+      status,
+      ...(canReviewSurvey(status) && measurements),
     };
 
     if (user?.role === "OPERATOR" && surveyInput.status === "DIVERIFIKASI") {
@@ -89,11 +95,25 @@ export const surveyService = {
       if (lockedStatus === "DIVERIFIKASI" || lockedStatus === "DIKONVERSI") {
         throw new ApiError("SURVEY_LOCKED", "Survey yang telah diverifikasi tidak dapat diubah.", 409);
       }
+      const current = await tx.fieldSurvey.findFirst({
+        where: { id, deletedAt: null }, include: { _count: { select: { photos: true } } },
+      });
+      if (!current) throw new ApiError("SURVEY_NOT_FOUND", "Survey tidak ditemukan.", 404);
       const submitting = canReviewSurvey(input.status) && !canReviewSurvey(lockedStatus);
+      const submitted = canReviewSurvey(input.status ?? lockedStatus);
+      const unitChanged = input.satuan !== undefined && canonicalUnit(input.satuan ?? "") !== canonicalUnit(current.satuan ?? "");
+      const measurements = surveyMeasurements({ ...current, ...(unitChanged && { luasVolume: null }), ...input });
+      if (submitted && measurements.luasVolume == null) {
+        throw new ApiError("VALIDATION_ERROR", missingMeasurements, 400);
+      }
+      const fotoUrl = input.fotoUrl === undefined ? current.fotoUrl : input.fotoUrl;
       const updated = await tx.fieldSurvey.update({
         where: { id },
         data: {
           ...input,
+          ...((submitted || unitChanged) && { ...measurements, satuan: measurements.satuan || null }),
+          foto: Boolean(fotoUrl || current._count?.photos),
+          updatedAt: nextSurveyVersion(current.updatedAt),
           ...(input.tanggal === undefined ? {} : { tanggal: new Date(input.tanggal) }),
           ...(submitting && { submittedAt: new Date() }),
         },
@@ -110,7 +130,7 @@ export const surveyService = {
           },
         });
       }
-      return updated;
+      return withSurveyEvidence(updated);
     });
   },
 
@@ -119,9 +139,9 @@ export const surveyService = {
     return surveyRepository.delete(id);
   },
 
-  async verify(id: string, reviewerId: number) {
+  async verify(id: string, reviewerId: number, expectedUpdatedAt: Date) {
     // Both public actions use the same conditional transition and audit trail.
-    return surveyReviewRepository.review(id, "DISETUJUI", undefined, reviewerId);
+    return surveyReviewRepository.review(id, "DISETUJUI", undefined, reviewerId, expectedUpdatedAt);
   },
 
   async convertToProgram(id: string, input: {
@@ -159,6 +179,10 @@ export const surveyService = {
       if (!survey.satuan?.trim() || canonicalUnit(input.satuan) !== canonicalUnit(survey.satuan)) {
         throw new ApiError("VALIDATION_ERROR", "Satuan kegiatan harus mengikuti survey terverifikasi.", 400);
       }
+      const measurements = surveyMeasurements(survey);
+      if (measurements.luasVolume == null || measurements.luasVolume !== input.target) {
+        throw new ApiError("VALIDATION_ERROR", "Target harus mengikuti volume survey terverifikasi.", 400);
+      }
       // Conversion is another creation path: apply the same baseline/dimension
       // invariant before persisting an immutable baseline from the locked source.
       const targetData = normalizeProgramMutation({
@@ -167,13 +191,14 @@ export const surveyService = {
         kategori: survey.kategori,
         lokasi: [survey.detailLokasi, survey.desaKelurahan, survey.kecamatan].filter(Boolean).join(", "),
         periode: input.periode?.trim() ?? "",
-        satuan: survey.satuan,
+        satuan: measurements.satuan,
         target: input.target,
         targetAwal: input.target,
-        panjang: survey.panjang == null ? null : Number(survey.panjang),
-        lebarJalan: survey.lebar == null ? null : Number(survey.lebar),
-        tinggi: survey.tinggi == null ? null : Number(survey.tinggi),
+        panjang: measurements.panjang,
+        lebarJalan: measurements.lebar,
+        tinggi: measurements.tinggi,
       });
+
       // Legacy API omission keeps the surveyor default. Explicit null is unassigned.
       // The Admin UI always sends a confirmed ID or null, never omission.
       const targetOperatorId = input.operatorPengelolaId === undefined ? survey.surveyorId : input.operatorPengelolaId;

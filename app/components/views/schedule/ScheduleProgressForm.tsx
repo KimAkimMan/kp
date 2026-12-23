@@ -13,6 +13,7 @@ interface ScheduleProgressFormProps {
   program: Program;
   updateDate: string;
   setUpdateDate: (v: string) => void;
+  started: boolean;
   progressStatus: "Belum Dikerjakan" | "Sedang Dikerjakan";
   setProgressStatus: (v: "Belum Dikerjakan" | "Sedang Dikerjakan") => void;
   progressStage: string;
@@ -34,6 +35,7 @@ export function ScheduleProgressForm({
   program,
   updateDate,
   setUpdateDate,
+  started,
   progressStatus,
   setProgressStatus,
   progressStage,
@@ -90,7 +92,7 @@ export function ScheduleProgressForm({
               required
               className="w-full border border-[#CCD9E4] rounded-xl px-3 py-2 text-xs bg-white font-semibold text-[#143965]"
             >
-              <option value="Belum Dikerjakan">Belum Dikerjakan</option>
+              <option value="Belum Dikerjakan" disabled={started}>Belum Dikerjakan</option>
               <option value="Sedang Dikerjakan">Sedang Dikerjakan</option>
             </select>
           </div>

@@ -5,6 +5,9 @@ import { FieldSurvey, Program, User } from "../../../types";
 import { defaultKecamatanList } from "../../../data/initialData";
 import { emptyVolumeState, resolveVolumeState, volumeStateToDimensions, type VolumeFormState } from "../../../utils/volume";
 import { parseRupiah } from "../../../utils/money";
+import { missingMeasurements, surveyMeasurements } from "@/modules/surveys/survey-volume";
+import { canonicalUnit } from "@/modules/programs/program-volume";
+import { createOperationId } from "@/lib/api/operation-id";
 
 export function useSurveyForm({
   currentUser,
@@ -33,6 +36,8 @@ export function useSurveyForm({
   const [detailLokasi, setDetailLokasi] = useState("");
   const [koordinat, setKoordinat] = useState("");
   const [isGettingLocation, setIsGettingLocation] = useState(false);
+  const [locationError, setLocationError] = useState("");
+  const locationRequest = useRef(0);
   const [kondisi, setKondisi] = useState<"Baik" | "Rusak Ringan" | "Rusak Sedang" | "Rusak Berat">("Rusak Sedang");
   const [tipeKonstruksi, setTipeKonstruksi] = useState("Rabat Beton K-250");
   const [volume, setVolume] = useState<VolumeFormState>({ ...emptyVolumeState, satuan: "m2" });
@@ -82,20 +87,26 @@ export function useSurveyForm({
 
   // Get GPS Location
   const handleGetLocation = useCallback(() => {
+    const request = ++locationRequest.current;
+    setLocationError("");
     if (!navigator.geolocation) {
-      setKoordinat("-6.9782, 108.4832");
+      setLocationError("Perangkat atau peramban tidak mendukung GPS. Isi koordinat secara manual.");
       return;
     }
     setIsGettingLocation(true);
     navigator.geolocation.getCurrentPosition(
       (pos) => {
+        if (request !== locationRequest.current) return;
         const lat = pos.coords.latitude.toFixed(5);
         const lng = pos.coords.longitude.toFixed(5);
         setKoordinat(`${lat}, ${lng}`);
         setIsGettingLocation(false);
       },
-      () => {
-        setKoordinat("-6.9745, 108.4912");
+      (error) => {
+        if (request !== locationRequest.current) return;
+        setLocationError(error.code === 1 ? "Izin lokasi ditolak. Izinkan akses lokasi atau isi koordinat secara manual."
+          : error.code === 3 ? "Waktu pencarian lokasi habis. Coba lagi atau isi koordinat secara manual."
+          : "Lokasi tidak tersedia. Coba lagi atau isi koordinat secara manual.");
         setIsGettingLocation(false);
       },
       { timeout: 7000 }
@@ -123,6 +134,9 @@ export function useSurveyForm({
 
   // Reset form
   const resetForm = useCallback(() => {
+    locationRequest.current++;
+    setIsGettingLocation(false);
+    setLocationError("");
     draftId.current = null;
     draftKodeSurvey.current = null;
     setEditingId(null);
@@ -151,6 +165,12 @@ export function useSurveyForm({
 
   // Load survey into form for editing
   const handleEditSurvey = useCallback((srv: FieldSurvey) => {
+    locationRequest.current++;
+    setIsGettingLocation(false);
+    setLocationError("");
+    draftId.current = null;
+    draftKodeSurvey.current = null;
+    setPhotoFile(null);
     setEditingId(srv.id);
     setSelectedProgramId(srv.associatedProgramId ?? "");
     setNamaKegiatan(srv.namaKegiatan);
@@ -163,9 +183,9 @@ export function useSurveyForm({
     setDetailLokasi(srv.detailLokasi);
     setKoordinat(srv.koordinat || "");
     setKondisi(srv.kondisi);
-    setTipeKonstruksi(srv.tipeKonstruksi || "Rabat Beton K-250");
+    setTipeKonstruksi(srv.tipeKonstruksi ?? "");
     setVolume({
-      satuan: srv.satuan || "m2",
+      satuan: canonicalUnit(srv.satuan ?? ""),
       panjang: srv.panjang != null ? String(srv.panjang) : "",
       lebar: srv.lebar != null ? String(srv.lebar) : "",
       tinggi: srv.tinggi != null ? String(srv.tinggi) : "",
@@ -195,8 +215,13 @@ export function useSurveyForm({
       return null;
     }
 
+    const measurements = surveyMeasurements({ ...volumeStateToDimensions(volume), satuan: volume.satuan, luasVolume });
+    if (status === "Data Lengkap" && measurements.luasVolume == null) {
+      setErrorMessage(missingMeasurements);
+      return null;
+    }
     if (!editingId && !draftId.current) {
-      const uuid = crypto.randomUUID();
+      const uuid = createOperationId();
       draftId.current = `SRV-${uuid}`;
       const datePart = tanggal.replace(/-/g, "");
       const randomPart = uuid.replace(/-/g, "").slice(0, 8).toUpperCase();
@@ -209,7 +234,6 @@ export function useSurveyForm({
       return null;
     }
 
-    const volumeDimsPayload = volumeStateToDimensions(volume);
     const survey: FieldSurvey = {
       id: surveyId,
       kodeSurvey: originalSurvey?.kodeSurvey ?? draftKodeSurvey.current ?? surveyId,
@@ -225,18 +249,18 @@ export function useSurveyForm({
       detailLokasi: detailLokasi.trim() || `Desa ${desaKelurahan.trim()}, Kec. ${kecamatan}`,
       koordinat: koordinat.trim() || undefined,
       kondisi,
-      panjang: volumeDimsPayload.panjang ?? undefined,
-      lebar: volumeDimsPayload.lebar ?? undefined,
-      tinggi: volumeDimsPayload.tinggi ?? undefined,
-      luasVolume: luasVolume ?? undefined,
-      satuan: volume.satuan,
+      panjang: measurements.panjang ?? undefined,
+      lebar: measurements.lebar ?? undefined,
+      tinggi: measurements.tinggi ?? undefined,
+      luasVolume: measurements.luasVolume ?? undefined,
+      satuan: measurements.satuan,
       tipeKonstruksi: tipeKonstruksi.trim() || undefined,
       estimasiBiaya: parseRupiah(estimasiBiaya) ?? undefined,
       tingkatUrgensi,
       uraianTemuan: uraianTemuan.trim(),
       rekomendasi: rekomendasi.trim(),
       kontakPendamping: kontakPendamping.trim() || undefined,
-      foto: editingId && !photoFile ? (originalSurvey?.foto ?? false) : !!photoFile,
+      foto: originalSurvey?.foto ?? false,
       status,
       createdAt: new Date().toISOString(),
     };
@@ -246,7 +270,7 @@ export function useSurveyForm({
     editingId, surveys, currentUser, selectedProgramId, namaKegiatan, desaKelurahan, tanggal, surveyor,
     uraianTemuan, kategori, kecamatan, detailLokasi, koordinat, kondisi, volume,
     luasVolume, tipeKonstruksi, estimasiBiaya, tingkatUrgensi,
-    rekomendasi, kontakPendamping, status, photoFile,
+    rekomendasi, kontakPendamping, status,
   ]);
 
   return {
@@ -276,6 +300,7 @@ export function useSurveyForm({
     koordinat,
     setKoordinat,
     isGettingLocation,
+    locationError,
     setIsGettingLocation,
     kondisi,
     setKondisi,

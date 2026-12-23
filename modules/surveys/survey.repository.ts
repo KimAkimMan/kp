@@ -16,7 +16,14 @@ export const surveyInclude = {
   program: true,
   surveyorUser: { select: publicUserSelect },
   programLinks: { select: { programId: true, relationType: true } },
+  _count: { select: { photos: true } },
 } as const;
+
+// Legacy rows may have foto=true even if the original upload failed.
+export function withSurveyEvidence<T extends { fotoUrl: string | null; _count: { photos: number } }>(row: T) {
+  const { _count, ...survey } = row;
+  return { ...survey, foto: Boolean(survey.fotoUrl || _count?.photos) };
+}
 
 export const surveyRepository = {
   async findMany(filters: SurveyListFilters = {}) {
@@ -50,18 +57,19 @@ export const surveyRepository = {
       }),
       prisma.fieldSurvey.count({ where }),
     ]);
-    return { items, total };
+    return { items: items.map(withSurveyEvidence), total };
   },
 
-  findById(id: string) {
-    return prisma.fieldSurvey.findFirst({
+  async findById(id: string) {
+    const row = await prisma.fieldSurvey.findFirst({
       where: { id, deletedAt: null },
       include: surveyInclude,
     });
+    return row && withSurveyEvidence(row);
   },
 
-  create(input: SurveyInput, id: string) {
-    return prisma.fieldSurvey.create({
+  async create(input: SurveyInput, id: string) {
+    const row = await prisma.fieldSurvey.create({
       data: {
         id,
         kodeSurvey: input.kodeSurvey,
@@ -87,27 +95,14 @@ export const surveyRepository = {
         uraianTemuan: input.uraianTemuan,
         rekomendasi: input.rekomendasi,
         kontakPendamping: input.kontakPendamping ?? null,
-        foto: input.foto ?? false,
+        foto: Boolean(input.fotoUrl),
         fotoUrl: input.fotoUrl ?? null,
         status: input.status,
         submittedAt: canReviewSurvey(input.status) ? new Date() : null,
       },
       include: surveyInclude,
     });
-  },
-
-  update(id: string, input: Partial<SurveyInput>) {
-    return prisma.fieldSurvey.update({
-      where: { id },
-      data: {
-        ...(input.kodeSurvey === undefined ? {} : { kodeSurvey: input.kodeSurvey }),
-        ...(input.tanggal === undefined ? {} : { tanggal: new Date(input.tanggal) }),
-        ...Object.fromEntries(
-          Object.entries(input).filter(([key]) => !["id", "kodeSurvey", "tanggal"].includes(key)),
-        ),
-      },
-      include: surveyInclude,
-    });
+    return withSurveyEvidence(row);
   },
 
   delete(id: string) {

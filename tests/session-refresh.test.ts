@@ -3,7 +3,7 @@ import { ApiClientError } from "@/lib/api/client";
 import { readSessionUser } from "@/app/utils/session";
 import { useAppData } from "@/app/hooks/useAppData";
 import { isAdviceForOperator } from "@/app/utils/helpers";
-import { mapApiSurveyToSurvey } from "@/app/utils/api-mappers";
+import { mapApiProgramToProgram, mapApiSurveyToSurvey } from "@/app/utils/api-mappers";
 import type { AdviceRecord, User } from "@/app/types";
 
 const api = vi.hoisted(() => ({
@@ -168,6 +168,22 @@ describe("shared data across roles", () => {
     await vi.advanceTimersByTimeAsync(0);
     expect(hooks.writes.flat()).toContainEqual(expect.objectContaining({ nama: "Data terbaru" }));
     expect(hooks.writes.flat()).not.toContainEqual(expect.objectContaining({ nama: "Data lama" }));
+  });
+
+  it("keeps the program from a successful POST when refresh fails and a stale poll resolves", async () => {
+    const row = { id: 1, realisasi: 0, target: 100 };
+    api.programs.mockResolvedValueOnce(page([row, { id: 2 }]));
+    const state = await useTestData();
+    let finish!: (value: unknown) => void;
+    api.programs.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+    const pending = state.refreshPrograms();
+    hooks.writes = [];
+    api.programs.mockRejectedValueOnce(new TypeError("offline"));
+    const saved = mapApiProgramToProgram({ ...row, realisasi: 20, histories: [{ id: 3, nilai: 20 }] });
+    await expect(state.syncSavedProgram(saved)).resolves.toBeUndefined();
+    finish(page([row]));
+    await pending;
+    expect(hooks.writes).toEqual([[saved, expect.objectContaining({ id: 2 })], "failed"]);
   });
 
   it("keeps a submitted survey when a stale draft arrives after a failed reload", async () => {

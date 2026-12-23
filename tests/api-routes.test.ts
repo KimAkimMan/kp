@@ -147,6 +147,15 @@ async function expectAuthFailure(handler: () => Promise<Response>, status = 401)
 }
 
 describe("API route contracts", () => {
+  it("rejects non-object JSON before reading progress actions or setting the surveyor", async () => {
+    state.user.role = "OPERATOR";
+    const survey = await surveysRoute.POST(request("/api/surveys", "POST", null));
+    const progress = await progressRoute.POST(request("/api/programs/1/progress", "POST", null), context);
+    expect([survey.status, progress.status]).toEqual([400, 400]);
+    expect(programActions.addProgress).not.toHaveBeenCalled();
+    expect(serviceMethods.create).not.toHaveBeenCalled();
+  });
+
   beforeEach(() => {
     state.auth = "valid";
     state.user.role = "ADMIN";
@@ -232,6 +241,7 @@ describe("API route contracts", () => {
       usersRoute.POST(request("/api/users", "POST", {})),
       programsRoute.POST(request("/api/programs", "POST", {})),
       surveysRoute.POST(request("/api/surveys", "POST", {})),
+      verifyRoute.POST(request("/api/surveys/1/verify", "POST", {}), context),
       progressRoute.POST(request("/api/programs/1/progress", "POST", {}), context),
       costsRoute.POST(request("/api/programs/1/costs", "POST", {}), context),
       convertRoute.POST(request("/api/surveys/1/convert", "POST", {}), context),
@@ -272,7 +282,7 @@ describe("API route contracts", () => {
         status: "DRAFT",
       })), 201],
       [surveyRoute.PATCH(request("/api/surveys/1", "PATCH", { status: "SELESAI_SURVEY" }), context), 200],
-      [verifyRoute.POST(request("/api/surveys/1/verify", "POST", {}), context), 200],
+      [verifyRoute.POST(request("/api/surveys/1/verify", "POST", { expectedUpdatedAt: "2026-12-23T00:00:00.000Z" }), context), 200],
       [convertRoute.POST(request("/api/surveys/1/convert", "POST", {
         kode: "P-002", periode: "2026", satuan: "KM", target: 1, pagu: 1000,
       }), context), 201],
@@ -389,6 +399,21 @@ describe("API route contracts", () => {
     ));
     expect(invalid.status).toBe(400);
     expect(invalid.body.error).toMatchObject({ code: "VALIDATION_ERROR" });
+  });
+
+  it("passes progress operation keys and completion photo references to the locked actions", async () => {
+    const report = request("/api/programs/1/progress", "POST", {
+      tanggal: "2026-10-20", tahap: "Test", nilai: 1, satuan: "M",
+      keterangan: "Test", status: "SEDANG_DIKERJAKAN",
+    });
+    report.headers.set("Idempotency-Key", "report-1");
+    expect((await progressRoute.POST(report, context)).status).toBe(201);
+    expect(programActions.addProgress).toHaveBeenCalledWith(1, expect.objectContaining({ nilai: 1 }), 7, "Penguji", "report-1");
+    expect((await completeRoute.POST(request("/api/programs/1/complete", "POST", { foto: true }), context)).status).toBe(400);
+    expect(programActions.markComplete).not.toHaveBeenCalled();
+    const storageKey = "progress/1/photos/7/foto.jpg";
+    expect((await completeRoute.POST(request("/api/programs/1/complete", "POST", { foto: true, storageKey }), context)).status).toBe(200);
+    expect(programActions.markComplete).toHaveBeenCalledWith(1, 7, "Penguji", storageKey);
   });
 
   it("melindungi invarian bisnis: cap realisasi, sisa pagu, status terminal", async () => {

@@ -991,7 +991,10 @@ export interface paths {
         post: {
             parameters: {
                 query?: never;
-                header?: never;
+                header?: {
+                    /** @description Pakai ID yang sama hanya saat mengirim ulang operasi yang sama. */
+                    "Idempotency-Key"?: components["parameters"]["OperationKey"];
+                };
                 path?: never;
                 cookie?: never;
             };
@@ -1003,6 +1006,28 @@ export interface paths {
             responses: {
                 /** @description Program dibuat */
                 201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: {
+                                program: components["schemas"]["Program"];
+                                /** @constant */
+                                created: true;
+                            };
+                        };
+                    };
+                };
+                /** @description Data kegiatan tidak valid */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Kode sudah digunakan atau permintaan masih diproses */
+                409: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -1132,7 +1157,9 @@ export interface paths {
         parameters: {
             query?: never;
             header?: never;
-            path?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
             cookie?: never;
         };
         /** Daftar progres */
@@ -1140,7 +1167,9 @@ export interface paths {
             parameters: {
                 query?: never;
                 header?: never;
-                path?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
                 cookie?: never;
             };
             requestBody?: never;
@@ -1155,21 +1184,55 @@ export interface paths {
             };
         };
         put?: never;
+        /** @description Kunci pengiriman laporan berlaku per kegiatan dan pelapor. Gunakan aksi unggah terpisah untuk menyiapkan foto. */
         post: {
             parameters: {
                 query?: never;
-                header?: never;
-                path?: never;
+                header?: {
+                    /** @description Pakai ID yang sama hanya saat mengirim ulang operasi yang sama. */
+                    "Idempotency-Key"?: components["parameters"]["OperationKey"];
+                };
+                path: {
+                    id: components["parameters"]["Id"];
+                };
                 cookie?: never;
             };
             requestBody: {
                 content: {
-                    "application/json": components["schemas"]["ProgressInput"];
+                    "application/json": components["schemas"]["ProgressInput"] | components["schemas"]["PresignUpload"] | (components["schemas"]["CompletedUpload"] & {
+                        /** @constant */
+                        action: "complete";
+                    }) | {
+                        /** @constant */
+                        action: "discard";
+                        storageKeys: string[];
+                    };
                 };
             };
             responses: {
-                /** @description Progres dicatat */
+                /** @description URL unggahan dibuat atau draf dibuang */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Progres atau metadata foto dicatat */
                 201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Data progres tidak valid */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Konflik kondisi kegiatan, foto atau kunci pengiriman */
+                409: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -1187,7 +1250,9 @@ export interface paths {
         parameters: {
             query?: never;
             header?: never;
-            path?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
             cookie?: never;
         };
         /** Daftar biaya */
@@ -1195,7 +1260,9 @@ export interface paths {
             parameters: {
                 query?: never;
                 header?: never;
-                path?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
                 cookie?: never;
             };
             requestBody?: never;
@@ -1210,21 +1277,48 @@ export interface paths {
             };
         };
         put?: never;
+        /** @description Untuk bukti opsional, minta URL dengan action presign, unggah berkas dengan PUT lalu sertakan document saat mengajukan biaya. Gunakan kunci pengiriman hanya untuk pengajuan akhir. */
         post: {
             parameters: {
                 query?: never;
-                header?: never;
-                path?: never;
+                header?: {
+                    /** @description Pakai ID yang sama hanya saat mengirim ulang operasi yang sama. */
+                    "Idempotency-Key"?: components["parameters"]["OperationKey"];
+                };
+                path: {
+                    id: components["parameters"]["Id"];
+                };
                 cookie?: never;
             };
             requestBody: {
                 content: {
-                    "application/json": components["schemas"]["CostInput"];
+                    "application/json": components["schemas"]["CostInput"] | components["schemas"]["PresignUpload"];
                 };
             };
             responses: {
-                /** @description Biaya dicatat */
+                /** @description URL unggahan dibuat */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Biaya diajukan */
                 201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Data biaya tidak valid */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Kondisi kegiatan atau bukti biaya tidak sesuai */
+                409: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -1242,22 +1336,48 @@ export interface paths {
         parameters: {
             query?: never;
             header?: never;
-            path?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
             cookie?: never;
         };
         get?: never;
         put?: never;
+        /** @description Untuk penyelesaian dengan foto, kirim kembali storageKey yang sama saat mencoba ulang. Kunci header dipakai untuk permintaan tanpa badan. */
         post: {
             parameters: {
                 query?: never;
-                header?: never;
-                path?: never;
+                header?: {
+                    /** @description Pakai ID yang sama hanya saat mengirim ulang operasi yang sama. */
+                    "Idempotency-Key"?: components["parameters"]["OperationKey"];
+                };
+                path: {
+                    id: components["parameters"]["Id"];
+                };
                 cookie?: never;
             };
-            requestBody?: never;
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["CompleteInput"];
+                };
+            };
             responses: {
                 /** @description Program selesai */
                 200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Bukti tidak valid */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Kegiatan terkunci, belum dimulai, belum siap atau biaya menunggu keputusan */
+                409: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -1414,7 +1534,9 @@ export interface paths {
         parameters: {
             query?: never;
             header?: never;
-            path?: never;
+            path: {
+                id: components["parameters"]["StringId"];
+            };
             cookie?: never;
         };
         get?: never;
@@ -1423,13 +1545,35 @@ export interface paths {
             parameters: {
                 query?: never;
                 header?: never;
-                path?: never;
+                path: {
+                    id: components["parameters"]["StringId"];
+                };
                 cookie?: never;
             };
-            requestBody?: never;
+            requestBody: {
+                content: {
+                    "application/json": {
+                        expectedUpdatedAt: components["schemas"]["SurveyVersion"];
+                    };
+                };
+            };
             responses: {
-                /** @description Survey diverifikasi */
+                /** @description Survei diverifikasi */
                 200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Versi atau ukuran tidak valid */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Survei telah berubah. Baca ulang sebelum memutuskan. */
+                409: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -1548,6 +1692,13 @@ export interface paths {
             responses: {
                 /** @description Arahan dibuat */
                 201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Kegiatan belum ditugaskan atau pengelola berubah */
+                409: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -1684,7 +1835,11 @@ export interface paths {
         };
         get: {
             parameters: {
-                query?: never;
+                query?: {
+                    status?: components["parameters"]["Status"];
+                    periode?: string;
+                    kecamatan?: string;
+                };
                 header?: never;
                 path?: never;
                 cookie?: never;
@@ -1696,7 +1851,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["ReportSummary"];
+                        };
+                    };
                 };
             };
         };
@@ -2212,6 +2371,7 @@ export interface paths {
             requestBody: {
                 content: {
                     "application/json": {
+                        expectedUpdatedAt: components["schemas"]["SurveyVersion"];
                         /** @enum {string} */
                         decision: "DISETUJUI" | "DITOLAK" | "PERLU_REVISI";
                         /** @description Alasan wajib dan tidak boleh kosong untuk DITOLAK atau PERLU_REVISI. */
@@ -2220,8 +2380,22 @@ export interface paths {
                 };
             };
             responses: {
-                /** @description Review survey dicatat */
+                /** @description Review survei dicatat */
                 200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Data keputusan tidak valid */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Survei telah berubah. Baca ulang sebelum memutuskan. */
+                409: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -2502,6 +2676,12 @@ export interface components {
             /** Format: date-time */
             updatedAt?: string;
         };
+        ScheduleDate: string | null;
+        /**
+         * Format: date-time
+         * @description Salin updatedAt persis dari versi survei yang ditinjau.
+         */
+        SurveyVersion: string;
         Program: {
             id?: number;
             kode?: string;
@@ -2518,8 +2698,18 @@ export interface components {
             status?: "BELUM_DIKERJAKAN" | "SEDANG_DIKERJAKAN" | "SELESAI_DIKERJAKAN";
             pagu?: number;
             penggunaan?: number;
+            operatorPengelolaId?: number | null;
+            /** Format: date-time */
+            tanggalMulai?: string | null;
+            /**
+             * Format: date-time
+             * @description Jadwal selesai. Waktu penyelesaian aktual ada pada riwayat.
+             */
+            tanggalSelesai?: string | null;
         };
         Survey: {
+            /** Format: date-time */
+            updatedAt: string;
             id?: string;
             kodeSurvey?: string;
             /** Format: date-time */
@@ -2593,6 +2783,11 @@ export interface components {
             /** @description Alias target kanonis; nilainya harus sama bila keduanya dikirim. */
             targetVolume?: number;
             operatorPengelolaId?: number | null;
+            panjang?: number | null;
+            lebarJalan?: number | null;
+            tinggi?: number | null;
+            tanggalMulai?: components["schemas"]["ScheduleDate"];
+            tanggalSelesai?: components["schemas"]["ScheduleDate"];
         };
         ProgramUpdateInput: {
             nama?: string;
@@ -2616,16 +2811,15 @@ export interface components {
             penyedia?: string | null;
             direktur?: string | null;
             noKontrak?: string | null;
-            /** Format: date */
-            tanggalMulai?: string | null;
-            /** Format: date */
-            tanggalSelesai?: string | null;
+            tanggalMulai?: components["schemas"]["ScheduleDate"];
+            tanggalSelesai?: components["schemas"]["ScheduleDate"];
             panjang?: number | null;
             lebarJalan?: number | null;
             tinggi?: number | null;
         };
+        /** @description Pengajuan memerlukan satuan dan dimensi atau jumlah positif. Kirim null untuk menghapus nilai opsional. Status foto mengikuti bukti yang tersimpan. */
         SurveyInput: {
-            kodeSurvey: string;
+            kodeSurvey?: string;
             /** Format: date */
             tanggal: string;
             surveyor: string;
@@ -2635,9 +2829,9 @@ export interface components {
             desaKelurahan: string;
             detailLokasi: string;
             /** @enum {string} */
-            kondisi: "BAIK" | "RUSAK_RINGAN" | "RUSAK_SEDANG" | "RUSAK_BERAT";
+            kondisi?: "BAIK" | "RUSAK_RINGAN" | "RUSAK_SEDANG" | "RUSAK_BERAT";
             /** @enum {string} */
-            tingkatUrgensi: "RENDAH" | "SEDANG" | "TINGGI_MENDESAK";
+            tingkatUrgensi?: "RENDAH" | "SEDANG" | "TINGGI_MENDESAK";
             uraianTemuan: string;
             rekomendasi?: string | null;
             panjang?: number | null;
@@ -2645,14 +2839,30 @@ export interface components {
             tinggi?: number | null;
             luasVolume?: number | null;
             satuan?: string | null;
+            koordinat?: string | null;
+            tipeKonstruksi?: string | null;
+            kontakPendamping?: string | null;
+            fotoUrl?: string | null;
+            estimasiBiaya?: number | null;
             /** @enum {string} */
-            status: "DRAFT" | "SELESAI_SURVEY" | "MENUNGGU_VERIFIKASI";
+            status?: "DRAFT" | "SELESAI_SURVEY" | "MENUNGGU_VERIFIKASI";
         };
+        /** @description Pengajuan memerlukan satuan dan dimensi atau jumlah positif. Kirim null untuk menghapus nilai opsional. Status foto mengikuti bukti yang tersimpan. */
         SurveyUpdateInput: {
             kodeSurvey?: string;
             /** Format: date */
             tanggal?: string;
             surveyor?: string;
+            namaKegiatan?: string;
+            kategori?: string;
+            kecamatan?: string;
+            desaKelurahan?: string;
+            detailLokasi?: string;
+            /** @enum {string} */
+            kondisi?: "BAIK" | "RUSAK_RINGAN" | "RUSAK_SEDANG" | "RUSAK_BERAT";
+            /** @enum {string} */
+            tingkatUrgensi?: "RENDAH" | "SEDANG" | "TINGGI_MENDESAK";
+            uraianTemuan?: string;
             /** @description Kirim teks kosong atau null untuk menghapus rekomendasi. Abaikan jika tidak berubah. */
             rekomendasi?: string | null;
             panjang?: number | null;
@@ -2660,6 +2870,11 @@ export interface components {
             tinggi?: number | null;
             luasVolume?: number | null;
             satuan?: string | null;
+            koordinat?: string | null;
+            tipeKonstruksi?: string | null;
+            kontakPendamping?: string | null;
+            fotoUrl?: string | null;
+            estimasiBiaya?: number | null;
             /** @enum {string} */
             status?: "DRAFT" | "SELESAI_SURVEY" | "MENUNGGU_VERIFIKASI";
         };
@@ -2681,9 +2896,30 @@ export interface components {
             nilai: number;
             satuan: string;
             keterangan: string;
+            /** @description Jika true, storageKey wajib disertakan. */
             foto?: boolean;
+            storageKey?: components["schemas"]["PhotoKeys"];
             /** @enum {string} */
-            status: "BELUM_DIKERJAKAN" | "SEDANG_DIKERJAKAN" | "SELESAI_DIKERJAKAN";
+            status: "BELUM_DIKERJAKAN" | "SEDANG_DIKERJAKAN";
+        };
+        /** @description Satu sampai tiga kunci foto progres yang sudah diunggah dan dikonfirmasi, dipisahkan dengan koma. */
+        PhotoKeys: string;
+        CompleteInput: {
+            /** @description Jika true, storageKey wajib disertakan. */
+            foto?: boolean;
+            storageKey?: components["schemas"]["PhotoKeys"];
+        };
+        UploadMetadata: {
+            originalName: string;
+            mimeType: string;
+            fileSize: number;
+        };
+        PresignUpload: components["schemas"]["UploadMetadata"] & {
+            /** @constant */
+            action: "presign";
+        };
+        CompletedUpload: components["schemas"]["UploadMetadata"] & {
+            storageKey: string;
         };
         CostInput: {
             /** Format: date */
@@ -2691,6 +2927,31 @@ export interface components {
             uraian: string;
             nominal: number;
             bukti?: boolean;
+            document?: components["schemas"]["CompletedUpload"];
+        };
+        ReportSummary: {
+            filters: {
+                [key: string]: string;
+            };
+            count: number;
+            byStatus: {
+                status: string;
+                _count: {
+                    _all: number;
+                };
+            }[];
+            totals: {
+                _sum: {
+                    pagu: number | null;
+                    penggunaan: number | null;
+                };
+            };
+            /** @description Volume per satuan. Kilometer dikonversi ke meter. */
+            byUnit: {
+                satuan: string;
+                target: number;
+                realisasi: number;
+            }[];
         };
         ProgramAssignment: {
             id?: number;
@@ -2827,6 +3088,8 @@ export interface components {
     };
     responses: never;
     parameters: {
+        /** @description Pakai ID yang sama hanya saat mengirim ulang operasi yang sama. */
+        OperationKey: string;
         Id: number;
         StringId: string;
         Search: string;

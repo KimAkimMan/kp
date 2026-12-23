@@ -2,10 +2,10 @@
 
 import React, { useState, useMemo } from "react";
 import { Download } from "lucide-react";
-import { Program } from "../types";
+import { sumVolumesByUnit } from "@/lib/report-volume";
+import type { PublicAchievement } from "@/lib/api";
 import { HorizontalPercentageBarChart, HorizontalBarItem } from "./Charts";
-import { formatUnitSymbol } from "../utils/helpers";
-import { downloadAchievementExcel } from "../utils/achievement-export";
+import { getProgramYear, quantity, remTarget } from "../utils/helpers";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -24,13 +24,6 @@ interface CategoryStat {
 }
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
-
-function fmt(n: number, decimals = 0): string {
-  return n.toLocaleString("id-ID", {
-    minimumFractionDigits: decimals,
-    maximumFractionDigits: decimals,
-  });
-}
 
 function fmtPct(n: number): string {
   return n.toLocaleString("id-ID", { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + "%";
@@ -62,93 +55,38 @@ const TRIWULAN_MONTHS: Record<number, number[]> = {
   4: [10, 11, 12],
 };
 
-/**
- * Proportionally scale a program's target to the selected period.
- * For now we use a simple uniform distribution (1/12 per month).
- * A footnote is shown to the user to explain this assumption.
- */
-function scaledTarget(target: number, monthsInPeriod: number): number {
-  return (target / 12) * monthsInPeriod;
-}
-
-/**
- * Estimate how much realisasi falls within a period.
- * Since we don't have per-month realisasi, we scale proportionally
- * (same uniform assumption) – same footnote applies.
- */
-function scaledRealisasi(realisasi: number, monthsInPeriod: number): number {
-  return (realisasi / 12) * monthsInPeriod;
-}
-
-// ─── Main computation ─────────────────────────────────────────────────────────
-
-function computeStats(
-  programs: Program[],
+export function computeStats(
+  programs: PublicAchievement[],
   periodeType: PeriodeType,
-): { stats: CategoryStat[]; isProportional: boolean } {
-  const isAnnual = periodeType === "tahunan";
-  let monthsInPeriod = 12;
-  if (periodeType === "bulanan") monthsInPeriod = 1;
-  if (periodeType === "triwulan") monthsInPeriod = 3;
-
-  const isProportional = !isAnnual;
-
-  // Group programs by (kategori, satuan)
-  const groupMap = new Map<string, { target: number; realisasi: number }>();
-
-  for (const p of programs) {
-    const unitSymbol = formatUnitSymbol(p.satuan);
-    const key = `${p.kategori}|||${unitSymbol}`;
-    const existing = groupMap.get(key) ?? { target: 0, realisasi: 0 };
-
-    const t = isAnnual ? p.target : scaledTarget(p.target, monthsInPeriod);
-    const r = isAnnual ? p.realisasi : scaledRealisasi(p.realisasi, monthsInPeriod);
-
-    groupMap.set(key, {
-      target: existing.target + t,
-      realisasi: existing.realisasi + r,
-    });
+  year: string,
+): CategoryStat[] {
+  const categories = new Map<string, PublicAchievement[]>();
+  for (const program of programs) {
+    if (!year || getProgramYear(program) !== year) continue;
+    const rows = categories.get(program.kategori) ?? [];
+    rows.push(program);
+    categories.set(program.kategori, rows);
   }
 
+  // Apply the estimate once, after combining the annual volumes in compatible units.
+  const divisor = periodeType === "bulanan" ? 12 : periodeType === "triwulan" ? 4 : 1;
   const stats: CategoryStat[] = [];
-
-  for (const [key, { target, realisasi }] of groupMap.entries()) {
-    const [kategori, satuan] = key.split("|||");
-
-    if (target <= 0) {
-      // No target – still surface but mark as "-"
+  for (const [kategori, rows] of categories) {
+    for (const { satuan, target, realisasi } of sumVolumesByUnit(rows)) {
+      const persentase = target > 0 ? (realisasi / target) * 100 : -1;
       stats.push({
         kategori,
         satuan,
-        target: 0,
-        realisasi,
-        sisa: 0,
-        persentase: -1,
-        clampedPersentase: 0,
-        status: "Tertinggal",
-        color: "#BD493B",
+        target: target / divisor,
+        realisasi: realisasi / divisor,
+        sisa: remTarget({ target, realisasi }) / divisor,
+        persentase,
+        clampedPersentase: Math.max(0, Math.min(100, persentase)),
+        ...resolveStatus(persentase),
       });
-      continue;
     }
-
-    const rawPct = (realisasi / target) * 100;
-    const sisa = Math.max(0, target - realisasi);
-    const { status, color } = resolveStatus(rawPct);
-
-    stats.push({
-      kategori,
-      satuan,
-      target,
-      realisasi,
-      sisa,
-      persentase: rawPct,
-      clampedPersentase: Math.min(100, rawPct),
-      status,
-      color,
-    });
   }
-
-  return { stats, isProportional };
+  return stats;
 }
 
 function overallPct(stats: CategoryStat[]): number {
@@ -158,66 +96,53 @@ function overallPct(stats: CategoryStat[]): number {
   return sum / withTarget.length;
 }
 
-// ─── CSV Export ───────────────────────────────────────────────────────────────
-
-function exportExcel(stats: CategoryStat[], periodeTitle: string, periodeLabel: string) {
-  void downloadAchievementExcel(stats, periodeTitle, periodeLabel);
+async function exportExcel(stats: CategoryStat[], periodeTitle: string, periodeLabel: string) {
+  const { downloadAchievementExcel } = await import("../utils/achievement-export");
+  await downloadAchievementExcel(stats, periodeTitle, periodeLabel);
 }
-
-
-// ─── Component ────────────────────────────────────────────────────────────────
 
 interface Props {
-  programs: Program[];
+  programs: PublicAchievement[];
+  yearFilter?: string;
+  onYearChange?: (year: string) => void;
 }
 
-const AVAILABLE_YEARS = [2025, 2026, 2027];
-
-export const PimpinanAchievementSection: React.FC<Props> = ({ programs }) => {
-  // Period filter state (inisiialisasi dengan tanggal sekarang tanpa useEffect)
+export const PimpinanAchievementSection: React.FC<Props> = ({ programs, yearFilter, onYearChange }) => {
   const now = new Date();
   const [periodeType, setPeriodeType] = useState<PeriodeType>("tahunan");
-  const [selectedYear, setSelectedYear] = useState(now.getFullYear());
+  const [dashboardYear, setDashboardYear] = useState("");
   const [selectedMonth, setSelectedMonth] = useState(now.getMonth() + 1);
   const [selectedTriwulan, setSelectedTriwulan] = useState(Math.ceil((now.getMonth() + 1) / 3));
 
-  // ── Derived ──────────────────────────────────────────────────────────────
-  const { stats, isProportional } = useMemo(
-    () => computeStats(programs, periodeType),
-    [programs, periodeType]
+  const chosenYear = yearFilter ?? dashboardYear;
+  const years = useMemo(() => {
+    const options = new Set(programs.map(getProgramYear).filter(Boolean));
+    if (chosenYear) options.add(chosenYear);
+    return Array.from(options).sort().reverse();
+  }, [programs, chosenYear]);
+  const currentYear = String(now.getFullYear());
+  const selectedYear = chosenYear || (years.includes(currentYear) ? currentYear : years[0] ?? "");
+  const stats = useMemo(
+    () => computeStats(programs, periodeType, selectedYear),
+    [programs, periodeType, selectedYear]
   );
-
   const overall = useMemo(() => overallPct(stats), [stats]);
-
-  const chartItems: HorizontalBarItem[] = useMemo(
-    () =>
-      stats
-        .filter((s) => s.persentase >= 0)
-        .map((s) => ({
-          kategori: s.kategori,
-          satuan: s.satuan,
-          persentase: s.persentase,
-          target: s.target,
-          realisasi: s.realisasi,
-          sisa: s.sisa,
-          status: s.status,
-          color: s.color,
-        })),
-    [stats]
-  );
+  const chartItems: HorizontalBarItem[] = useMemo(() =>
+    stats.filter((s) => s.persentase >= 0).sort((a, b) => b.persentase - a.persentase), [stats]);
+  const isProportional = periodeType !== "tahunan";
 
   // Label for download filename
   const periodeLabel = useMemo(() => {
     if (periodeType === "tahunan") return `Tahunan_${selectedYear}`;
-    if (periodeType === "triwulan") return `TW${selectedTriwulan}_${selectedYear}`;
-    return `${MONTHS_ID[selectedMonth - 1]}_${selectedYear}`;
+    if (periodeType === "triwulan") return `Estimasi_TW${selectedTriwulan}_${selectedYear}`;
+    return `Estimasi_${MONTHS_ID[selectedMonth - 1]}_${selectedYear}`;
   }, [periodeType, selectedYear, selectedMonth, selectedTriwulan]);
 
   // Human-readable periode title
   const periodeTitle = useMemo(() => {
     if (periodeType === "tahunan") return `Tahun ${selectedYear}`;
-    if (periodeType === "triwulan") return `Triwulan ${selectedTriwulan} – ${selectedYear}`;
-    return `${MONTHS_ID[selectedMonth - 1]} ${selectedYear}`;
+    if (periodeType === "triwulan") return `Estimasi Triwulan ${selectedTriwulan} – ${selectedYear}`;
+    return `Estimasi ${MONTHS_ID[selectedMonth - 1]} ${selectedYear}`;
   }, [periodeType, selectedYear, selectedMonth, selectedTriwulan]);
 
   // ── Render ────────────────────────────────────────────────────────────────
@@ -237,6 +162,7 @@ export const PimpinanAchievementSection: React.FC<Props> = ({ programs }) => {
         </div>
 
         <button
+          disabled={!hasData}
           onClick={() => exportExcel(stats, periodeTitle, periodeLabel)}
           className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold bg-white text-[#1E4E8C] border border-[#C5DCEB] hover:bg-[#E8F2F8] transition shadow-xs shrink-0"
         >
@@ -267,6 +193,7 @@ export const PimpinanAchievementSection: React.FC<Props> = ({ programs }) => {
         {/* Triwulan selector */}
         {periodeType === "triwulan" && (
           <select
+            aria-label="Triwulan pencapaian"
             value={selectedTriwulan}
             onChange={(e) => setSelectedTriwulan(Number(e.target.value))}
             className="border border-[#CCD9E4] rounded-xl px-3 py-2 text-xs bg-white text-[#18304B] font-semibold"
@@ -283,6 +210,7 @@ export const PimpinanAchievementSection: React.FC<Props> = ({ programs }) => {
         {/* Month selector */}
         {periodeType === "bulanan" && (
           <select
+            aria-label="Bulan pencapaian"
             value={selectedMonth}
             onChange={(e) => setSelectedMonth(Number(e.target.value))}
             className="border border-[#CCD9E4] rounded-xl px-3 py-2 text-xs bg-white text-[#18304B] font-semibold"
@@ -297,11 +225,13 @@ export const PimpinanAchievementSection: React.FC<Props> = ({ programs }) => {
 
         {/* Year selector */}
         <select
+          aria-label="Tahun pencapaian"
+          disabled={years.length === 0}
           value={selectedYear}
-          onChange={(e) => setSelectedYear(Number(e.target.value))}
+          onChange={(e) => (onYearChange ?? setDashboardYear)(e.target.value)}
           className="border border-[#CCD9E4] rounded-xl px-3 py-2 text-xs bg-white text-[#18304B] font-semibold"
         >
-          {AVAILABLE_YEARS.map((y) => (
+          {years.map((y) => (
             <option key={y} value={y}>
               {y}
             </option>
@@ -312,7 +242,7 @@ export const PimpinanAchievementSection: React.FC<Props> = ({ programs }) => {
       {/* ── Proportional note ── */}
       {isProportional && (
         <p className="text-[11px] text-[#65778B] bg-[#F6F9FB] border border-[#E1E9F0] rounded-xl px-4 py-2.5">
-          <strong>Catatan:</strong> Target dan realisasi pada periode ini dihitung secara proporsional rata per bulan dari nilai tahunan, karena data bulanan terperinci belum tersedia.
+          Estimasi ini membagi target dan realisasi tahunan secara merata untuk setiap bulan.
         </p>
       )}
 
@@ -331,7 +261,7 @@ export const PimpinanAchievementSection: React.FC<Props> = ({ programs }) => {
               <span className="text-3xl font-extrabold text-[#1E4E8C]">
                 {fmtPct(overall)}
               </span>
-              <span className="text-xs text-[#65778B]">rata-rata sederhana (maks. 100% per kategori)</span>
+              <span className="text-xs text-[#65778B]">rata-rata sederhana (maks. 100% per kategori dan satuan)</span>
             </div>
 
             {/* Per-unit pills */}
@@ -402,13 +332,13 @@ export const PimpinanAchievementSection: React.FC<Props> = ({ programs }) => {
                       </td>
                       <td className="p-3 text-[#65778B]">{s.satuan}</td>
                       <td className="p-3 text-right text-[#18304B]">
-                        {s.target > 0 ? fmt(s.target, s.target % 1 !== 0 ? 2 : 0) : "—"}
+                        {s.target > 0 ? quantity(s.target) : "—"}
                       </td>
                       <td className="p-3 text-right text-[#18304B]">
-                        {fmt(s.realisasi, s.realisasi % 1 !== 0 ? 2 : 0)}
+                        {quantity(s.realisasi)}
                       </td>
                       <td className="p-3 text-right text-[#18304B]">
-                        {s.target > 0 ? fmt(s.sisa, s.sisa % 1 !== 0 ? 2 : 0) : "—"}
+                        {s.target > 0 ? quantity(s.sisa) : "—"}
                       </td>
                       <td className="p-3 text-right font-bold" style={{ color: s.color }}>
                         {s.persentase < 0 ? "—" : fmtPct(s.persentase)}

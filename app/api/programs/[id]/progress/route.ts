@@ -10,6 +10,7 @@ import { programProgressService } from "@/modules/programs/program-progress.serv
 import { programService } from "@/modules/programs/program.service";
 import { operationRateLimiter } from "@/modules/auth/rate-limit";
 import { ApiError } from "@/lib/http/api-error";
+import { parseJsonObject } from "@/lib/validation";
 import type { AuthenticatedUser } from "@/modules/auth/auth.types";
 
 type Context = { params: Promise<{ id: string }> };
@@ -32,7 +33,7 @@ export async function POST(request: NextRequest, context: Context) {
         throw new ApiError("RATE_LIMITED", "Terlalu banyak request. Coba lagi nanti.", 429);
       }
       const programId = parsePositiveId((await context.params).id);
-      const body = (await parseRequestBody(request)) as Record<string, unknown>;
+      const body = parseJsonObject(await parseRequestBody(request));
       const action = body.action;
 
       // 1. Presign upload URL untuk foto progres (direct ke object storage, bypass server)
@@ -48,13 +49,12 @@ export async function POST(request: NextRequest, context: Context) {
       if (action === "complete") {
         await programService.assertCanEdit(programId, user);
         const input = parseCompletedUploadInput(body);
-        const raw = body as Record<string, unknown>;
         return successResponse(
           await programProgressService.completeDirect(
             programId,
             {
               ...input,
-              caption: typeof raw.caption === "string" ? raw.caption.trim() : null,
+              caption: typeof body.caption === "string" ? body.caption.trim() : null,
             },
             user,
           ),
@@ -71,17 +71,17 @@ export async function POST(request: NextRequest, context: Context) {
         return successResponse(await programProgressService.discardDrafts(programId, storageKeys, user));
       }
 
-      // 3. Default: buat laporan progres baru
-      await programService.assertCanEdit(programId, user);
+      // Untuk kiriman ulang, periksa pengelola dan hasil sebelumnya di bawah lock.
+      const operationId = request.headers.get("Idempotency-Key");
+      if (!operationId) await programService.assertCanEdit(programId, user);
       const result = await programActions.addProgress(
         programId,
         parseProgressInput(body),
         user.id,
         user.nama,
+        operationId,
       );
       return successResponse(result, 201);
     },
-    undefined,
-    { idempotencyScope: { method: "POST", path: "/api/programs/[id]/progress" } },
   );
 }

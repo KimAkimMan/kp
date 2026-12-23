@@ -1,5 +1,6 @@
 "use client";
 
+import { createOperationId } from "@/lib/api/operation-id";
 import { useDraft } from "@/app/components/ui/ConfirmationProvider";
 
 import React, { useState } from "react";
@@ -10,16 +11,19 @@ import { parseRupiah, validateRupiah } from "../../utils/money";
 import { CurrencyInput } from "../ui/CurrencyInput";
 import { ModalFrame } from "./ModalFrame";
 
+export interface CostSubmission {
+  tanggal: string;
+  tahap: string;
+  uraian: string;
+  nominal: number;
+  proof?: File;
+  idempotencyKey: string;
+}
+
 interface CostModalProps {
   program: Program;
   onClose: () => void;
-  onSave: (cost: {
-    tanggal: string;
-    tahap: string;
-    uraian: string;
-    nominal: number;
-    hasProof: boolean;
-  }) => void;
+  onSave: (cost: CostSubmission) => void;
 }
 
 export const CostModal: React.FC<CostModalProps> = ({
@@ -31,12 +35,13 @@ export const CostModal: React.FC<CostModalProps> = ({
   const [tahap, setTahap] = useState("");
   const [uraian, setUraian] = useState("");
   const [nominal, setNominal] = useState("");
-  const [hasProof, setHasProof] = useState(false);
+  const [proof, setProof] = useState<File>();
+  const pending = React.useRef<{ payload: string; proof?: File; key: string } | null>(null);
   const [error, setError] = useState("");
 
   const sisa = remBudget(program);
 
-  const close = useDraft([tanggal, tahap, uraian, nominal, hasProof], onClose);
+  const close = useDraft([tanggal, tahap, uraian, nominal, proof?.name], onClose);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -51,17 +56,26 @@ export const CostModal: React.FC<CostModalProps> = ({
     }
     const amount = parseRupiah(nominal) ?? 0;
 
+    if (amount <= 0) {
+      setError("Nominal biaya harus lebih dari nol.");
+      return;
+    }
+    const payload = JSON.stringify([tanggal, tahap.trim(), uraian.trim(), amount]);
+    if (pending.current?.payload !== payload || pending.current.proof !== proof) {
+      pending.current = { payload, proof, key: createOperationId() };
+    }
     onSave({
       tanggal,
       tahap: tahap.trim(),
       uraian: uraian.trim(),
       nominal: amount,
-      hasProof,
+      proof,
+      idempotencyKey: pending.current.key,
     });
   };
 
   return (
-    <ModalFrame title="Catat Penggunaan Biaya Kegiatan" onClose={close}>
+    <ModalFrame title="Ajukan Biaya Kegiatan" onClose={close}>
       <form onSubmit={handleSubmit} className="space-y-4">
         <div className="bg-[#F6FBFD] p-3.5 rounded-xl border border-[#D6E5EC] text-xs">
           <p className="text-[#65778B] m-0">Sisa pagu anggaran kegiatan ini:</p>
@@ -126,8 +140,8 @@ export const CostModal: React.FC<CostModalProps> = ({
             </label>
             <input
               type="file"
-              accept="image/*,.pdf"
-              onChange={(e) => setHasProof(Boolean(e.target.files?.length))}
+              accept="image/jpeg,image/png,application/pdf"
+              onChange={(e) => setProof(e.target.files?.[0])}
               className="w-full border border-[#CCD9E4] rounded-xl px-3 py-1.5 text-xs bg-white file:mr-2 file:py-1 file:px-2.5 file:rounded-md file:border-0 file:text-xs file:font-semibold file:bg-[#EDF4F8] file:text-[#1E4E8C]"
             />
           </div>
@@ -151,7 +165,7 @@ export const CostModal: React.FC<CostModalProps> = ({
             type="submit"
             className="px-5 py-2.5 rounded-xl text-sm font-bold bg-[#1E4E8C] text-white hover:bg-[#143965]"
           >
-            Simpan Biaya
+            Ajukan Biaya
           </button>
         </div>
       </form>

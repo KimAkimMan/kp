@@ -87,35 +87,12 @@ export const programService = {
   },
 
   async create(input: CreateProgramInput, createdById: number) {
-    const result = await programRepository.create({ ...input, createdById });
-    if (!result.isDuplicate) {
-      await prisma.auditLog.create({
-        data: {
-          userId: createdById,
-          action: "CREATE",
-          entity: "Program",
-          entityId: String(result.program.id),
-          details: { kode: input.kode, nama: input.nama },
-        },
-      });
-    }
-    return { program: toFlatProgram(result.program), created: !result.isDuplicate };
+    const program = await programRepository.create({ ...input, createdById });
+    return { program: toFlatProgram(program), created: true };
   },
 
   async upsert(input: CreateProgramInput, createdById: number) {
-    const { program, created } = await programRepository.upsertByKode(
-      input,
-      createdById,
-    );
-    await prisma.auditLog.create({
-      data: {
-        userId: createdById,
-        action: created ? "CREATE" : "UPDATE",
-        entity: "Program",
-        entityId: String(program.id),
-        details: { kode: input.kode, nama: input.nama, created },
-      },
-    });
+    const { program, created } = await programRepository.upsertByKode(input, createdById);
     return { program: toFlatProgram(program), created };
   },
 
@@ -211,15 +188,6 @@ export const programService = {
     normalizeProgramMutation(input, existing);
 
     const result = await programRepository.update(id, input, user.id);
-    await prisma.auditLog.create({
-      data: {
-        userId: user.id,
-        action: "UPDATE",
-        entity: "Program",
-        entityId: String(id),
-        details: input,
-      },
-    });
     return toFlatProgram(result);
   },
 

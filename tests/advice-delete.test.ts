@@ -59,3 +59,38 @@ describe("deleting an advice record", () => {
     await expect(adviceService.remove("msg", leader)).rejects.toThrow("transaction failed");
   });
 });
+
+describe("binding advice to the active assignment", () => {
+  const message = {
+    idKegiatan: 3, namaKegiatan: "Nama lama", pimpinanId: leader.id, identitasPimpinan: leader.nama,
+    operatorPenerima: "Nama lama", isi: "Periksa lokasi",
+  };
+  function setup(operatorPengelolaId: number | null) {
+    const tx = {
+      $queryRawUnsafe: vi.fn().mockResolvedValue([{ id: operatorPengelolaId }]),
+      program: { findFirst: vi.fn().mockResolvedValue({ id: 3, nama: "Jalan desa", operatorPengelolaId }) },
+      user: { findFirst: vi.fn().mockResolvedValue({ id: 7, nama: "Petugas A", role: "OPERATOR" }) },
+      adviceRecord: { create: vi.fn().mockImplementation(({ data }) => data) },
+    };
+    db.transaction.mockImplementation((fn) => fn(tx));
+    return tx;
+  }
+  it.each([[null, "PROGRAM_UNASSIGNED"], [8, "ASSIGNMENT_CHANGED"]] as const)("blocks outdated recipients when the current owner is %s", async (owner, code) => {
+    const tx = setup(owner);
+    await expect(adviceService.create({ ...message, operatorId: 7 })).rejects.toMatchObject({ code, status: 409 });
+    expect(tx.adviceRecord.create).not.toHaveBeenCalled();
+  });
+  it("stops a send to an inactive account", async () => {
+    const tx = setup(7);
+    tx.user.findFirst.mockResolvedValue(null);
+    await expect(adviceService.create(message)).rejects.toMatchObject({ status: 403 });
+    expect(tx.adviceRecord.create).not.toHaveBeenCalled();
+  });
+  it("resolves the recipient and activity names in the assignment transaction", async () => {
+    const tx = setup(7);
+    await expect(adviceService.create(message)).resolves.toMatchObject({
+      operatorId: 7, operatorPenerima: "Petugas A", namaKegiatan: "Jalan desa",
+    });
+    expect(tx.$queryRawUnsafe).toHaveBeenCalledWith(expect.stringContaining("FOR UPDATE"), 3);
+  });
+});

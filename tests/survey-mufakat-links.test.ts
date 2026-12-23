@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-const db = vi.hoisted(() => ({ survey: vi.fn(), program: vi.fn(), link: vi.fn(), create: vi.fn(), remove: vi.fn(), lock: vi.fn() }));
+const db = vi.hoisted(() => ({ survey: vi.fn(), update: vi.fn(), program: vi.fn(), link: vi.fn(), create: vi.fn(), remove: vi.fn(), lock: vi.fn() }));
 vi.mock("@/lib/prisma", () => {
-  const tables = { fieldSurvey: { findFirst: db.survey }, program: { findFirst: db.program },
+  const tables = { fieldSurvey: { findFirst: db.survey, update: db.update }, program: { findFirst: db.program },
     surveyProgramLink: { findFirst: db.link, findUnique: db.link, findMany: db.link, create: db.create, delete: db.remove } };
   return { prisma: { ...tables, $transaction: async (run: (tx: unknown) => unknown) => run({ ...tables, $queryRawUnsafe: db.lock }) } };
 });
@@ -9,9 +9,10 @@ import { surveyProgramLinkService } from "@/modules/surveys/survey-program-link.
 import { surveyProgramLinkRepositoryWithSurvey } from "@/modules/surveys/survey-program-link.repository";
 import type { AuthenticatedUser } from "@/modules/auth/auth.types";
 const operator = { id: 7, role: "OPERATOR" } as AuthenticatedUser;
+const updatedAt = new Date("2026-12-23T00:00:00.000Z");
 beforeEach(() => {
   vi.resetAllMocks();
-  db.survey.mockResolvedValue({ id: "s1", surveyorId: 7, status: "DRAFT", programId: null });
+  db.survey.mockResolvedValue({ id: "s1", surveyorId: 7, status: "DRAFT", programId: null, updatedAt });
   db.program.mockResolvedValue({ id: 8, operatorPengelolaId: 7 }); db.lock.mockResolvedValue([{ id: "s1" }]);
   db.link.mockResolvedValue(null); db.create.mockImplementation(async ({ data }) => data);
 });
@@ -27,6 +28,7 @@ describe("K05 ordinary SurveyProgramLink associations", () => {
   it("creates an ordinary association without approving or converting the survey", async () => {
     const result = await surveyProgramLinkService.create("s1", { programId: 8 }, operator);
     expect(result).toMatchObject({ surveyId: "s1", programId: 8, relationType: "LINKED", linkedById: 7 });
+    expect(db.update.mock.calls[0][0].data.updatedAt.getTime()).toBeGreaterThan(updatedAt.getTime());
     expect(db.create).toHaveBeenCalledOnce();
   });
   it("rejects the former program owner after waiting for the program lock", async () => {
@@ -49,7 +51,7 @@ describe("K05 ordinary SurveyProgramLink associations", () => {
     expect(db.program.mock.invocationCallOrder[1]).toBeLessThan(db.create.mock.invocationCallOrder[0]);
   });
   it("still lets Admin associate surveys and programs owned by others", async () => {
-    db.survey.mockResolvedValue({ id: "s1", surveyorId: 99 });
+    db.survey.mockResolvedValue({ id: "s1", surveyorId: 99, updatedAt });
     db.program.mockResolvedValue({ id: 8, operatorPengelolaId: 99 });
     await surveyProgramLinkService.create("s1", { programId: 8 }, { ...operator, role: "ADMIN" });
     expect(db.create).toHaveBeenCalledOnce();
@@ -108,6 +110,7 @@ describe("K05 ordinary SurveyProgramLink associations", () => {
     expect(db.lock).toHaveBeenCalledWith("SELECT id FROM FieldSurvey WHERE id = ? FOR UPDATE", "s1");
     expect(db.lock.mock.invocationCallOrder[0]).toBeLessThan(db.link.mock.invocationCallOrder[1]);
     expect(db.remove).toHaveBeenCalledWith({ where: { id: "l1" } });
+    expect(db.update.mock.calls[0][0].data.updatedAt.getTime()).toBeGreaterThan(updatedAt.getTime());
   });
   it("returns not found when a link disappears while delete waits", async () => {
     db.link.mockResolvedValueOnce({ id: "l1", surveyId: "s1", relationType: "LINKED" }).mockResolvedValueOnce(null);
