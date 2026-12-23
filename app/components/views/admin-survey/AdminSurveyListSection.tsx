@@ -131,6 +131,15 @@ export function AdminSurveyListSection({ surveys, form }: AdminSurveyListSection
             ))}
           </Select>
         </div>
+        {(searchTerm || filterKategori || filterUrgensi || filterKecamatan || filterStatusKonversi !== "all") && (
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#35536F]">
+            <span>Menampilkan {filteredSurveys.length} dari {totalSurveys} survey</span>
+            <button type="button" onClick={resetFilters}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl font-bold bg-[#E8F2F8] text-[#1E4E8C] hover:bg-[#D5E6F3]">
+              <RotateCcw className="w-3.5 h-3.5" /> Reset Semua Filter
+            </button>
+          </div>
+        )}
       </div>
 
       <div className="p-5 sm:p-6 space-y-3.5 bg-[#FAFBFD]">
@@ -209,6 +218,11 @@ export function AdminSurveyListSection({ surveys, form }: AdminSurveyListSection
 
                       <td className="p-3.5 whitespace-nowrap">
                         <SurveyStatusBadge survey={srv} />
+                        {srv.submittedAt && (
+                          <time dateTime={srv.submittedAt} className="block text-[11px] text-[#65778B] mt-1">
+                            Terakhir diajukan {new Date(srv.submittedAt).toLocaleString("id-ID", { dateStyle: "medium", timeStyle: "short" })}
+                          </time>
+                        )}
                       </td>
 
                       <td className="p-3.5 whitespace-nowrap text-center">
@@ -238,18 +252,6 @@ export function AdminSurveyListSection({ surveys, form }: AdminSurveyListSection
               Coba sesuaikan kata kunci pencarian, ubah filter kategori, atau reset
               filter status.
             </p>
-            {(searchTerm ||
-              filterKategori ||
-              filterStatusKonversi !== "all" ||
-              filterUrgensi ||
-              filterKecamatan) && (
-              <button
-                onClick={resetFilters}
-                className="mt-3.5 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold bg-[#E8F2F8] text-[#1E4E8C] hover:bg-[#D5E6F3]"
-              >
-                <RotateCcw className="w-3.5 h-3.5" /> Reset Semua Filter
-              </button>
-            )}
           </div>
         )}
       </div>

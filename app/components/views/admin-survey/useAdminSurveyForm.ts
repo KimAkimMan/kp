@@ -101,6 +101,7 @@ export function useAdminSurveyForm({
     ? surveys.find((s) => s.id === selectedSurveyId) ?? null
     : null;
 
+  const q = searchTerm.trim().toLowerCase();
   const filteredSurveys = surveys.filter((s) => {
     const { canVerify, isConverted } = getSurveyWorkflow(s);
 
@@ -111,8 +112,7 @@ export function useAdminSurveyForm({
     if (filterUrgensi && s.tingkatUrgensi !== filterUrgensi) return false;
     if (filterKecamatan && s.kecamatan !== filterKecamatan) return false;
 
-    if (searchTerm) {
-      const q = searchTerm.toLowerCase();
+    if (q) {
       const match =
         s.namaKegiatan.toLowerCase().includes(q) ||
         s.kodeSurvey.toLowerCase().includes(q) ||

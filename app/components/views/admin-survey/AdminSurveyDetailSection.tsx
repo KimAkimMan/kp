@@ -113,7 +113,7 @@ export function AdminSurveyDetailSection({
     return () => {
       cancelled = true;
     };
-  }, [surveyId]);
+  }, [surveyId, detailSurvey?.submittedAt, detailSurvey?.foto]);
 
   if (!detailSurvey) return null;
 

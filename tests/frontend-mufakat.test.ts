@@ -54,7 +54,7 @@ beforeEach(() => {
   api.programs.list.mockResolvedValue({ data: [], meta: { totalPages: 1 } });
   api.surveys.list.mockResolvedValue({ data: [], meta: { totalPages: 1 } });
   api.surveys.create.mockImplementation(async input => ({ data: { ...input, id: "s-1" } }));
-  api.surveys.update.mockImplementation(async (id, input) => ({ data: { ...input, id } }));
+  api.surveys.update.mockImplementation(async (id, input) => ({ data: { status: "SELESAI_SURVEY", ...input, id } }));
   api.surveys.links.mockResolvedValue({ data: [] });
   api.surveys.link.mockResolvedValue({ data: {} });
   api.programs.update.mockResolvedValue({ data: {} });
@@ -68,6 +68,24 @@ function submit(node: ReactNode | Promise<ReactNode>) {
 }
 
 describe("Mufakat frontend roundtrips", () => {
+  it("submits the same server row when a retry replays the earlier draft creation", async () => {
+    const app = useTestApp();
+    api.surveys.create.mockRejectedValueOnce(new TypeError("offline"))
+      .mockResolvedValueOnce({ data: { ...survey, id: "server-id", status: "DRAFT" } });
+    await expect(app.handleSaveSurvey({ ...survey, status: "Data Belum Lengkap" })).rejects.toThrow("offline");
+    await app.handleSaveSurvey({ ...survey, uraianTemuan: "Data terbaru" });
+    expect(api.surveys.create.mock.calls[1][1]).toEqual(api.surveys.create.mock.calls[0][1]);
+    expect(api.surveys.update).toHaveBeenCalledExactlyOnceWith("server-id", expect.objectContaining({
+      status: "SELESAI_SURVEY", kodeSurvey: survey.kodeSurvey, uraianTemuan: "Data terbaru",
+    }));
+  });
+  it.each(["DRAFT", "PERLU_REVISI"])("keeps the form open when Admin returned the submission to %s during editing", async status => {
+    state.values.set(9, [{ ...survey, workflowStatus: "SELESAI_SURVEY" }]);
+    api.surveys.update.mockResolvedValueOnce({ data: { ...survey, status } });
+    await expect(useTestApp().handleSaveSurvey(survey)).rejects.toThrow(/belum masuk antrean verifikasi/);
+    expect(api.surveys.update).toHaveBeenCalledOnce();
+    expect(api.surveys.update.mock.calls[0][1]).not.toHaveProperty("status");
+  });
   it("submits a saved draft on the same ID and keeps the response when the next list read fails", async () => {
     const draft = { ...survey, status: "Data Belum Lengkap", workflowStatus: "DRAFT", rekomendasi: "" };
     state.values.set(9, [draft]);

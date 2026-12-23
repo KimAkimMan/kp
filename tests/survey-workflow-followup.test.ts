@@ -35,6 +35,7 @@ function renderForm(
   surveys: FieldSurvey[],
   programs: Program[] = [],
   filter: UseAdminSurveyFormReturn["filterStatusKonversi"] = "all",
+  search = "",
 ) {
   let result: UseAdminSurveyFormReturn | undefined;
   function Probe() {
@@ -45,6 +46,7 @@ function renderForm(
       operators: [],
     });
     if (result.filterStatusKonversi !== filter) result.setFilterStatusKonversi(filter);
+    if (result.searchTerm !== search) result.setSearchTerm(search);
     return null;
   }
   renderToStaticMarkup(createElement(Probe));
@@ -126,6 +128,21 @@ describe("survey detail representation", () => {
 });
 
 describe("survey status mapping", () => {
+  it("finds a newly completed draft by pasted code and shows its submission time alongside the older survey date", () => {
+    const submittedAt = "2026-12-23T04:00:00.000Z";
+    const surveys = [
+      mapApiSurveyToSurvey({ id: "1", kodeSurvey: "SRV-123", tanggal: "2026-10-01", status: "SELESAI_SURVEY", submittedAt }),
+      mapApiSurveyToSurvey({ id: "2", kodeSurvey: "SRV-234", status: "SELESAI_SURVEY" }),
+    ];
+    const form = renderForm(surveys, [], "review", "  srv-123 ");
+    const list = renderToStaticMarkup(createElement(AdminSurveyListSection, { surveys, form }));
+    expect(list).toContain("2026-10-01");
+    expect(list).toContain(submittedAt);
+    expect(list).toContain("Menampilkan 1 dari 2 survey");
+    expect(list).toContain("Reset Semua Filter");
+    expect(list).not.toContain("SRV-234");
+  });
+
   it.each([
     ["Draft", "DRAFT", "Draf"],
     ["Selesai Survey", "SELESAI_SURVEY", "Menunggu Verifikasi"],

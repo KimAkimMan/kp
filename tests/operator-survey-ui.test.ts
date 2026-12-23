@@ -77,6 +77,9 @@ describe("operator survey edit/resubmit", () => {
     useTestSurveyForm([draft]).handleEditSurvey(draft);
     const form = useTestSurveyForm([draft]);
     expect(form.status).toBe("Data Belum Lengkap");
+    const section = SurveyFormSection({ form, activeTab: "form", programs: [], surveys: [draft], onSaveSurvey: vi.fn() });
+    expect(text(section)).toContain("Survey belum diajukan");
+    expect(text(section)).toContain("Simpan Draf");
     form.setVolume({ ...form.volume, tinggi: "2" });
     form.setStatus("Data Lengkap");
     expect(useTestSurveyForm([draft]).buildSurvey()).toMatchObject({

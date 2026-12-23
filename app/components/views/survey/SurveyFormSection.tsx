@@ -159,7 +159,7 @@ export function SurveyFormSection({
       </div>
 
       <form onSubmit={handleSubmit} className="p-5 sm:p-7 space-y-7">
-        {editingId && <SurveyReviewNotes key={editingId} surveyId={editingId} />}
+        {editingId && <SurveyReviewNotes key={editingId + ":" + original?.workflowStatus} surveyId={editingId} />}
         {errorMessage && (
           <div className="p-3.5 bg-[#FDEEED] text-[#BD493B] border border-[#F8C8C4] rounded-xl text-xs font-semibold flex items-center gap-2">
             <AlertTriangle className="w-4 h-4 shrink-0" />
@@ -225,16 +225,21 @@ export function SurveyFormSection({
 
         {/* BUTTON SUBMIT & CANCEL */}
         <div className="pt-5 border-t border-[#EAF0F4] flex flex-col sm:flex-row justify-end items-center gap-3">
+          {!submitting && (
+            <p className="sm:mr-auto text-xs text-[#7A4B1A]">
+              Survey belum diajukan. Jika sudah siap, pilih <strong>Data Lengkap</strong> di bagian 4 lalu klik <strong>Simpan dan Ajukan</strong>.
+            </p>
+          )}
           <button
             type="button"
             onClick={reset}
-            className="w-full sm:w-auto px-5 py-2.5 rounded-xl text-xs font-bold text-[#65778B] hover:text-[#143965] hover:bg-[#F4F7FA] border border-[#CCD9E4] transition text-center"
+            className="w-full sm:w-auto shrink-0 px-5 py-2.5 rounded-xl text-xs font-bold text-[#65778B] hover:text-[#143965] hover:bg-[#F4F7FA] border border-[#CCD9E4] transition text-center"
           >
             Reset Formulir
           </button>
           <button
             type="submit"
-            className="w-full sm:w-auto px-6 py-2.5 rounded-xl text-xs font-bold bg-[#1E4E8C] text-white hover:bg-[#143965] shadow-xs flex items-center justify-center gap-2 transition"
+            className="w-full sm:w-auto shrink-0 px-6 py-2.5 rounded-xl text-xs font-bold bg-[#1E4E8C] text-white hover:bg-[#143965] shadow-xs flex items-center justify-center gap-2 transition"
           >
             <ClipboardCheck className="w-4 h-4" />
             {saveLabel}

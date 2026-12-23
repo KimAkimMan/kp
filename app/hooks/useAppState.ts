@@ -187,7 +187,18 @@ export function useAppState(session: WorkspaceSession & {
             ...input, status, surveyorId: survey.surveyorId ? Number(survey.surveyorId) : undefined,
           }, { idempotencyKey });
       saved = mapApiSurveyToSurvey(response.data);
-      if (!exists) savedSurveyIds.current.set(survey.id, saved.id);
+      if (!exists) {
+        savedSurveyIds.current.set(survey.id, saved.id);
+        // A retry can replay the original draft POST after its response was lost.
+        if (status === SurveyStatus.SELESAI_SURVEY && saved.workflowStatus === "DRAFT") {
+          const submitted = await surveyApi.update(saved.id, { ...input, status });
+          saved = mapApiSurveyToSurvey(submitted.data);
+        }
+      }
+      if (status === SurveyStatus.SELESAI_SURVEY && !getSurveyWorkflow(saved).canVerify) {
+        // A concurrent review can return the row to the operator during editing.
+        throw new Error("survey belum masuk antrean verifikasi. Periksa status dan catatan admin sebelum mengajukan ulang.");
+      }
       if (survey.associatedProgramId != null) {
         const links = await surveyApi.links(saved.id);
         const linked = links.data.some((link) =>

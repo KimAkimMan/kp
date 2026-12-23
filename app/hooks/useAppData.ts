@@ -67,7 +67,7 @@ export function useAppData({ currentUser, onSessionChange, hasDraft }: Workspace
   const { items: adviceRecords, refresh: refreshAdvice, removeById: removeAdviceFromList } = useList(loadAdvice);
   const { items: surveys, refresh: refreshSurveys, upsert: upsertSurvey } = useList(loadSurveys);
   const [status, setStatus] = useState<"loading" | "current" | "failed">("loading");
-  const pending = useRef<Promise<void> | null>(null);
+  const pending = useRef<{ promise: Promise<void>; manual: boolean } | null>(null);
   const active = useRef(false);
 
   // Keep the committed row even if the list cannot be reloaded after the write.
@@ -83,8 +83,15 @@ export function useAppData({ currentUser, onSessionChange, hasDraft }: Workspace
   }, [onSessionChange, refreshSurveys, upsertSurvey]);
 
   const refreshAll = useCallback((mode: "initial" | "manual" | "background" = "manual") => {
-    if (pending.current) return pending.current;
+    const previous = pending.current;
+    if (previous && (mode !== "manual" || previous.manual)) return previous.promise;
     const run = async () => {
+      // A poll may have read the draft before the operator submitted it. Wait for
+      // its GET to settle so the API client starts a fresh read for the Admin.
+      if (previous) {
+        await previous.promise;
+        if (!active.current) return;
+      }
       if (mode === "manual") setStatus("loading");
       try {
         const canApply = mode === "background"
@@ -120,8 +127,11 @@ export function useAppData({ currentUser, onSessionChange, hasDraft }: Workspace
         }
       }
     };
-    pending.current = run().finally(() => { pending.current = null; });
-    return pending.current;
+    const promise = run().finally(() => {
+      if (pending.current?.promise === promise) pending.current = null;
+    });
+    pending.current = { promise, manual: mode === "manual" };
+    return promise;
   }, [currentUser, hasDraft, onSessionChange, refreshAdvice, refreshPrograms, refreshSurveys, refreshUsers]);
 
   useEffect(() => {

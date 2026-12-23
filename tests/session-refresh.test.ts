@@ -112,6 +112,27 @@ describe("shared data across roles", () => {
     expect(api.programs).toHaveBeenCalledOnce();
   });
 
+  it("fetches the newly submitted draft when Admin refreshes during an older poll", async () => {
+    const draft = { id: "srv-1", status: "DRAFT" };
+    api.me.mockResolvedValue({ data: { ...account, role: "ADMIN" } });
+    api.surveys.mockResolvedValueOnce(page([draft]));
+    const state = await useTestData({ ...user, role: "Admin" });
+    let finishPoll!: (value: unknown) => void;
+    api.surveys.mockImplementationOnce(() => new Promise(resolve => { finishPoll = resolve; }));
+    await vi.advanceTimersByTimeAsync(30_000);
+
+    api.surveys.mockResolvedValueOnce(page([{ ...draft, status: "SELESAI_SURVEY" }]));
+    const manual = state.refreshAll();
+    const repeated = state.refreshAll();
+    window.dispatchEvent(new Event("focus"));
+    finishPoll(page([draft]));
+    await Promise.all([manual, repeated]);
+
+    expect(api.surveys).toHaveBeenCalledTimes(3);
+    expect(hooks.writes.flat().filter(row => (row as { id?: string })?.id === draft.id).at(-1))
+      .toMatchObject({ id: draft.id, workflowStatus: "SELESAI_SURVEY" });
+  });
+
   it("defers list updates during editing and resumes when back online", async () => {
     await useTestData();
     hasDraft.mockReturnValue(true);
