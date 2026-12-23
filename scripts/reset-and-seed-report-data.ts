@@ -9,6 +9,7 @@ const codePrefix = "UJI-LAP-2026-";
 const dataSource = "Uji laporan, dibuat oleh reset-and-seed-report-data";
 const seedCount = 20;
 const dryRun = process.argv.includes("--dry-run");
+const resetOnly = process.argv.includes("--reset-only");
 
 const statuses = [
   "BELUM_DIKERJAKAN",
@@ -28,15 +29,47 @@ function assertExplicitConfirmation() {
   if (
     !dryRun &&
     (process.env.RESET_PROGRAM_DATA !== "true" ||
-      !process.argv.includes("--confirm-reset-programs-and-seed"))
+      !process.argv.includes("--confirm-reset-programs"))
   ) {
     throw new Error(
-      "Dibatalkan. Periksa database dan jalankan dry-run terlebih dahulu. Eksekusi memerlukan RESET_PROGRAM_DATA=true serta --confirm-reset-programs-and-seed.",
+      "Dibatalkan. Eksekusi memerlukan RESET_PROGRAM_DATA=true serta --confirm-reset-programs.",
     );
   }
 }
 
+async function countProgramData() {
+  const [programs, programAuditLogs] = await Promise.all([
+    prisma.program.count(),
+    prisma.auditLog.count({ where: { entity: "Program" } }),
+  ]);
+  return { programs, programAuditLogs };
+}
+
+async function resetPrograms() {
+  const counts = await countProgramData();
+  await prisma.$transaction(async (tx) => {
+    await tx.auditLog.deleteMany({ where: { entity: "Program" } });
+    await tx.program.deleteMany();
+  });
+
+  return counts;
+}
+
 async function main() {
+  console.log(`Database: ${process.env.DATABASE_NAME ?? "(DATABASE_NAME belum terbaca)"}`);
+  if (resetOnly) {
+    const counts = await countProgramData();
+    if (dryRun) {
+      console.log(`DRY-RUN: akan menghapus ${counts.programs} program dan ${counts.programAuditLogs} audit log program.`);
+      console.log("Tidak ada perubahan database.");
+      return;
+    }
+    const deleted = await resetPrograms();
+    console.log(`Reset selesai: ${deleted.programs} program dan ${deleted.programAuditLogs} audit log program dihapus.`);
+    console.log("Akun, survey, dan master wilayah dipertahankan.");
+    return;
+  }
+
   const [admin, operator] = await Promise.all([
     prisma.user.findFirst({
       where: { role: UserRole.ADMIN, isActive: true, deletedAt: null },
@@ -111,7 +144,6 @@ async function main() {
   });
 
   console.log(`Mode: ${dryRun ? "DRY-RUN (tidak mengubah database)" : "RESET PROGRAM + SEED"}`);
-  console.log(`Database: ${process.env.DATABASE_NAME ?? "(DATABASE_NAME belum terbaca)"}`);
   console.log("20 lokasi resmi yang akan dipakai:");
   for (const program of reportPrograms) {
     console.log(`  ${program.kode}: ${program.desaKelurahan}, Kecamatan ${program.kecamatan} — ${program.status}`);
@@ -120,11 +152,8 @@ async function main() {
   console.log("Reset akan menghapus seluruh program dan data turunannya; akun, survey, dan master wilayah dipertahankan.");
   if (dryRun) return;
 
-  await prisma.$transaction(async (tx) => {
-    await tx.auditLog.deleteMany({ where: { entity: "Program" } });
-    await tx.program.deleteMany();
-  });
-  console.log("Data program lama beserta relasi cascade sudah dihapus.");
+  const deleted = await resetPrograms();
+  console.log(`Data program lama beserta relasi cascade sudah dihapus (${deleted.programs} program).`);
 
   for (const [index, record] of reportPrograms.entries()) {
     const result = await programService.create(

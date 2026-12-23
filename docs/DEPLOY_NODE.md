@@ -170,13 +170,21 @@ cd /home/dinas/kp
 npx tsx scripts/reset-and-seed-report-data.ts --dry-run
 ```
 
+Jika tujuan Anda hanya mengosongkan data program tanpa membuat data uji, gunakan
+mode reset-only. Mode ini tidak membutuhkan master wilayah:
+
+```bash
+npx tsx scripts/reset-and-seed-report-data.ts --reset-only --dry-run
+RESET_PROGRAM_DATA=true npx tsx scripts/reset-and-seed-report-data.ts --reset-only --confirm-reset-programs
+```
+
 Jika daftar lokasi dan database sudah benar, jalankan perintah reset berikut.
 Ini tidak bisa dibatalkan setelah selesai. Jika pengisian gagal setelah reset,
 program lama sudah terhapus dan sebagian data uji mungkin sudah dibuat; pulihkan
 dari backup atau jalankan ulang setelah penyebab kegagalan diperbaiki:
 
 ```bash
-RESET_PROGRAM_DATA=true npx tsx scripts/reset-and-seed-report-data.ts --confirm-reset-programs-and-seed
+RESET_PROGRAM_DATA=true npx tsx scripts/reset-and-seed-report-data.ts --confirm-reset-programs
 ```
 
 Jalankan setelah perubahan script sudah ter-deploy ke VPS. Perintah memakai
