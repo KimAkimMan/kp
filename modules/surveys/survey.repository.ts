@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import type { SurveyInput } from "./survey.types";
 import { publicUserSelect } from "../auth/auth.repository";
+import { canReviewSurvey } from "./survey-workflow";
 
 export type SurveyListFilters = {
   search?: string;
@@ -9,6 +10,13 @@ export type SurveyListFilters = {
   surveyorId?: number;
   pagination?: { skip: number; pageSize: number };
 };
+
+// Reads and writes return the same associations so either response can refresh a row.
+export const surveyInclude = {
+  program: true,
+  surveyorUser: { select: publicUserSelect },
+  programLinks: { select: { programId: true, relationType: true } },
+} as const;
 
 export const surveyRepository = {
   async findMany(filters: SurveyListFilters = {}) {
@@ -33,12 +41,9 @@ export const surveyRepository = {
     const [items, total] = await Promise.all([
       prisma.fieldSurvey.findMany({
         where,
-        include: {
-          program: true,
-          surveyorUser: { select: publicUserSelect },
-          programLinks: { select: { programId: true, relationType: true } },
-        },
-        orderBy: { createdAt: "desc" },
+        include: surveyInclude,
+        // A draft completed today can have been created long before newer surveys.
+        orderBy: [{ updatedAt: "desc" }, { id: "desc" }],
         ...(filters.pagination === undefined
           ? {}
           : { skip: filters.pagination.skip, take: filters.pagination.pageSize }),
@@ -51,11 +56,7 @@ export const surveyRepository = {
   findById(id: string) {
     return prisma.fieldSurvey.findFirst({
       where: { id, deletedAt: null },
-      include: {
-          program: true,
-          surveyorUser: { select: publicUserSelect },
-          programLinks: { select: { programId: true, relationType: true } },
-        },
+      include: surveyInclude,
     });
   },
 
@@ -89,12 +90,9 @@ export const surveyRepository = {
         foto: input.foto ?? false,
         fotoUrl: input.fotoUrl ?? null,
         status: input.status,
+        submittedAt: canReviewSurvey(input.status) ? new Date() : null,
       },
-      include: {
-          program: true,
-          surveyorUser: { select: publicUserSelect },
-          programLinks: { select: { programId: true, relationType: true } },
-        },
+      include: surveyInclude,
     });
   },
 
@@ -108,11 +106,7 @@ export const surveyRepository = {
           Object.entries(input).filter(([key]) => !["id", "kodeSurvey", "tanggal"].includes(key)),
         ),
       },
-      include: {
-          program: true,
-          surveyorUser: { select: publicUserSelect },
-          programLinks: { select: { programId: true, relationType: true } },
-        },
+      include: surveyInclude,
     });
   },
 

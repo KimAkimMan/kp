@@ -182,7 +182,7 @@ export const surveyApi = {
    * @param notes - Catatan alasan keputusan
    */
   review(id: string, decision: "DITOLAK" | "PERLU_REVISI" | "DISETUJUI", notes?: string) {
-    return apiClient.post<ApiResponse<unknown>>(`/surveys/${encodeURIComponent(id)}/reviews`, { decision, notes });
+    return apiClient.post<ApiResponse<ApiSurvey>>(`/surveys/${encodeURIComponent(id)}/reviews`, { decision, notes });
   },
 
   /**

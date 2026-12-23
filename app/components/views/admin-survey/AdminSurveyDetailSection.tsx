@@ -285,6 +285,14 @@ export function AdminSurveyDetailSection({
               <span className="text-[#65778B]">Tanggal Survey:</span>
               <strong className="text-[#143965]">{detailSurvey.tanggal}</strong>
             </div>
+            {detailSurvey.submittedAt && (
+              <div className="flex justify-between items-center gap-3">
+                <span className="text-[#65778B]">Terakhir diajukan</span>
+                <time dateTime={detailSurvey.submittedAt} className="font-bold text-[#143965]">
+                  {new Date(detailSurvey.submittedAt).toLocaleString("id-ID", { dateStyle: "medium", timeStyle: "short" })}
+                </time>
+              </div>
+            )}
             <div className="flex justify-between items-center">
               <span className="text-[#65778B]">Petugas Surveyor:</span>
               <strong className="text-[#1E4E8C]">{detailSurvey.surveyor}</strong>

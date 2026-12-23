@@ -7,6 +7,7 @@ import { FieldSurvey } from "../../../types";
 import { currency } from "../../../utils/helpers";
 import { surveyApi } from "@/lib/api";
 import { SurveyReviewNotes } from "./SurveyReviewNotes";
+import { SurveyStatusBadge } from "./SurveyStatusBadge";
 
 interface SurveyDetailModalProps {
   viewingSurvey: FieldSurvey | null;
@@ -86,7 +87,7 @@ export function SurveyDetailModal({ viewingSurvey, onClose }: SurveyDetailModalP
               </p>
             </div>
             <div className="sm:text-right shrink-0">
-              <span className="badge selesai">{viewingSurvey.status}</span>
+              <SurveyStatusBadge survey={viewingSurvey} />
               <p className="text-[11px] text-[#65778B] mt-1.5">Petugas: <strong>{viewingSurvey.surveyor}</strong></p>
               {viewingSurvey.kontakPendamping && (
                 <p className="text-[11px] text-[#65778B]">Pendamping: {viewingSurvey.kontakPendamping}</p>

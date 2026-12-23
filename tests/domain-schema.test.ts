@@ -30,6 +30,18 @@ describe("domain schemas and OpenAPI", () => {
     })).toThrowError(ApiError);
   });
 
+  it.each(["", "   ", null])("permits an empty recommendation (%j) when completing a survey", (rekomendasi) => {
+    expect(parseSurveyInput({ status: "SELESAI_SURVEY", rekomendasi }, true))
+      .toEqual({ status: "SELESAI_SURVEY", rekomendasi: "" });
+  });
+
+  it("does not clear omitted fields or relax required survey text when accepting a draft update", () => {
+    expect(parseSurveyInput({ status: "SELESAI_SURVEY" }, true)).toEqual({ status: "SELESAI_SURVEY" });
+    expect(parseSurveyInput({ rekomendasi: "  Perbaiki  " }, true)).toEqual({ rekomendasi: "Perbaiki" });
+    expect(() => parseSurveyInput({ rekomendasi: 42 }, true)).toThrowError(ApiError);
+    expect(() => parseSurveyInput({ uraianTemuan: "  " }, true)).toThrowError(ApiError);
+  });
+
   it("accepts only persisted advice workflow statuses", () => {
     expect(parseAdviceStatusInput({ status: "SUDAH_DITINDAKLANJUTI" })).toEqual({
       status: "SUDAH_DITINDAKLANJUTI",

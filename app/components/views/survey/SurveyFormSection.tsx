@@ -28,7 +28,7 @@ export function SurveyFormSection({
   form,
   activeTab,
   programs,
-
+  surveys,
   onSaveSurvey,
   onCancelEdit,
 }: SurveyFormSectionProps) {
@@ -99,6 +99,11 @@ export function SurveyFormSection({
 
   if (activeTab !== "form") return null;
 
+  const original = surveys.find((s) => s.id === editingId);
+  const submitting = status === "Data Lengkap";
+  const revising = original?.workflowStatus === "PERLU_REVISI";
+  const saveLabel = submitting ? "Simpan dan Ajukan" : revising ? "Simpan Perubahan" : "Simpan Draf";
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     const survey = buildSurvey();
@@ -106,8 +111,12 @@ export function SurveyFormSection({
 
     setConfirmDialog({
       open: true,
-      title: editingId ? "Perbarui Data Survey" : "Simpan Survey Baru",
-      message: editingId ? "Yakin ingin memperbarui data survey ini?" : "Yakin ingin menyimpan survey baru ini?",
+      title: submitting ? "Ajukan survey untuk verifikasi?" : revising ? "Simpan perubahan revisi?" : "Simpan draf survey?",
+      message: submitting
+        ? "Setelah disimpan, survey akan masuk ke daftar Menunggu Verifikasi admin."
+        : revising
+        ? "Status tetap Perlu Revisi. Pilih Data Lengkap saat siap mengajukan ulang."
+        : "Admin belum dapat memverifikasi draf. Pilih Data Lengkap saat siap mengajukan survey.",
       onConfirm: async () => {
         try {
           await onSaveSurvey(survey, photoFile ?? undefined);
@@ -119,7 +128,7 @@ export function SurveyFormSection({
         }
       },
       onCancel: () => setConfirmDialog(null),
-      confirmLabel: editingId ? "Ya, Perbarui" : "Ya, Simpan",
+      confirmLabel: submitting ? "Ya, Ajukan" : "Ya, Simpan",
     });
   };
 
@@ -132,7 +141,7 @@ export function SurveyFormSection({
             {editingId ? "Mode Edit Data Survey" : "Formulir Survey Lapangan Resmi"}
           </span>
           <h3 className="text-lg font-bold text-[#143965] mt-1">
-            {editingId ? `Perbarui Survey: ${editingId}` : "Input Data Hasil Survey Lapangan"}
+            {editingId ? `Perbarui Survey ${original?.kodeSurvey ?? editingId}` : "Input Data Hasil Survey Lapangan"}
           </h3>
         </div>
         {editingId && (
@@ -228,7 +237,7 @@ export function SurveyFormSection({
             className="w-full sm:w-auto px-6 py-2.5 rounded-xl text-xs font-bold bg-[#1E4E8C] text-white hover:bg-[#143965] shadow-xs flex items-center justify-center gap-2 transition"
           >
             <ClipboardCheck className="w-4 h-4" />
-            {editingId ? "Perbarui Data Survey" : "Simpan Data Survey Lapangan"}
+            {saveLabel}
           </button>
         </div>
       </form>

@@ -66,7 +66,11 @@ export const surveyReviewRepository = {
       });
       return tx.fieldSurvey.findUnique({
         where: { id: surveyId },
-        include: { program: true, surveyorUser: { select: { id: true, nama: true, email: true, role: true } } },
+        include: {
+          program: true,
+          surveyorUser: { select: { id: true, nama: true, email: true, role: true } },
+          programLinks: { select: { programId: true, relationType: true } },
+        },
       });
     });
   },

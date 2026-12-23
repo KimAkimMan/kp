@@ -4,6 +4,10 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { mapApiSurveyToSurvey } from "@/app/utils/api-mappers";
 import { getSurveyWorkflow } from "@/app/utils/survey-workflow";
 import { AdminSurveyDetailSection } from "@/app/components/views/admin-survey/AdminSurveyDetailSection";
+import { AdminSurveyListSection } from "@/app/components/views/admin-survey/AdminSurveyListSection";
+import { DashboardSurveyBanner } from "@/app/components/views/dashboard/DashboardSurveyBanner";
+import { DashboardOperatorSurveySection } from "@/app/components/views/dashboard/DashboardOperatorSurveySection";
+import { SurveyStatusBadge } from "@/app/components/views/survey/SurveyStatusBadge";
 import { useAdminSurveyForm, type UseAdminSurveyFormReturn } from "@/app/components/views/admin-survey/useAdminSurveyForm";
 import type { FieldSurvey, Program } from "@/app/types";
 
@@ -30,7 +34,7 @@ import { surveyReviewRepository } from "@/modules/surveys/survey-review.reposito
 function renderForm(
   surveys: FieldSurvey[],
   programs: Program[] = [],
-  filter: "all" | "converted" | "unconverted" = "all",
+  filter: UseAdminSurveyFormReturn["filterStatusKonversi"] = "all",
 ) {
   let result: UseAdminSurveyFormReturn | undefined;
   function Probe() {
@@ -122,6 +126,53 @@ describe("survey detail representation", () => {
 });
 
 describe("survey status mapping", () => {
+  it.each([
+    ["Draft", "DRAFT", "Draf"],
+    ["Selesai Survey", "SELESAI_SURVEY", "Menunggu Verifikasi"],
+    ["Menunggu Verifikasi", "MENUNGGU_VERIFIKASI", "Menunggu Verifikasi"],
+    ["Perlu Revisi", "PERLU_REVISI", "Perlu Revisi"],
+    ["Diverifikasi", "DIVERIFIKASI", "Diverifikasi"],
+    ["Dikonversi", "DIKONVERSI", "Dikonversi"],
+  ])("shows %s consistently for raw and mapped statuses", (legacy, workflowStatus, label) => {
+    for (const status of [legacy, workflowStatus]) {
+      const survey = mapApiSurveyToSurvey({ id: "s", status });
+      expect(survey.workflowStatus).toBe(workflowStatus);
+      expect(renderToStaticMarkup(createElement(SurveyStatusBadge, { survey }))).toContain(label);
+    }
+  });
+
+  it("shows the same actionable submissions on the admin dashboard and in the review filter", () => {
+    const surveys = ["DRAFT", "PERLU_REVISI", "DIKONVERSI", "DIVERIFIKASI", "SELESAI_SURVEY", "MENUNGGU_VERIFIKASI"]
+      .map(status => mapApiSurveyToSurvey({ id: status, kodeSurvey: status, status, programId: status === "DRAFT" ? 5 : null }));
+    const form = renderForm(surveys, [], "review");
+    expect(form.reviewableCount).toBe(2);
+    expect(form.filteredSurveys.map(row => row.id)).toEqual(["SELESAI_SURVEY", "MENUNGGU_VERIFIKASI"]);
+    const list = renderToStaticMarkup(createElement(AdminSurveyListSection, { surveys, form }));
+    expect(list).toContain("Menunggu Verifikasi (2)");
+    expect(list).toContain("Belum Jadi Kegiatan (5)");
+    expect(list).toContain("Sudah Jadi Kegiatan (1)");
+    const dashboard = renderToStaticMarkup(createElement(DashboardSurveyBanner, {
+      surveys, onNavigateToAdminSurvey: vi.fn(), setConfirmDeleteSurveyId: vi.fn(),
+    }));
+    for (const html of [list, dashboard]) {
+      expect(html).toContain("SELESAI_SURVEY");
+      expect(html).toContain("MENUNGGU_VERIFIKASI");
+      expect(html).not.toContain("DRAFT");
+      expect(html).not.toContain("PERLU_REVISI");
+    }
+  });
+
+  it("distinguishes drafts, pending submissions and decisions on the operator dashboard", () => {
+    const surveys = ["DRAFT", "SELESAI_SURVEY", "DIVERIFIKASI"]
+      .map(status => mapApiSurveyToSurvey({ id: status, status }));
+    const html = renderToStaticMarkup(createElement(DashboardOperatorSurveySection, {
+      surveys, onNavigateToSurvey: vi.fn(),
+    }));
+    expect(html).toContain("Draf");
+    expect(html).toContain("Menunggu Verifikasi");
+    expect(html).toContain("Diverifikasi");
+  });
+
   it("shows a pending submission as complete without changing its workflow status", () => {
     const survey = mapApiSurveyToSurvey({ id: "pending", status: "MENUNGGU_VERIFIKASI" });
     expect(survey.status).toBe("Data Lengkap");

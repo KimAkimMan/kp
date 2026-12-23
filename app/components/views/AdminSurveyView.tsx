@@ -3,6 +3,7 @@
 import { useConfirmation, useDraft, useEscapeClose } from "@/app/components/ui/ConfirmationProvider";
 
 import React from "react";
+import { RefreshCw } from "lucide-react";
 import { FieldSurvey, Program, User } from "../../types";
 import { currency } from "../../utils/helpers";
 import { getSurveyWorkflow } from "../../utils/survey-workflow";
@@ -14,6 +15,8 @@ import { AdminSurveyConversionModal } from "./admin-survey/AdminSurveyConversion
 interface AdminSurveyViewProps {
   currentUser: User;
   surveys: FieldSurvey[];
+  onRefresh: () => Promise<void>;
+  isRefreshing: boolean;
   programs: Program[];
   operators: User[];
   onVerifySurvey: (survey: FieldSurvey) => void | Promise<void>;
@@ -28,6 +31,8 @@ interface AdminSurveyViewProps {
 export const AdminSurveyView: React.FC<AdminSurveyViewProps> = ({
   currentUser,
   surveys,
+  onRefresh,
+  isRefreshing,
   programs,
   operators,
   onVerifySurvey,
@@ -63,19 +68,7 @@ export const AdminSurveyView: React.FC<AdminSurveyViewProps> = ({
     setConvertedDetailLokasi,
     convertedOperatorId,
     setConvertedOperatorId,
-    // Filter state
-    searchTerm,
-    setSearchTerm,
-    filterKategori,
-    setFilterKategori,
-    filterStatusKonversi,
-    setFilterStatusKonversi,
-    filterUrgensi,
-    setFilterUrgensi,
-    filterKecamatan,
-    setFilterKecamatan,
     // Derived
-    filteredSurveys,
     totalSurveys,
     unconvertedCount,
     convertedCount,
@@ -149,12 +142,16 @@ export const AdminSurveyView: React.FC<AdminSurveyViewProps> = ({
                     Hasil Survey Lapangan Operator
                   </h2>
                   <p className="text-xs sm:text-sm text-[#65778B] mt-0.5">
-                    Tinjau pendataan riil lapangan dari operator dan konversi langsung
-                    menjadi kegiatan resmi di Master Kegiatan
+                    Tinjau pengajuan operator dan verifikasi survey sebelum membuat kegiatan.
                   </p>
                 </div>
               </div>
             </div>
+            <button type="button" disabled={isRefreshing} onClick={() => void onRefresh()}
+              className="inline-flex items-center gap-2 rounded-xl border border-[#CCD9E4] bg-white px-3.5 py-2 text-xs font-bold text-[#1E4E8C] hover:bg-[#E8F2F8] disabled:opacity-60">
+              <RefreshCw className={isRefreshing ? "w-4 h-4 animate-spin" : "w-4 h-4"} />
+              {isRefreshing ? "Memperbarui…" : "Segarkan"}
+            </button>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -205,19 +202,8 @@ export const AdminSurveyView: React.FC<AdminSurveyViewProps> = ({
           </div>
 
           <AdminSurveyListSection
-            surveys={filteredSurveys}
-            searchTerm={searchTerm}
-            setSearchTerm={setSearchTerm}
-            filterKategori={filterKategori}
-            setFilterKategori={setFilterKategori}
-            filterStatusKonversi={filterStatusKonversi}
-            setFilterStatusKonversi={setFilterStatusKonversi}
-            filterUrgensi={filterUrgensi}
-            setFilterUrgensi={setFilterUrgensi}
-            filterKecamatan={filterKecamatan}
-            setFilterKecamatan={setFilterKecamatan}
-            totalSurveys={totalSurveys}
-            onViewSurvey={(srv) => setSelectedSurveyId(srv.id)}
+            surveys={surveys}
+            form={form}
           />
         </>
       )}

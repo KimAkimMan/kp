@@ -6,6 +6,7 @@ import React, { useState } from "react";
 import { ClipboardCheck, Plus, FileSpreadsheet } from "lucide-react";
 import { FieldSurvey, Program, User } from "../../types";
 import { currency } from "../../utils/helpers";
+import { getSurveyWorkflow } from "../../utils/survey-workflow";
 import { SurveyFormSection } from "./survey/SurveyFormSection";
 import { SurveyListSection } from "./survey/SurveyListSection";
 import { SurveyDetailModal } from "./survey/SurveyDetailModal";
@@ -51,6 +52,7 @@ export const SurveyView: React.FC<SurveyViewProps> = ({
   const selesaiCount = surveys.filter(
     (s) => s.status === "Data Lengkap"
   ).length;
+  const reviewableCount = surveys.filter((s) => getSurveyWorkflow(s).canVerify).length;
   const totalEstimasi = surveys.reduce(
     (acc, curr) => acc + (curr.estimasiBiaya || 0),
     0
@@ -141,7 +143,7 @@ export const SurveyView: React.FC<SurveyViewProps> = ({
             {selesaiCount}
           </strong>
           <span className="text-[11px] text-[#65778B] block mt-1">
-            Siap verifikasi & penganggaran
+            {reviewableCount} menunggu verifikasi admin
           </span>
         </article>
         <article className="bg-white rounded-2xl p-4 sm:p-5 border border-[#E1E9F0] shadow-xs card-indicator teal">

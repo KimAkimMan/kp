@@ -680,26 +680,26 @@ Pemilihan lokasi dapat memakai peta (klik titik) sehingga koordinat tersimpan.
 
 ### 13.3 Status survey
 
-`SurveyStatus` memiliki **6 tahap**:
+Operator memilih **Data Belum Lengkap** untuk menyimpan draf. Saat data siap,
+buka draf dari **Daftar Survey Lapangan**, pilih **Data Lengkap**, lalu klik
+**Simpan dan Ajukan**. Kode survey tetap sama. Rekomendasi boleh kosong.
 
-```
-DRAFT
-  └─► SELESAI_SURVEY
-        └─► MENUNGGU_VERIFIKASI
-              ├─► DIVERIFIKASI ─► DIKONVERSI
-              └─► PERLU_REVISI ─► (operator perbaiki) ─► ...
-```
+Pengajuan melalui formulir memakai `SELESAI_SURVEY`. Admin dapat langsung
+memeriksanya. Status `MENUNGGU_VERIFIKASI` dari klien lain juga masuk ke
+antrean yang sama. Tidak perlu mengubah status lagi sebelum verifikasi.
 
 | Status | Arti |
 | --- | --- |
 | `DRAFT` | Masih disusun |
-| `SELESAI_SURVEY` | Data lapangan lengkap |
+| `SELESAI_SURVEY` | Data lapangan lengkap, menunggu pemeriksaan admin |
 | `MENUNGGU_VERIFIKASI` | Menunggu pemeriksaan admin |
 | `PERLU_REVISI` | Dikembalikan untuk diperbaiki |
 | `DIVERIFIKASI` | Disetujui admin |
 | `DIKONVERSI` | Sudah menjadi program |
 
-Setiap perpindahan status dicatat di `SurveyStatusHistory`.
+Setiap perpindahan status dicatat di `SurveyStatusHistory`. Menyimpan perubahan
+yang belum lengkap saat revisi mempertahankan `PERLU_REVISI`. Waktu pengajuan
+terakhir (`submittedAt`) diperbarui saat survey diajukan atau diajukan ulang.
 
 ### 13.4 Edit & hapus
 
@@ -728,12 +728,16 @@ Server memverifikasi MIME dan ukuran sebelum metadata disimpan.
 
 ### 14.1 Halaman "Hasil Survey Operator"
 
-`AdminSurveyView` adalah meja kerja admin untuk survey:
+Pilih **Hasil Survey Operator → Menunggu Verifikasi** untuk melihat pengajuan
+yang dapat ditinjau, termasuk draf lama yang baru dilengkapi. Daftar diurutkan
+dari perubahan terbaru. Filter **Semua** juga menampilkan draf dan revisi.
+Daftar diperbarui saat menu dibuka dan setiap 30 detik saat tab aktif tanpa
+perubahan yang belum disimpan. Klik **Segarkan** untuk memeriksa lebih awal.
 
 - Daftar survey beserta filter kategori, urgensi, kecamatan, dan status
   konversi (belum/sudah dikonversi).
 - Statistik: berapa yang belum dikonversi, sudah dikonversi, dan total.
-- Detail survey lengkap (termasuk foto dan riwayat status).
+- Detail survey dengan foto dan waktu pengajuan terakhir jika tersedia.
 - Pemilihan operator pengelola saat akan mengonversi.
 - Aksi verifikasi dan konversi menjadi program.
 

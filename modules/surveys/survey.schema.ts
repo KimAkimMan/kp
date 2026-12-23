@@ -36,15 +36,18 @@ export function parseSurveyInput(body: unknown, partial = false): SurveyInput {
   }
   const optionalNumber = (field: string) =>
     input[field] === undefined || input[field] === null ? null : nonNegativeNumber(input, field, false) ?? null;
+  // The form sends an empty string for this optional, non-nullable column.
+  const rekomendasi = optionalString(input, "rekomendasi") ?? "";
   if (partial) {
     const result: Record<string, unknown> = {};
     for (const field of [
       "kodeSurvey", "tanggal", "surveyor", "namaKegiatan", "kategori", "kecamatan",
       "desaKelurahan", "detailLokasi", "koordinat", "satuan", "tipeKonstruksi",
-      "kontakPendamping", "fotoUrl", "uraianTemuan", "rekomendasi",
+      "kontakPendamping", "fotoUrl", "uraianTemuan",
     ]) {
       if (input[field] !== undefined) result[field] = field === "koordinat" || field === "satuan" ? optionalString(input, field) : required(field);
     }
+    if (input.rekomendasi !== undefined) result.rekomendasi = rekomendasi;
     for (const field of ["surveyorId", "programId", "panjang", "lebar", "tinggi", "luasVolume", "estimasiBiaya"]) {
       if (input[field] !== undefined) result[field] = field.endsWith("Id") ? optionalNumber(field) : optionalNumber(field);
     }
@@ -92,10 +95,7 @@ export function parseSurveyInput(body: unknown, partial = false): SurveyInput {
     estimasiBiaya: optionalNumber("estimasiBiaya"),
     tingkatUrgensi: input.tingkatUrgensi !== undefined ? enumField(input, "tingkatUrgensi", enumValues.tingkatUrgensi) : "TINGGI_MENDESAK",
     uraianTemuan: required("uraianTemuan"),
-    rekomendasi: (() => {
-      const val = optionalString(input, "rekomendasi");
-      return val ?? "";
-    })(),
+    rekomendasi,
     kontakPendamping: optionalString(input, "kontakPendamping") ?? null,
     foto: input.foto === undefined ? false : input.foto === true,
     fotoUrl: (() => {

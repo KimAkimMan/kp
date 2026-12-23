@@ -53,7 +53,8 @@ beforeEach(() => {
   vi.clearAllMocks(); state.index = 0; state.values.clear(); state.updates.clear();
   api.programs.list.mockResolvedValue({ data: [], meta: { totalPages: 1 } });
   api.surveys.list.mockResolvedValue({ data: [], meta: { totalPages: 1 } });
-  api.surveys.create.mockResolvedValue({ data: { id: "s-1" } });
+  api.surveys.create.mockImplementation(async input => ({ data: { ...input, id: "s-1" } }));
+  api.surveys.update.mockImplementation(async (id, input) => ({ data: { ...input, id } }));
   api.surveys.links.mockResolvedValue({ data: [] });
   api.surveys.link.mockResolvedValue({ data: {} });
   api.programs.update.mockResolvedValue({ data: {} });
@@ -67,6 +68,31 @@ function submit(node: ReactNode | Promise<ReactNode>) {
 }
 
 describe("Mufakat frontend roundtrips", () => {
+  it("submits a saved draft on the same ID and keeps the response when the next list read fails", async () => {
+    const draft = { ...survey, status: "Data Belum Lengkap", workflowStatus: "DRAFT", rekomendasi: "" };
+    state.values.set(9, [draft]);
+    api.surveys.list.mockRejectedValueOnce(new Error("offline"));
+    await useTestApp().handleSaveSurvey({ ...survey, rekomendasi: "" });
+    expect(api.surveys.create).not.toHaveBeenCalled();
+    expect(api.surveys.update).toHaveBeenCalledWith(survey.id, expect.objectContaining({
+      status: "SELESAI_SURVEY", kodeSurvey: survey.kodeSurvey, rekomendasi: "",
+    }));
+    expect(api.surveys.update.mock.calls[0][1]).not.toHaveProperty("surveyorId");
+    const apply = state.updates.get(9)!.mock.calls[0][0];
+    expect(apply([draft])).toEqual([expect.objectContaining({
+      id: survey.id, workflowStatus: "SELESAI_SURVEY", status: "Data Lengkap",
+    })]);
+  });
+  it.each([
+    ["PERLU_REVISI", "Data Belum Lengkap"],
+    ["MENUNGGU_VERIFIKASI", "Data Lengkap"],
+  ] as const)("preserves %s when editing without changing completeness", async (workflowStatus, status) => {
+    const original = { ...survey, status, workflowStatus };
+    state.values.set(9, [original]);
+    api.surveys.update.mockResolvedValueOnce({ data: { ...survey, status: workflowStatus } });
+    await useTestApp().handleSaveSurvey({ ...original, uraianTemuan: "Tambah ukuran" });
+    expect(api.surveys.update.mock.calls[0][1]).not.toHaveProperty("status");
+  });
   it("creates ordinary associations through links, never through reserved programId", async () => {
     await useTestApp().handleSaveSurvey({ ...survey, associatedProgramId: 12 } as FieldSurvey);
     expect(api.surveys.create.mock.calls[0][0]).not.toHaveProperty("programId");

@@ -10,23 +10,13 @@ import { FieldSurvey } from "../../../types";
 import { currency } from "../../../utils/helpers";
 import { defaultKecamatanList, standardCategories } from "../../../data/initialData";
 import { Select, Input } from "@/app/components/ui/Input";
-import { getSurveyWorkflow } from "@/app/utils/survey-workflow";
+import { SurveyStatusBadge } from "../survey/SurveyStatusBadge";
+import type { UseAdminSurveyFormReturn } from "./useAdminSurveyForm";
 import { useMemo } from "react";
 
 interface AdminSurveyListSectionProps {
   surveys: FieldSurvey[];
-  searchTerm: string;
-  setSearchTerm: (v: string) => void;
-  filterKategori: string;
-  setFilterKategori: (v: string) => void;
-  filterStatusKonversi: "all" | "unconverted" | "converted";
-  setFilterStatusKonversi: (v: "all" | "unconverted" | "converted") => void;
-  filterUrgensi: string;
-  setFilterUrgensi: (v: string) => void;
-  filterKecamatan: string;
-  setFilterKecamatan: (v: string) => void;
-  totalSurveys: number;
-  onViewSurvey: (srv: FieldSurvey) => void;
+  form: UseAdminSurveyFormReturn;
 }
 
 const badgeKondisi = (kondisi: string) =>
@@ -38,52 +28,19 @@ const badgeKondisi = (kondisi: string) =>
     ? "bg-[#FFF3E8] text-[#BD6C1E] border-[#FCDDC0]"
     : "bg-[#FDEEED] text-[#BD493B] border-[#F8C8C4]";
 
-export function AdminSurveyListSection({
-  surveys,
-  searchTerm,
-  setSearchTerm,
-  filterKategori,
-  setFilterKategori,
-  filterStatusKonversi,
-  setFilterStatusKonversi,
-  filterUrgensi,
-  setFilterUrgensi,
-  filterKecamatan,
-  setFilterKecamatan,
-  totalSurveys,
-  onViewSurvey,
-}: AdminSurveyListSectionProps) {
-  const filteredSurveys = surveys.filter((s) => {
-    const isConverted = getSurveyWorkflow(s).isConverted;
-
-    if (filterStatusKonversi === "unconverted" && isConverted) return false;
-    if (filterStatusKonversi === "converted" && !isConverted) return false;
-    if (filterKategori && s.kategori !== filterKategori) return false;
-    if (filterUrgensi && s.tingkatUrgensi !== filterUrgensi) return false;
-    if (filterKecamatan && s.kecamatan !== filterKecamatan) return false;
-
-    if (searchTerm) {
-      const q = searchTerm.toLowerCase();
-      const match =
-        s.namaKegiatan.toLowerCase().includes(q) ||
-        s.kodeSurvey.toLowerCase().includes(q) ||
-        s.desaKelurahan.toLowerCase().includes(q) ||
-        s.kecamatan.toLowerCase().includes(q) ||
-        s.detailLokasi.toLowerCase().includes(q) ||
-        s.surveyor.toLowerCase().includes(q) ||
-        s.uraianTemuan.toLowerCase().includes(q);
-      if (!match) return false;
-    }
-
-    return true;
-  });
-
-  const unconvertedCountCalc = filteredSurveys.filter(
-    (s) => !s.programId
-  ).length;
-  const convertedCountCalc = filteredSurveys.filter(
-    (s) => !!s.programId
-  ).length;
+export function AdminSurveyListSection({ surveys, form }: AdminSurveyListSectionProps) {
+  const {
+    searchTerm, setSearchTerm, filterKategori, setFilterKategori,
+    filterStatusKonversi, setFilterStatusKonversi, filterUrgensi, setFilterUrgensi,
+    filterKecamatan, setFilterKecamatan, filteredSurveys, resetFilters, setSelectedSurveyId,
+    totalSurveys, reviewableCount, unconvertedCount, convertedCount,
+  } = form;
+  const filters = [
+    { key: "all", label: "Semua", count: totalSurveys },
+    { key: "review", label: "Menunggu Verifikasi", count: reviewableCount },
+    { key: "unconverted", label: "Belum Jadi Kegiatan", count: unconvertedCount },
+    { key: "converted", label: "Sudah Jadi Kegiatan", count: convertedCount },
+  ] as const;
 
   // Dynamic filter options based on actual survey data
   const kategoriOptions = useMemo(() => {
@@ -108,49 +65,19 @@ export function AdminSurveyListSection({
   return (
     <section className="bg-white rounded-2xl border border-[#E1E9F0] shadow-xs overflow-hidden">
       <div className="p-5 border-b border-[#EAF0F4] space-y-3.5">
-        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
-          <div>
-            <h3 className="text-base font-bold text-[#143965]">
-              Daftar Hasil Survey Lapangan
-            </h3>
-            <p className="text-xs text-[#65778B] mt-0.5">
-              Klik tombol <strong>Cek Detail Lengkap</strong> untuk membuka halaman
-              detail hasil survey
-            </p>
-          </div>
-
-          <div className="flex items-center gap-1.5 bg-[#F4F7FA] p-1 rounded-xl border border-[#CCD9E4] text-xs font-bold">
+        <h3 className="text-base font-bold text-[#143965]">Daftar Hasil Survey Lapangan</h3>
+        <div className="flex flex-wrap items-center gap-1.5 text-xs font-bold" role="group" aria-label="Status survey">
+          {filters.map(({ key, label, count }) => (
             <button
-              onClick={() => setFilterStatusKonversi("all")}
-              className={`px-3 py-1.5 rounded-lg ${
-                filterStatusKonversi === "all"
-                  ? "bg-[#1E4E8C] text-white shadow-xs"
-                  : "text-[#65778B] hover:text-[#143965]"
-              }`}
+              type="button"
+              key={key}
+              aria-pressed={filterStatusKonversi === key}
+              onClick={() => setFilterStatusKonversi(key)}
+              className="px-3 py-2 rounded-lg bg-[#F4F7FA] text-[#35536F] hover:bg-[#E8F2F8] aria-pressed:bg-[#1E4E8C] aria-pressed:text-white"
             >
-              Semua ({totalSurveys})
+              {label} ({count})
             </button>
-            <button
-              onClick={() => setFilterStatusKonversi("unconverted")}
-              className={`px-3 py-1.5 rounded-lg ${
-                filterStatusKonversi === "unconverted"
-                  ? "bg-[#E78A31] text-white shadow-xs"
-                  : "text-[#65778B] hover:text-[#143965]"
-              }`}
-            >
-              Belum Jadi Kegiatan ({unconvertedCountCalc})
-            </button>
-            <button
-              onClick={() => setFilterStatusKonversi("converted")}
-              className={`px-3 py-1.5 rounded-lg ${
-                filterStatusKonversi === "converted"
-                  ? "bg-[#258050] text-white shadow-xs"
-                  : "text-[#65778B] hover:text-[#143965]"
-              }`}
-            >
-              Sudah Jadi Kegiatan ({convertedCountCalc})
-            </button>
-          </div>
+          ))}
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-2">
@@ -281,15 +208,13 @@ export function AdminSurveyListSection({
                       </td>
 
                       <td className="p-3.5 whitespace-nowrap">
-                        <span className="badge selesai text-[11px] font-bold">
-                          {srv.status}
-                        </span>
+                        <SurveyStatusBadge survey={srv} />
                       </td>
 
                       <td className="p-3.5 whitespace-nowrap text-center">
                         <div className="flex items-center justify-center gap-1.5">
                           <button
-                            onClick={() => onViewSurvey(srv)}
+                            onClick={() => setSelectedSurveyId(srv.id)}
                             title="Lihat Detail Survey"
                             className="p-1.5 rounded-lg text-[#1E4E8C] hover:bg-[#E8F2F8] transition"
                           >
@@ -319,13 +244,7 @@ export function AdminSurveyListSection({
               filterUrgensi ||
               filterKecamatan) && (
               <button
-                onClick={() => {
-                  setSearchTerm("");
-                  setFilterKategori("");
-                  setFilterStatusKonversi("all");
-                  setFilterUrgensi("");
-                  setFilterKecamatan("");
-                }}
+                onClick={resetFilters}
                 className="mt-3.5 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold bg-[#E8F2F8] text-[#1E4E8C] hover:bg-[#D5E6F3]"
               >
                 <RotateCcw className="w-3.5 h-3.5" /> Reset Semua Filter

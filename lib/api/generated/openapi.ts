@@ -2524,6 +2524,11 @@ export interface components {
             kodeSurvey?: string;
             /** Format: date-time */
             tanggal?: string;
+            /**
+             * Format: date-time
+             * @description Waktu pengajuan terakhir untuk verifikasi admin, jika tercatat.
+             */
+            submittedAt?: string | null;
             surveyor?: string;
             namaKegiatan?: string;
             kategori?: string;
@@ -2634,7 +2639,7 @@ export interface components {
             /** @enum {string} */
             tingkatUrgensi: "RENDAH" | "SEDANG" | "TINGGI_MENDESAK";
             uraianTemuan: string;
-            rekomendasi: string;
+            rekomendasi?: string | null;
             panjang?: number | null;
             lebar?: number | null;
             tinggi?: number | null;
@@ -2648,6 +2653,8 @@ export interface components {
             /** Format: date */
             tanggal?: string;
             surveyor?: string;
+            /** @description Kirim teks kosong atau null untuk menghapus rekomendasi. Abaikan jika tidak berubah. */
+            rekomendasi?: string | null;
             panjang?: number | null;
             lebar?: number | null;
             tinggi?: number | null;

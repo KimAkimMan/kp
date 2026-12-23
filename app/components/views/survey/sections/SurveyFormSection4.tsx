@@ -54,7 +54,7 @@ export function SurveyFormSection4({
         {/* Rekomendasi Penanganan */}
         <div>
           <label className="block text-xs font-bold text-[#35536F] uppercase tracking-wider mb-1">
-            Rekomendasi Penanganan Teknis
+            Rekomendasi Penanganan Teknis (Opsional)
           </label>
           <textarea
             rows={2}

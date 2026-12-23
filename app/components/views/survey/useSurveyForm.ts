@@ -204,7 +204,10 @@ export function useSurveyForm({
     }
     const surveyId = editingId || draftId.current!;
     const originalSurvey = editingId ? surveys.find((s) => s.id === editingId) : undefined;
-
+    if (editingId && !originalSurvey) {
+      setErrorMessage("Survey ini sudah tidak tersedia. Periksa kembali daftar survey.");
+      return null;
+    }
 
     const volumeDimsPayload = volumeStateToDimensions(volume);
     const survey: FieldSurvey = {

@@ -1,14 +1,13 @@
 import { lockEligibleOperator } from "../programs/program-mutation.guard";
-import { surveyRepository } from "./survey.repository";
+import { surveyInclude, surveyRepository } from "./survey.repository";
 import { ApiError } from "@/lib/http/api-error";
 import { randomUUID } from "node:crypto";
 import type { SurveyInput } from "./survey.types";
 import { prisma } from "@/lib/prisma";
 import type { AuthenticatedUser } from "@/modules/auth/auth.types";
-import { publicUserSelect } from "../auth/auth.repository";
 import { fromDbLabel, SURVEY_CONDITION_LABEL, SURVEY_STATUS_FROM_DB } from "@/lib/db-status";
 import { surveyReviewRepository } from "./survey-review.repository";
-import { isConvertedSurvey } from "./survey-workflow";
+import { canReviewSurvey, isConvertedSurvey } from "./survey-workflow";
 import { canonicalUnit, normalizeProgramMutation } from "../programs/program-mutation.guard";
 
 function generateKodeSurvey(): string {
@@ -90,10 +89,15 @@ export const surveyService = {
       if (lockedStatus === "DIVERIFIKASI" || lockedStatus === "DIKONVERSI") {
         throw new ApiError("SURVEY_LOCKED", "Survey yang telah diverifikasi tidak dapat diubah.", 409);
       }
+      const submitting = canReviewSurvey(input.status) && !canReviewSurvey(lockedStatus);
       const updated = await tx.fieldSurvey.update({
         where: { id },
-        data: { ...input, ...(input.tanggal === undefined ? {} : { tanggal: new Date(input.tanggal) }) },
-        include: { program: true, surveyorUser: { select: publicUserSelect } },
+        data: {
+          ...input,
+          ...(input.tanggal === undefined ? {} : { tanggal: new Date(input.tanggal) }),
+          ...(submitting && { submittedAt: new Date() }),
+        },
+        include: surveyInclude,
       });
       if (input.status !== undefined && input.status !== lockedStatus) {
         await tx.surveyStatusHistory.create({
@@ -102,7 +106,7 @@ export const surveyService = {
             fromStatus: lockedStatus,
             toStatus: input.status,
             changedById: user?.id ?? null,
-            reason: lockedStatus === "PERLU_REVISI" ? "Pengajuan ulang setelah revisi" : undefined,
+            reason: submitting && lockedStatus === "PERLU_REVISI" ? "Pengajuan ulang setelah revisi" : undefined,
           },
         });
       }

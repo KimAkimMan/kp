@@ -5,14 +5,16 @@ import { useCallback, useState } from "react";
 import { FieldSurvey, Program, User } from "../../../types";
 import { getSurveyWorkflow } from "@/app/utils/survey-workflow";
 
+type SurveyFilter = "all" | "review" | "unconverted" | "converted";
+
 export interface UseAdminSurveyFormReturn {
   // Filter state
   searchTerm: string;
   setSearchTerm: (v: string) => void;
   filterKategori: string;
   setFilterKategori: (v: string) => void;
-  filterStatusKonversi: "all" | "unconverted" | "converted";
-  setFilterStatusKonversi: (v: "all" | "unconverted" | "converted") => void;
+  filterStatusKonversi: SurveyFilter;
+  setFilterStatusKonversi: (v: SurveyFilter) => void;
   filterUrgensi: string;
   setFilterUrgensi: (v: string) => void;
   filterKecamatan: string;
@@ -49,6 +51,7 @@ export interface UseAdminSurveyFormReturn {
   operatorOptions: User[];
   filteredSurveys: FieldSurvey[];
   totalSurveys: number;
+  reviewableCount: number;
   unconvertedCount: number;
   convertedCount: number;
   totalEstimasiUnconverted: number;
@@ -71,9 +74,7 @@ export function useAdminSurveyForm({
   // Filter state
   const [searchTerm, setSearchTerm] = useState("");
   const [filterKategori, setFilterKategori] = useState("");
-  const [filterStatusKonversi, setFilterStatusKonversi] = useState<
-    "all" | "unconverted" | "converted"
-  >("all");
+  const [filterStatusKonversi, setFilterStatusKonversi] = useState<SurveyFilter>("all");
   const [filterUrgensi, setFilterUrgensi] = useState("");
   const [filterKecamatan, setFilterKecamatan] = useState("");
 
@@ -101,8 +102,9 @@ export function useAdminSurveyForm({
     : null;
 
   const filteredSurveys = surveys.filter((s) => {
-    const { isConverted } = getSurveyWorkflow(s);
+    const { canVerify, isConverted } = getSurveyWorkflow(s);
 
+    if (filterStatusKonversi === "review" && !canVerify) return false;
     if (filterStatusKonversi === "unconverted" && isConverted) return false;
     if (filterStatusKonversi === "converted" && !isConverted) return false;
     if (filterKategori && s.kategori !== filterKategori) return false;
@@ -126,15 +128,11 @@ export function useAdminSurveyForm({
   });
 
   const totalSurveys = surveys.length;
-  const unconvertedCount = surveys.filter(
-    (s) => !getSurveyWorkflow(s).isConverted
-  ).length;
-  const convertedCount = surveys.filter(
-    (s) => getSurveyWorkflow(s).isConverted
-  ).length;
-  const totalEstimasiUnconverted = surveys
-    .filter((s) => !getSurveyWorkflow(s).isConverted)
-    .reduce((acc, curr) => acc + (curr.estimasiBiaya || 0), 0);
+  const reviewableCount = surveys.filter((s) => getSurveyWorkflow(s).canVerify).length;
+  const unconverted = surveys.filter((s) => !getSurveyWorkflow(s).isConverted);
+  const unconvertedCount = unconverted.length;
+  const convertedCount = totalSurveys - unconvertedCount;
+  const totalEstimasiUnconverted = unconverted.reduce((acc, curr) => acc + (curr.estimasiBiaya || 0), 0);
 
   const handleOpenConversionModal = useCallback(
     (srv: FieldSurvey, e?: React.MouseEvent) => {
@@ -225,6 +223,7 @@ export function useAdminSurveyForm({
     operatorOptions,
     filteredSurveys,
     totalSurveys,
+    reviewableCount,
     unconvertedCount,
     convertedCount,
     totalEstimasiUnconverted,

@@ -2,10 +2,10 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const db = vi.hoisted(() => ({
   lock: vi.fn(), findFirst: vi.fn(), update: vi.fn(), updateMany: vi.fn(), findUnique: vi.fn(),
   program: vi.fn(), operator: vi.fn(), assignment: vi.fn(), link: vi.fn(), history: vi.fn(), review: vi.fn(),
-  create: vi.fn(),
+  create: vi.fn(), findMany: vi.fn(), count: vi.fn(),
 }));
 vi.mock("@/lib/prisma", () => {
-  const survey = { findFirst: db.findFirst, update: db.update, updateMany: db.updateMany, findUnique: db.findUnique, create: db.create };
+  const survey = { findFirst: db.findFirst, findMany: db.findMany, count: db.count, update: db.update, updateMany: db.updateMany, findUnique: db.findUnique, create: db.create };
   return { prisma: { fieldSurvey: survey, $transaction: async (run: (tx: unknown) => unknown) => run({
     $queryRawUnsafe: db.lock, fieldSurvey: survey, program: { create: db.program }, user: { findFirst: db.operator },
     programAssignment: { create: db.assignment }, surveyProgramLink: { create: db.link },
@@ -21,6 +21,8 @@ import type { SurveyInput } from "@/modules/surveys/survey.types";
 import type { AuthenticatedUser } from "@/modules/auth/auth.types";
 import type { Program } from "@/generated/prisma/client";
 import { normalizeProgramMutation } from "@/modules/programs/program-mutation.guard";
+import { mapApiSurveyToSurvey } from "@/app/utils/api-mappers";
+import { getSurveyWorkflow } from "@/app/utils/survey-workflow";
 
 const source = {
   id: "s1", kodeSurvey: "SRV-1", tanggal: "2027-01-02", surveyor: "Petugas", surveyorId: 7,
@@ -112,6 +114,49 @@ describe("K03/K04/K07 conversion", () => {
   });
 });
 
+describe("operator draft submission", () => {
+  it("completes the same draft with an empty optional recommendation and makes it reviewable by Admin", async () => {
+    db.create.mockImplementation(async ({ data }) => ({ ...data, deletedAt: null }));
+    const draft = await surveyService.create(parseSurveyInput({
+      ...source, status: "DRAFT", rekomendasi: "", tinggi: null, luasVolume: null,
+    }), operator);
+    expect(draft.submittedAt).toBeNull();
+    expect(getSurveyWorkflow(mapApiSurveyToSurvey(draft)).canVerify).toBe(false);
+    db.findFirst.mockResolvedValue(draft);
+    db.lock.mockResolvedValue([{ ...draft, status: "Draft" }]);
+    db.update.mockImplementation(async ({ data }) => ({ ...draft, ...data }));
+    const saved = await surveyService.update(draft.id, parseSurveyInput({
+      status: "SELESAI_SURVEY", rekomendasi: "", tinggi: 2, luasVolume: 24,
+    }, true), operator);
+    expect(db.create).toHaveBeenCalledOnce();
+    expect(db.update).toHaveBeenCalledWith(expect.objectContaining({ where: { id: draft.id } }));
+    expect(db.history).toHaveBeenCalledExactlyOnceWith({ data: expect.objectContaining({
+      surveyId: draft.id, fromStatus: "DRAFT", toStatus: "SELESAI_SURVEY", changedById: operator.id,
+    }) });
+    expect(saved.submittedAt).toBeInstanceOf(Date);
+    db.findMany.mockResolvedValue([saved]);
+    db.count.mockResolvedValue(1);
+    const result = await surveyService.list({}, { id: 1, role: "ADMIN" } as AuthenticatedUser);
+    expect(db.findMany).toHaveBeenCalledWith(expect.objectContaining({
+      where: { deletedAt: null }, orderBy: [{ updatedAt: "desc" }, { id: "desc" }],
+    }));
+    const [survey] = result.items.map(mapApiSurveyToSurvey);
+    expect(survey).toMatchObject({ id: draft.id, kodeSurvey: draft.kodeSurvey, status: "Data Lengkap", luasVolume: 24 });
+    expect(getSurveyWorkflow(survey).canVerify).toBe(true);
+  });
+
+  it.each(["SELESAI_SURVEY", "MENUNGGU_VERIFIKASI"])("dates a new %s submission only once", async (status) => {
+    db.create.mockImplementation(async ({ data }) => data);
+    const submitted = await surveyService.create(parseSurveyInput({ ...source, status }), operator);
+    expect(submitted.submittedAt).toBeInstanceOf(Date);
+    db.findFirst.mockResolvedValue(submitted);
+    db.lock.mockResolvedValue([{ ...submitted, deletedAt: null }]);
+    await surveyService.update(submitted.id, parseSurveyInput({ status, uraianTemuan: "Tambahan" }, true), operator);
+    expect(db.update.mock.calls[0][0].data).not.toHaveProperty("submittedAt");
+    expect(db.history).not.toHaveBeenCalled();
+  });
+});
+
 describe("A24 locked update", () => {
   beforeEach(() => db.findFirst.mockResolvedValue({ ...source, status: "SELESAI_SURVEY" }));
   it.each(["DIVERIFIKASI", "DIKONVERSI", "Diverifikasi", "Dikonversi"])("rechecks %s after a concurrent decision", async (status) => {
@@ -127,7 +172,7 @@ describe("A24 locked update", () => {
   it("uses the locked status for resubmission history and preserves height", async () => {
     db.lock.mockResolvedValue([{ ...source, status: "Perlu Revisi" }]);
     const result = await surveyService.update("s1", parseSurveyInput({ status: "MENUNGGU_VERIFIKASI", tinggi: 5 }, true), operator);
-    expect(result).toMatchObject({ tinggi: 5, status: "MENUNGGU_VERIFIKASI" });
+    expect(result).toMatchObject({ tinggi: 5, status: "MENUNGGU_VERIFIKASI", submittedAt: expect.any(Date) });
     expect(db.history).toHaveBeenCalledWith({ data: expect.objectContaining({ fromStatus: "PERLU_REVISI", toStatus: "MENUNGGU_VERIFIKASI", changedById: 7 }) });
   });
 });

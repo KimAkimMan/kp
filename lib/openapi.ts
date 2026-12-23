@@ -91,6 +91,7 @@ export const openapiDocument = {
           id: { type: "string" },
           kodeSurvey: { type: "string" },
           tanggal: { type: "string", format: "date-time" },
+          submittedAt: { type: ["string", "null"], format: "date-time", description: "Waktu pengajuan terakhir untuk verifikasi admin, jika tercatat." },
           surveyor: { type: "string" },
           namaKegiatan: { type: "string" },
           kategori: { type: "string" },
@@ -203,7 +204,7 @@ export const openapiDocument = {
       },
       SurveyInput: {
         type: "object",
-        required: ["kodeSurvey", "tanggal", "surveyor", "namaKegiatan", "kategori", "kecamatan", "desaKelurahan", "detailLokasi", "kondisi", "tingkatUrgensi", "uraianTemuan", "rekomendasi", "status"],
+        required: ["kodeSurvey", "tanggal", "surveyor", "namaKegiatan", "kategori", "kecamatan", "desaKelurahan", "detailLokasi", "kondisi", "tingkatUrgensi", "uraianTemuan", "status"],
         properties: {
           kodeSurvey: { type: "string" },
           tanggal: { type: "string", format: "date" },
@@ -216,7 +217,7 @@ export const openapiDocument = {
           kondisi: { type: "string", enum: ["BAIK", "RUSAK_RINGAN", "RUSAK_SEDANG", "RUSAK_BERAT"] },
           tingkatUrgensi: { type: "string", enum: ["RENDAH", "SEDANG", "TINGGI_MENDESAK"] },
           uraianTemuan: { type: "string" },
-          rekomendasi: { type: "string" },
+          rekomendasi: { type: ["string", "null"] },
           panjang: { type: "number", minimum: 0, nullable: true },
           lebar: { type: "number", minimum: 0, nullable: true },
           tinggi: { type: "number", minimum: 0, nullable: true },
@@ -232,6 +233,7 @@ export const openapiDocument = {
           kodeSurvey: { type: "string" },
           tanggal: { type: "string", format: "date" },
           surveyor: { type: "string" },
+          rekomendasi: { type: ["string", "null"], description: "Kirim teks kosong atau null untuk menghapus rekomendasi. Abaikan jika tidak berubah." },
           panjang: { type: "number", minimum: 0, nullable: true },
           lebar: { type: "number", minimum: 0, nullable: true },
           tinggi: { type: "number", minimum: 0, nullable: true },

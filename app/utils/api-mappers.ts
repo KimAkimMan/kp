@@ -1,5 +1,7 @@
 import type { ApiUser, PublicProgram } from "@/lib/api/types";
+import { fromDbLabel, SURVEY_STATUS_FROM_DB } from "@/lib/db-status";
 import type { AdviceRecord, FieldSurvey, Program, Role, User } from "../types";
+import { getSurveyWorkflow } from "./survey-workflow";
 
 /**
  * Boundary mapping: enum backend (UPPER_SNAKE) dan DTO API tidak boleh bocor
@@ -144,17 +146,9 @@ export function mapApiSurveyToSurvey(s: Record<string, unknown>): FieldSurvey {
       ? "Sedang"
       : "Tinggi / Mendesak";
 
-  const statusKey = String(s.status || "").toUpperCase();
-  const status: FieldSurvey["status"] =
-    statusKey === "SELESAI_SURVEY" ||
-    statusKey === "MENUNGGU_VERIFIKASI" ||
-    statusKey === "DIVERIFIKASI" ||
-    statusKey === "DIKONVERSI" ||
-    s.status === "Selesai Survey" ||
-    s.status === "Diverifikasi" ||
-    s.status === "Dikonversi"
-      ? "Data Lengkap"
-      : "Data Belum Lengkap";
+  const statusKey = fromDbLabel(SURVEY_STATUS_FROM_DB, String(s.status ?? "").trim()).toUpperCase();
+  const { canVerify, isVerified } = getSurveyWorkflow({ workflowStatus: statusKey });
+  const status: FieldSurvey["status"] = canVerify || isVerified ? "Data Lengkap" : "Data Belum Lengkap";
 
   let formattedDate = "";
   if (s.tanggal) {
@@ -173,6 +167,7 @@ export function mapApiSurveyToSurvey(s: Record<string, unknown>): FieldSurvey {
     surveyor: String(s.surveyor || ""),
     surveyorId: s.surveyorId ? Number(s.surveyorId) : undefined,
     workflowStatus: statusKey,
+    submittedAt: s.submittedAt ? String(s.submittedAt) : undefined,
     programId: s.programId ? Number(s.programId) : null,
     associatedProgramId: Number.isSafeInteger(associatedProgramId) ? associatedProgramId : null,
     namaKegiatan: String(s.namaKegiatan || ""),

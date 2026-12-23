@@ -67,6 +67,27 @@ describe("survey code generation", () => {
   });
 });
 describe("operator survey edit/resubmit", () => {
+  function useTestSurveyForm(surveys: FieldSurvey[]) {
+    state.index = 0;
+    return useSurveyForm({ currentUser: operator, programs: [], surveys });
+  }
+
+  it("reopens an incomplete draft and submits its original code with the completed measurements", () => {
+    const draft = { ...survey, workflowStatus: "DRAFT", rekomendasi: "", tinggi: undefined, luasVolume: undefined };
+    useTestSurveyForm([draft]).handleEditSurvey(draft);
+    const form = useTestSurveyForm([draft]);
+    expect(form.status).toBe("Data Belum Lengkap");
+    form.setVolume({ ...form.volume, tinggi: "2" });
+    form.setStatus("Data Lengkap");
+    expect(useTestSurveyForm([draft]).buildSurvey()).toMatchObject({
+      id: draft.id, kodeSurvey: draft.kodeSurvey, status: "Data Lengkap", rekomendasi: "", tinggi: 2, luasVolume: 24,
+    });
+  });
+  it("stops editing when a refresh drops the original survey instead of creating a replacement", () => {
+    useTestSurveyForm([survey]).handleEditSurvey(survey);
+    expect(useTestSurveyForm([]).buildSurvey()).toBeNull();
+    expect(useTestSurveyForm([]).errorMessage).toContain("sudah tidak tersedia");
+  });
   it("resubmits the selected revised row and retains all input/photo when save rejects", async () => {
     const save = vi.fn().mockRejectedValue(new Error("Server menolak penyimpanan"));
     let tree = view(save);

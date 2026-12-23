@@ -3,6 +3,7 @@
 import React from "react";
 import { FieldSurvey } from "../../../types";
 import { currency } from "../../../utils/helpers";
+import { SurveyStatusBadge } from "../survey/SurveyStatusBadge";
 
 interface DashboardOperatorSurveySectionProps {
   surveys: FieldSurvey[];
@@ -133,6 +134,7 @@ export function DashboardOperatorSurveySection({
                     <p className="text-[11px] text-[#65778B] line-clamp-2 mb-2">
                       {srv.detailLokasi || `${srv.desaKelurahan}, Kec. ${srv.kecamatan}`}
                     </p>
+                    <div className="mb-2"><SurveyStatusBadge survey={srv} /></div>
                   </div>
                   <div className="pt-2 border-t border-[#EAF0F4] flex items-center justify-between text-[11px]">
                     <span className="text-[#65778B]">{srv.tanggal}</span>

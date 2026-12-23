@@ -7,6 +7,7 @@ import { currency } from "../../../utils/helpers";
 import { defaultKecamatanList } from "../../../data/initialData";
 import { Select } from "@/app/components/ui/Input";
 import { getSurveyWorkflow } from "@/app/utils/survey-workflow";
+import { SurveyStatusBadge } from "./SurveyStatusBadge";
 
 interface SurveyListSectionProps {
   surveys: FieldSurvey[];
@@ -181,7 +182,7 @@ export function SurveyListSection({
 
                   {/* Status */}
                   <td className="p-3.5 whitespace-nowrap">
-                    <span className="badge selesai text-[11px] font-bold">{srv.status}</span>
+                    <SurveyStatusBadge survey={srv} />
                   </td>
 
                   {/* Aksi */}
@@ -190,11 +191,7 @@ export function SurveyListSection({
                        <button onClick={() => onViewSurvey(srv)} title="Lihat Detail Survey" className="p-1.5 rounded-lg text-[#1E4E8C] hover:bg-[#E8F2F8] transition">
                          <Eye className="w-4 h-4" />
                        </button>
-                       {!(
-                         srv.workflowStatus === "DIVERIFIKASI" ||
-                         srv.workflowStatus === "DIKONVERSI" ||
-                         getSurveyWorkflow(srv).isConverted
-                       ) && (
+                       {!getSurveyWorkflow(srv).isVerified && (
                         <button onClick={() => onEditSurvey(srv)} title="Edit Data Survey" className="p-1.5 rounded-lg text-[#148B87] hover:bg-[#EAF6F5] transition">
                           <Edit3 className="w-4 h-4" />
                         </button>

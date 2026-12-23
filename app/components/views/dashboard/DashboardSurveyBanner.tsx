@@ -3,6 +3,8 @@
 import React from "react";
 import { FieldSurvey } from "../../../types";
 import { currency } from "../../../utils/helpers";
+import { getSurveyWorkflow } from "../../../utils/survey-workflow";
+import { SurveyStatusBadge } from "../survey/SurveyStatusBadge";
 
 interface DashboardSurveyBannerProps {
   surveys: FieldSurvey[];
@@ -15,7 +17,8 @@ export function DashboardSurveyBanner({
   onNavigateToAdminSurvey,
   setConfirmDeleteSurveyId,
 }: DashboardSurveyBannerProps) {
-  const unconverted = surveys.filter((s) => !s.programId);
+  const reviewable = surveys.filter((s) => getSurveyWorkflow(s).canVerify);
+  const preview = reviewable.length ? reviewable : surveys;
 
   return (
     <section className="bg-white rounded-2xl p-6 border border-[#E1E9F0] shadow-xs">
@@ -35,7 +38,7 @@ export function DashboardSurveyBanner({
             <div className="flex flex-wrap items-center gap-2">
               <h3 className="text-base font-bold text-[#143965]">Hasil Survey Lapangan Operator</h3>
               <span className="badge belum bg-[#FFF0E2] text-[#E78A31] border border-[#FCDDC0] font-bold text-[11px]">
-                {unconverted.length} Belum Jadi Kegiatan
+                {reviewable.length} Menunggu Verifikasi
               </span>
             </div>
             <p className="text-xs text-[#65778B] mt-0.5">
@@ -54,7 +57,7 @@ export function DashboardSurveyBanner({
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-        {surveys.slice(0, 3).map((srv) => (
+        {preview.slice(0, 3).map((srv) => (
           <div
             key={srv.id}
             onClick={onNavigateToAdminSurvey}
@@ -88,6 +91,7 @@ export function DashboardSurveyBanner({
             <p className="text-[11px] text-[#65778B] mt-0.5 line-clamp-1">
               {srv.desaKelurahan}, Kec. {srv.kecamatan}
             </p>
+            <div className="mt-2"><SurveyStatusBadge survey={srv} /></div>
             <div className="mt-2 pt-2 border-t border-[#EAF0F4] flex items-center justify-between text-[11px]">
               <span className="text-[#65778B]">Oleh: {srv.surveyor}</span>
               <span className="font-bold text-[#148B87]">

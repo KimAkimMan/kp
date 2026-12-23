@@ -3,6 +3,7 @@ import { ApiClientError } from "@/lib/api/client";
 import { readSessionUser } from "@/app/utils/session";
 import { useAppData } from "@/app/hooks/useAppData";
 import { isAdviceForOperator } from "@/app/utils/helpers";
+import { mapApiSurveyToSurvey } from "@/app/utils/api-mappers";
 import type { AdviceRecord, User } from "@/app/types";
 
 const api = vi.hoisted(() => ({
@@ -146,6 +147,22 @@ describe("shared data across roles", () => {
     await vi.advanceTimersByTimeAsync(0);
     expect(hooks.writes.flat()).toContainEqual(expect.objectContaining({ nama: "Data terbaru" }));
     expect(hooks.writes.flat()).not.toContainEqual(expect.objectContaining({ nama: "Data lama" }));
+  });
+
+  it("keeps a submitted survey when a stale draft arrives after a failed reload", async () => {
+    const draft = { id: "srv-1", status: "DRAFT" };
+    api.surveys.mockResolvedValueOnce(page([draft, { id: "srv-2", status: "DRAFT" }]));
+    const state = await useTestData();
+    let finish!: (value: unknown) => void;
+    api.surveys.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+    const pending = state.refreshSurveys();
+    hooks.writes = [];
+    api.surveys.mockRejectedValueOnce(new TypeError("offline"));
+    const saved = mapApiSurveyToSurvey({ id: draft.id, status: "SELESAI_SURVEY" });
+    await state.syncSavedSurvey(saved);
+    finish(page([draft]));
+    await pending;
+    expect(hooks.writes).toEqual([[saved, expect.objectContaining({ id: "srv-2" })], "failed"]);
   });
 
   it("drops just the deleted advice and ignores a late poll containing its old copy", async () => {

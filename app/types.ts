@@ -169,5 +169,6 @@ export interface FieldSurvey {
   fotoUrl?: string;
   status: "Data Lengkap" | "Data Belum Lengkap";
   workflowStatus?: string;
+  submittedAt?: string;
   createdAt: string;
 }

@@ -5,7 +5,7 @@ import { Program, User, AdviceRecord, PageType, FieldSurvey } from "../types";
 import { SurveyStatus } from "@/generated/prisma/enums";
 import { ApiClientError, adviceApi, programApi, surveyApi, userApi, apiClient } from "@/lib/api";
 import type { ApiResponse } from "@/lib/api/client";
-import { mapApiProgramToProgram } from "../utils/api-mappers";
+import { mapApiProgramToProgram, mapApiSurveyToSurvey } from "../utils/api-mappers";
 import { useAppData, type WorkspaceSession } from "./useAppData";
 import { operatorAssignment, isAdviceForOperator, isAssignedToCurrentOperator } from "../utils/helpers";
 import { getSurveyWorkflow } from "../utils/survey-workflow";
@@ -116,7 +116,7 @@ export function useAppState(session: WorkspaceSession & {
 
   const {
     users, programs, adviceRecords, surveys, refreshAll, isRefreshing, refreshFailed,
-    refreshPrograms, refreshUsers, refreshSurveys, refreshAdvice, removeAdviceFromList,
+    refreshPrograms, refreshUsers, refreshSurveys, syncSavedSurvey, refreshAdvice, removeAdviceFromList,
   } = useAppData(session);
 
   // Modals state
@@ -145,25 +145,19 @@ export function useAppState(session: WorkspaceSession & {
       Sedang: "SEDANG",
       "Tinggi / Mendesak": "TINGGI_MENDESAK",
     };
-    const statusStringToSurveyStatus: Record<string, SurveyStatus> = {
-      "Data Lengkap": SurveyStatus.SELESAI_SURVEY,
-      "Data Belum Lengkap": SurveyStatus.DRAFT,
-    };
+    const status = survey.status === "Data Lengkap" ? SurveyStatus.SELESAI_SURVEY : SurveyStatus.DRAFT;
     const parsedDate = survey.tanggal ? new Date(survey.tanggal) : new Date();
     const tanggal = Number.isNaN(parsedDate.getTime())
       ? new Date().toISOString().slice(0, 10)
       : parsedDate.toISOString().slice(0, 10);
-     // Kunci idempotensi stabil per kode survey + tanggal agar respons create
-     // yang hilang karena gangguan jaringan dapat direplay server tanpa duplikat.
-     const idempotencyKey = `${survey.kodeSurvey}|${tanggal}`;
+    const idempotencyKey = `${survey.kodeSurvey}|${tanggal}`;
     const savedId = savedSurveyIds.current.get(survey.id) ?? survey.id;
-    const exists = savedSurveyIds.current.has(survey.id) || surveys.some((s) => s.id === savedId);
+    const previous = surveys.find((s) => s.id === savedId);
+    const exists = savedSurveyIds.current.has(survey.id) || !!previous;
     const input = {
       kodeSurvey: survey.kodeSurvey,
       tanggal,
       surveyor: survey.surveyor,
-      ...(!exists && { surveyorId: survey.surveyorId ? Number(survey.surveyorId) : undefined }),
-
       namaKegiatan: survey.namaKegiatan,
       kategori: survey.kategori,
       kecamatan: survey.kecamatan,
@@ -183,44 +177,47 @@ export function useAppState(session: WorkspaceSession & {
       rekomendasi: survey.rekomendasi,
       kontakPendamping: survey.kontakPendamping,
       foto: survey.foto,
-      status: statusStringToSurveyStatus[survey.status] ?? SurveyStatus.MENUNGGU_VERIFIKASI,
     };
+    let saved: FieldSurvey | undefined;
     try {
-      let createdSurvey: { id: string } | null = null;
-      if (exists) {
-        await surveyApi.update(savedId, input);
-        showToast(`Data survey ${survey.kodeSurvey} berhasil diperbarui.`);
-        createdSurvey = { id: savedId };
-      } else {
-         const response = await surveyApi.create(input, { idempotencyKey });
-        createdSurvey = response.data;
-        savedSurveyIds.current.set(survey.id, response.data.id);
-        showToast(`Survey lapangan ${survey.kodeSurvey} berhasil disimpan!`);
-      }
-      if (createdSurvey && survey.associatedProgramId != null) {
-        const links = await surveyApi.links(createdSurvey.id);
+      // An unchanged completeness selection must preserve PERLU_REVISI and MENUNGGU_VERIFIKASI.
+      const response = exists
+        ? await surveyApi.update(savedId, { ...input, ...(previous?.status !== survey.status && { status }) })
+        : await surveyApi.create({
+            ...input, status, surveyorId: survey.surveyorId ? Number(survey.surveyorId) : undefined,
+          }, { idempotencyKey });
+      saved = mapApiSurveyToSurvey(response.data);
+      if (!exists) savedSurveyIds.current.set(survey.id, saved.id);
+      if (survey.associatedProgramId != null) {
+        const links = await surveyApi.links(saved.id);
         const linked = links.data.some((link) =>
           typeof link === "object" && link !== null && "programId" in link &&
           Number(link.programId) === survey.associatedProgramId
         );
         if (!linked) {
-          await surveyApi.link(createdSurvey.id, { programId: survey.associatedProgramId, relationType: "RELATED" });
+          await surveyApi.link(saved.id, { programId: survey.associatedProgramId, relationType: "RELATED" });
         }
       }
-      if (createdSurvey && photoFile) {
-        try {
-          await surveyApi.uploadPhoto(createdSurvey.id, photoFile);
-          showToast("Foto survey berhasil diupload ke object storage.");
-        } catch (uploadError) {
-          const msg = uploadError instanceof Error ? uploadError.message : "Gagal mengupload foto.";
-          showToast(`Survey tersimpan, tetapi ${msg}`, "error");
-          throw uploadError;
-        }
-      }
-      await refreshSurveys();
+      if (photoFile) await surveyApi.uploadPhoto(saved.id, photoFile);
+      savedSurveyIds.current.delete(survey.id);
     } catch (error) {
+      if (saved) {
+        const reason = error instanceof Error ? error.message : "Asosiasi kegiatan atau unggahan foto gagal.";
+        const message = "Survey tersimpan, tetapi " + reason;
+        showToast(message, "error");
+        throw new Error(message, { cause: error });
+      }
       showToast(error instanceof ApiClientError ? error.message : "Survey gagal disimpan.", "error");
       throw error;
+    } finally {
+      if (saved) await syncSavedSurvey(saved);
+    }
+    if (getSurveyWorkflow(saved).canVerify) {
+      showToast("Survey " + saved.kodeSurvey + " tersimpan dan menunggu verifikasi admin.");
+    } else if (saved.workflowStatus === "PERLU_REVISI") {
+      showToast("Perubahan tersimpan. Pilih Data Lengkap untuk mengajukan ulang survey.");
+    } else {
+      showToast("Draf survey " + saved.kodeSurvey + " tersimpan.");
     }
   };
 
@@ -432,8 +429,8 @@ export function useAppState(session: WorkspaceSession & {
 
   const handleVerifySurvey = async (survey: FieldSurvey) => {
     try {
-      await surveyApi.verify(survey.id);
-      await refreshSurveys();
+      const response = await surveyApi.verify(survey.id);
+      await syncSavedSurvey(mapApiSurveyToSurvey(response.data));
       showToast(`Survey ${survey.kodeSurvey} berhasil diverifikasi.`);
     } catch (error) {
       showToast(error instanceof ApiClientError ? error.message : "Verifikasi survey gagal.", "error");
@@ -446,8 +443,8 @@ export function useAppState(session: WorkspaceSession & {
       return;
     }
     try {
-      await surveyApi.review(survey.id, "DITOLAK", reason.trim());
-      await refreshSurveys();
+      const response = await surveyApi.review(survey.id, "DITOLAK", reason.trim());
+      await syncSavedSurvey(mapApiSurveyToSurvey(response.data));
       showToast(`Survey ${survey.kodeSurvey} telah ditolak.`);
     } catch (error) {
       throw new Error(error instanceof ApiClientError ? error.message : "Penolakan survey gagal.");
@@ -460,8 +457,8 @@ export function useAppState(session: WorkspaceSession & {
       return;
     }
     try {
-      await surveyApi.review(survey.id, "PERLU_REVISI", reason.trim());
-      await refreshSurveys();
+      const response = await surveyApi.review(survey.id, "PERLU_REVISI", reason.trim());
+      await syncSavedSurvey(mapApiSurveyToSurvey(response.data));
       showToast(`Survey ${survey.kodeSurvey} diminta revisi.`);
     } catch (error) {
       throw new Error(error instanceof ApiClientError ? error.message : "Permintaan revisi gagal.");

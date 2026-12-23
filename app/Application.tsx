@@ -177,7 +177,11 @@ function Workspace({ currentUser, onSessionChange, onLogout, initialProgramId, w
   } = useAppState({ currentUser, onSessionChange, hasDraft, initialProgramId, welcome });
 
   const navigate = (page: PageType) => {
-    if (page !== currentPage) discard(() => setCurrentPage(page));
+    if (page !== currentPage) discard(() => {
+      setCurrentPage(page);
+      // Another account may have submitted or reviewed a survey since the last poll.
+      if (page === "adminsurvey" || page === "survey") void refreshAll();
+    });
   };
   const programName = (id: number) => programs.find(p => p.id === id)?.nama ?? "kegiatan ini";
   const saveActivity = (data: Partial<Program>) => {
@@ -317,6 +321,8 @@ function Workspace({ currentUser, onSessionChange, onLogout, initialProgramId, w
             <AdminSurveyView
               currentUser={currentUser}
               surveys={surveys}
+              onRefresh={refreshAll}
+              isRefreshing={isRefreshing}
               programs={programs}
               operators={users}
               onVerifySurvey={handleVerifySurvey}
